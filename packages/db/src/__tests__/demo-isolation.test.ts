@@ -16,15 +16,20 @@ import { AS_OF, buildMetricsFixture } from "./metrics-fixture";
 
 let withDemo: TestHarness;
 let without: TestHarness;
+/** The same fixture with the demo project turned into a test project (0177 `is_test`): real behavior, counted nowhere. */
+let withTest: TestHarness;
 
 beforeAll(async () => {
-  [withDemo, without] = await Promise.all([createTestDb(), createTestDb()]);
+  [withDemo, without, withTest] = await Promise.all([createTestDb(), createTestDb(), createTestDb()]);
   await buildMetricsFixture(withDemo, { withDemo: true });
   await buildMetricsFixture(without, { withDemo: false });
+  await buildMetricsFixture(withTest, { withDemo: true });
+  await withTest.db.execute(sql`update businesses set is_demo = false, is_test = true where is_demo`);
 });
 afterAll(async () => {
   await withDemo?.close();
   await without?.close();
+  await withTest?.close();
 });
 
 const DAY_MS = 86_400_000;
@@ -63,6 +68,25 @@ describe("demo isolation", () => {
       expect(await report.run(withDemo.db)).toEqual(await report.run(without.db));
     });
   }
+});
+
+describe("test projects (0177)", () => {
+  // The honesty counts keep a test project in (a fabricated row there is a bug too), and the project totals count every row.
+  const counted = (f: MetricFacts) => ({ ...stripDemoCounts(f), honesty: null });
+
+  for (const report of CROSS_BUSINESS_REPORTS) {
+    it(`${report.name} is the same with and without a test project`, async () => {
+      const strip = (v: unknown) => (report.name === "metrics.snapshot" ? counted(v as MetricFacts) : v);
+      expect(strip(await report.run(withTest.db))).toEqual(strip(await report.run(without.db)));
+    });
+  }
+
+  it("real_businesses leaves the test project out", async () => {
+    const test = ((await withTest.db.execute(sql`select id from businesses where is_test`)) as unknown as { rows: { id: string }[] }).rows;
+    const real = ((await withTest.db.execute(sql`select id from real_businesses`)) as unknown as { rows: { id: string }[] }).rows;
+    expect(test.length).toBe(1);
+    expect(real.some((r) => r.id === test[0]!.id)).toBe(false);
+  });
 });
 
 describe("real_businesses (0155)", () => {

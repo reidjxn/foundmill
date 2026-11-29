@@ -61,6 +61,7 @@ import { grantsOutboundTools, READER_UNAVAILABLE, type UntrustedReader } from ".
 import { decideFirstParty, FIRST_PARTY_REPO_TOOLS, type RepoMetadataCache } from "./code-repository";
 import { checkRateLimit, type RateLimitStore } from "./rate-limit";
 import { candidatesFromArgs, candidatesFromContent, hashRecipient, type RecipientCandidate, type UntrustedRegister } from "./recipients";
+import { TEST_PROJECT_POLICY_ID, testProjectRefusal } from "./test-project";
 import { AGENTS_STOPPED_POLICY_ID, BUSINESS_ARCHIVED_POLICY_ID, checkByokKey, SessionStateCache, stateDenial, type StateDenial } from "./state";
 import type { BrowserSessions } from "@foundmill/connectors";
 import { stopBrowserSessions } from "./browser";
@@ -87,6 +88,8 @@ export interface GatewayDeps {
    * Unset (tests that do not exercise the rule): mock connectors answer for every business, as in development.
    */
   appEnv?: string;
+  /** TEST_OUTBOUND_DOMAINS: the only email domains a test project (0177 `is_test`) may contact. Unset: none. */
+  testOutboundDomains?: readonly string[];
   rateLimits: RateLimitStore;
   /** Recipients first seen in untrusted content, shared by every session of a business (Redis in staging and production). */
   recipients: UntrustedRegister;
@@ -467,6 +470,14 @@ export async function executeToolCall(deps: GatewayDeps, session: SessionToken, 
   const decideAndRun = async (): Promise<ToolCallResult> => {
     // 5. Cedar input.
     const policyInput = await buildPolicyInput(deps, session, req, loaded, args);
+    // A test project (0177) contacts only addresses we own, before Cedar and before anyone is asked (src/test-project.ts).
+    const testRefusal = testProjectRefusal({ isTest: loaded.business.isTest, contactsThirdParty: policyInput.tool.contactsThirdParty ?? false, candidates: candidatesFromArgs(args, req.context.recipient), allowedDomains: deps.testOutboundDomains ?? [] });
+    if (testRefusal) {
+      const reasons = [testRefusal];
+      const audit = await appendAudit(deps, session, req, { outcome: "deny", reasons, policyIds: [TEST_PROJECT_POLICY_ID] });
+      log.info({ policyId: TEST_PROJECT_POLICY_ID }, "tool call refused: test project contacting outside its allowed domains");
+      return { status: 403, body: { outcome: "deny", reasons, policyIds: [TEST_PROJECT_POLICY_ID], costMinor: 0, auditId: audit.id } };
+    }
     const decision = evaluate(policyInput, deps.policyEngine ?? getPolicyEngine());
 
     // A connector that cannot run here (not connected, or the project's Foundmill address off) is answered as that,

@@ -406,6 +406,23 @@ Anyone signed in can report a person, a public profile (`/u/<handle>`) or a mess
 - **How often:** open the queue at least once a day. Each new report also writes one `warn` line in the api's logs (`report filed: review within the response target`, with the report's id, kind and reason, never who or what): a Railway log alert on that text is the push until an email kind for operators exists. The nightly numbers carry `safety.reports_open` and `safety.reports_overdue` (`pnpm --filter @foundmill/db report:metrics`, or the `platform_metric_days` row).
 - **What to do:** read the reported message (shown as it reads now) and the note as plain text. "Reviewed, no action", "Person warned" (write to them from the founder's address) or "Content or access removed". Removing access today is by hand on the Supabase SQL editor: unpublish a profile (`update founder_profiles set public = false where user_id = '<id>';`), or ban the account in Supabase Authentication. Never paste a note or a message into a model.
 
+### The production journey (Launch S32)
+
+One Playwright spec, `apps/web/e2e/founder-journey.spec.ts`, walks a new founder's first path on foundmill.com as a dedicated test account: sign in, shape an idea, take charge, approve the plan, publish the page, one round of work, and the first real outcome (the page live, read signed out, counted on Today). It runs from `.github/workflows/journey-production.yml`, started by the founder by hand; nothing schedules it. The same spec runs on the local mock stack in CI, where the round of work is not run (no orchestrator).
+
+**One-time setup (founder):**
+1. Choose a test address on a mailbox Foundmill owns and the founder reads (for example a `+journey` alias of a foundmill.com mailbox). Admit it through the waitlist, as for any invited person, so it lands on the invited free plan.
+2. Sign in with it once by hand at https://foundmill.com/login and save the founder profile (confirm 18 or older). The run starts at New business and fails if the profile is missing.
+3. Find its account id (Supabase → Authentication → Users) and set `TEST_USER_IDS=<that id>` on the Railway **api**. From then on every project it takes charge of is a test project (`businesses.is_test`, migration 0177): left out of the nightly numbers, the north star and `real_businesses`.
+4. Set `TEST_OUTBOUND_DOMAINS=foundmill.com` (or the domain of the test mailbox) on the Railway **gateway**. A test project's agents then email only addresses at those domains; any other email, invite or post is refused as "Not sent: test project". Unset means it contacts nobody.
+5. In GitHub → Settings → Secrets and variables → Actions: the secret `JOURNEY_EMAIL` (the test address), and the variables `JOURNEY_SUPABASE_URL` and `JOURNEY_SUPABASE_ANON_KEY` (the web's public `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`, which are not secrets).
+
+**Each run (founder, about one minute):** open https://foundmill.com/login, enter the test address, pass the bot check yourself and press Send. Then, within 15 minutes, open Actions → "Production journey (live, by hand)" → Run workflow, and paste the six-digit code from that email. The code works once and is masked in the logs. Nothing in the run gets past the bot check: the spec checks the code with Supabase (`verifyOtp`, which the bot check does not cover) and gives the browser the session cookies the web's own client writes.
+
+**What it spends (Estimate):** about $0.50 to $1.50 a run, for the drafting and one round of work on the test account's plan. It counts against `LIVE_EVAL_DAILY_MAX` like the live evals.
+
+**After a run:** the project is archived (Your businesses › Archived businesses). Permanent deletion asks for a sign-in in the last 10 minutes, longer ago than the run's own, so the founder deletes old test projects from there when they want. A failed run uploads screenshots for 7 days; it keeps no traces, because a trace would hold the session.
+
 ## 6. Production record
 
 The one current record of what is configured in production (WP-02 T12). `node scripts/check-production.mjs` reads the

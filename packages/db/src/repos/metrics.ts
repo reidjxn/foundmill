@@ -1,6 +1,8 @@
 /**
  * The nightly numbers (WP-02 T10; A8-08, A8-06, FR-10): funnel, north star, retention, agent work and honesty, as
- * counts across projects, never ids or names. Every count is over projects with `is_demo = false`; "outside" figures
+ * counts across projects, never ids or names. Every count is over projects with `is_demo = false` and `is_test = false`
+ * (0177: the production journey test's projects; the honesty counts below keep them in, since a fabricated row there is a
+ * bug too); "outside" figures
  * (and the north star, as A8-08 wrote it) also leave out Foundmill's own house project. Read with the service role.
  *
  * Each statement is raw SQL in `METRIC_QUERIES`, so `report:metrics --print-sql` prints exactly what runs and a
@@ -22,8 +24,8 @@ import { reportsRepo } from "./reports";
 const DAY_MS = 86_400_000;
 const HOUSE = `'${HOUSE_BUSINESS_ID}'`;
 
-/** A real project's event row (`e`) in a real business (`b`): no demo, no house. */
-const REAL_OUTSIDE = `not b.is_demo and b.id <> ${HOUSE}`;
+/** A real project's event row (`e`) in a real business (`b`): no demo, no test project, no house. */
+const REAL_OUTSIDE = `not b.is_demo and not b.is_test and b.id <> ${HOUSE}`;
 
 /**
  * The per-event rule of `isRealOutcome` (@foundmill/shared morning-brief.ts), over an `events e` row: A8-08's
@@ -43,7 +45,7 @@ export const REAL_OUTCOME_PREDICATE = `(
 /** The first page a person published, per project (the funnel's step and the north star's one-time page). */
 const FIRST_PAGES = `select e.business_id, min(e.occurred_at) as at
       from events e join businesses b on b.id = e.business_id
-     where not b.is_demo and e.type = 'page.published' and e.occurred_at < :as_of_end and ${REAL_OUTCOME_PREDICATE}
+     where not b.is_demo and not b.is_test and e.type = 'page.published' and e.occurred_at < :as_of_end and ${REAL_OUTCOME_PREDICATE}
      group by e.business_id`;
 
 /**
@@ -84,7 +86,7 @@ export const METRIC_QUERIES: readonly MetricQuery[] = [
   {
     name: "gate",
     text: `select (select count(*) from waitlist_entries w where w.created_at < :as_of_end)::int as waitlist,
-       (select count(*) from invitations i join businesses b on b.id = i.business_id where not b.is_demo and i.created_at < :as_of_end)::int as invitations,
+       (select count(*) from invitations i join businesses b on b.id = i.business_id where not b.is_demo and not b.is_test and i.created_at < :as_of_end)::int as invitations,
        coalesce((select jsonb_object_agg(how, n) from (select how, count(*)::int as n from account_admissions where created_at < :as_of_end group by how) a), '{}'::jsonb) as admissions`,
   },
   {
@@ -96,11 +98,11 @@ export const METRIC_QUERIES: readonly MetricQuery[] = [
   union all select 'admitted', a.occurred_at, a.payload->>'how' from account_events a where a.type = 'account.admitted'
   union all select 'profiles_created', a.occurred_at, a.payload->>'client' from account_events a where a.type = 'profile.created'
   union all select 'idea_drafted', a.occurred_at, a.payload->>'source' from account_events a where a.type = 'idea.drafted'
-  union all select 'committed', b.committed_at, null from businesses b where not b.is_demo and b.committed_at is not null
+  union all select 'committed', b.committed_at, null from businesses b where not b.is_demo and not b.is_test and b.committed_at is not null
   union all select 'page_published', p.at, null from (${FIRST_PAGES}) p
   union all select 'first_other_outcome', min(e.occurred_at), null
               from events e join businesses b on b.id = e.business_id
-             where not b.is_demo and e.type <> 'page.published' and ${REAL_OUTCOME_PREDICATE}
+             where not b.is_demo and not b.is_test and e.type <> 'page.published' and ${REAL_OUTCOME_PREDICATE}
              group by e.business_id
 )
 select metric, to_char((at at time zone 'utc')::date, 'YYYY-MM-DD') as day, k, count(*)::int as n
@@ -112,7 +114,7 @@ select metric, to_char((at at time zone 'utc')::date, 'YYYY-MM-DD') as day, k, c
     name: "funnel_medians",
     text: `with committed as (
   select b.id, b.created_by, b.committed_at from businesses b
-   where not b.is_demo and b.committed_at is not null and b.committed_at < :as_of_end
+   where not b.is_demo and not b.is_test and b.committed_at is not null and b.committed_at < :as_of_end
 ), first_commit as (
   select created_by as user_id, min(committed_at) as at from committed where created_by is not null group by 1
 )
@@ -125,11 +127,11 @@ select (select percentile_cont(0.5) within group (order by extract(epoch from c.
     name: "projects",
     text: `select count(*)::int as total,
        count(*) filter (where b.is_demo)::int as demo,
-       count(*) filter (where not b.is_demo)::int as real,
-       count(*) filter (where not b.is_demo and b.id <> ${HOUSE})::int as real_outside,
-       count(*) filter (where not b.is_demo and b.committed_at < :as_of_end)::int as committed,
-       count(*) filter (where not b.is_demo and exists (select 1 from project_pages p where p.business_id = b.id))::int as with_page_draft,
-       count(*) filter (where not b.is_demo and exists (select 1 from project_pages p where p.business_id = b.id
+       count(*) filter (where not b.is_demo and not b.is_test)::int as real,
+       count(*) filter (where not b.is_demo and not b.is_test and b.id <> ${HOUSE})::int as real_outside,
+       count(*) filter (where not b.is_demo and not b.is_test and b.committed_at < :as_of_end)::int as committed,
+       count(*) filter (where not b.is_demo and not b.is_test and exists (select 1 from project_pages p where p.business_id = b.id))::int as with_page_draft,
+       count(*) filter (where not b.is_demo and not b.is_test and exists (select 1 from project_pages p where p.business_id = b.id
                           and p.published is not null and p.published_at < :as_of_end))::int as with_page_live
   from businesses b where b.created_at < :as_of_end`,
   },
@@ -141,7 +143,7 @@ select (select percentile_cont(0.5) within group (order by extract(epoch from c.
     text: `with outcomes as (
   select e.business_id, date_trunc('week', e.occurred_at at time zone 'utc')::date as week, e.type
     from events e join businesses b on b.id = e.business_id
-   where not b.is_demo and b.id <> ${HOUSE}
+   where not b.is_demo and not b.is_test and b.id <> ${HOUSE}
      and e.occurred_at >= date_trunc('week', (:as_of_end - interval '1 day') at time zone 'utc') at time zone 'utc' - interval '11 weeks'
      and e.occurred_at < :as_of_end
      and not (e.actor->>'kind' = 'system' and e.actor->>'id' = 'simulate')
@@ -170,14 +172,14 @@ select to_char(o.week, 'YYYY-MM-DD') as week,
     name: "retention_visits",
     text: `select count(distinct v.user_id)::int as visit_users_14d, count(distinct (v.user_id, v.day))::int as visit_days_14d
   from founder_visit_days v join businesses b on b.id = v.business_id
- where not b.is_demo and v.day >= ((:as_of_end at time zone 'utc')::date - 14) and v.day < (:as_of_end at time zone 'utc')::date`,
+ where not b.is_demo and not b.is_test and v.day >= ((:as_of_end at time zone 'utc')::date - 14) and v.day < (:as_of_end at time zone 'utc')::date`,
   },
   {
     name: "retention_cycles",
     text: `with per as (
   select e.business_id, count(*) as cycles, extract(epoch from max(e.occurred_at) - min(e.occurred_at)) / 86400 as span_days
     from events e join businesses b on b.id = e.business_id
-   where not b.is_demo and e.type = 'cycle.started' and e.occurred_at < :as_of_end
+   where not b.is_demo and not b.is_test and e.type = 'cycle.started' and e.occurred_at < :as_of_end
    group by e.business_id
 )
 select count(*)::int as projects_with_cycles,
@@ -191,14 +193,14 @@ select count(*)::int as projects_with_cycles,
     name: "agent_sessions",
     text: `select coalesce(s.outcome, 'none') as outcome, count(*)::int as n
   from agent_sessions s join businesses b on b.id = s.business_id
- where not b.is_demo and s.ended_at is not null and s.ended_at < :as_of_end
+ where not b.is_demo and not b.is_test and s.ended_at is not null and s.ended_at < :as_of_end
  group by 1 order by 1`,
   },
   {
     name: "agent_events",
     text: `select e.type, coalesce(case e.type when 'approval.requested' then e.payload->>'tool' when 'approval.resolved' then e.payload->>'outcome' end, '') as k, count(*)::int as n
   from events e join businesses b on b.id = e.business_id
- where not b.is_demo and e.type in ('task.blocked', 'task.completed', 'approval.requested', 'approval.resolved') and e.occurred_at < :as_of_end
+ where not b.is_demo and not b.is_test and e.type in ('task.blocked', 'task.completed', 'approval.requested', 'approval.resolved') and e.occurred_at < :as_of_end
  group by 1, 2 order by 1, 2`,
   },
   {
@@ -206,15 +208,15 @@ select count(*)::int as projects_with_cycles,
     text: `select count(*) filter (where a.requested_at < :as_of_end and (a.resolved_at is null or a.resolved_at >= :as_of_end))::int as approvals_open,
        count(*) filter (where a.requested_at < :as_of_end - interval '9 days' and (a.resolved_at is null or a.resolved_at >= :as_of_end))::int as approvals_open_over_9d,
        (select count(*) from audit_log l join businesses lb on lb.id = l.business_id
-         where not lb.is_demo and l.action = 'cycle.tool_missing_stopped' and l.created_at < :as_of_end)::int as tool_missing_stopped
-  from approvals a join businesses b on b.id = a.business_id where not b.is_demo`,
+         where not lb.is_demo and not lb.is_test and l.action = 'cycle.tool_missing_stopped' and l.created_at < :as_of_end)::int as tool_missing_stopped
+  from approvals a join businesses b on b.id = a.business_id where not b.is_demo and not b.is_test`,
   },
   {
     name: "agent_notes_day_one",
     text: `with per as (
   select b.id, (select count(*) from inbox_items i where i.business_id = b.id
                  and i.created_at >= b.committed_at and i.created_at < b.committed_at + interval '24 hours') as notes
-    from businesses b where not b.is_demo and b.committed_at is not null and b.committed_at < :as_of_end
+    from businesses b where not b.is_demo and not b.is_test and b.committed_at is not null and b.committed_at < :as_of_end
 )
 select coalesce(max(notes), 0)::int as max, percentile_cont(0.5) within group (order by notes) as median from per`,
   },
@@ -230,7 +232,7 @@ select coalesce(max(notes), 0)::int as max, percentile_cont(0.5) within group (o
                (select min(a.resolved_at) from approvals a
                  where a.business_id = b.id and a.outcome = 'approved' and a.by_kind = 'user' and a.resolved_at < :as_of_end)) as approved_at
     from businesses b
-   where not b.is_demo and b.committed_at >= :as_of_end - interval '14 days' and b.committed_at < :as_of_end
+   where not b.is_demo and not b.is_test and b.committed_at >= :as_of_end - interval '14 days' and b.committed_at < :as_of_end
 )
 select count(*)::int as projects,
        count(*) filter (where plan_at >= committed_at)::int as with_plan,
@@ -249,7 +251,7 @@ select count(*)::int as projects,
     text: `with presses as (
   select l.action, l.created_at, row_number() over (partition by b.created_by order by l.created_at, l.id) as n
     from audit_log l join businesses b on b.id = l.business_id
-   where not b.is_demo and b.created_by is not null and l.actor_kind = 'user' and l.actor_id = b.created_by
+   where not b.is_demo and not b.is_test and b.created_by is not null and l.actor_kind = 'user' and l.actor_id = b.created_by
      and l.action in (${PRESS_ACTIONS.map((a) => `'${a}'`).join(", ")}) and l.created_at < :as_of_end
 )
 select count(*)::int as founders, count(*) filter (where action <> '${CONTINUE_REFUSED_ACTION}')::int as succeeded

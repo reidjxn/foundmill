@@ -1,0 +1,78 @@
+# The production journey (Launch S32): a new founder's whole first path on foundmill.com, as the test account, in one
+# Playwright spec (apps/web/e2e/founder-journey.spec.ts, apps/web/playwright.production.config.ts): sign in, shape an
+# idea, take charge, approve the plan, publish the page, one round of work, and the first real outcome (the page live,
+# read signed out). The project is a test project (0177 `is_test`: counted nowhere; the gateway sends nothing from it
+# outside TEST_OUTBOUND_DOMAINS) and is archived at the end.
+#
+# Only by hand, and only by the founder: they open https://foundmill.com/login, enter the test address, pass the bot
+# check themselves and press Send; then, within 15 minutes, they start this workflow with the six-digit code from that
+# email. The code works once. Nothing here gets past the bot check. No schedule.
+#
+# Cost (Estimate): about $0.50 to $1.50 a run (the drafting and one round of work on the test account's plan), counted
+# against the live-eval daily cap. Setup and what each value is: docs/DEPLOY.md, "The production journey".
+name: Production journey (live, by hand)
+
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: "The six-digit sign-in code you just had sent to the test address (single use, 15 minutes)"
+        required: true
+
+concurrency:
+  group: journey-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  journey:
+    name: A new founder's first path on production
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      CI: true
+      JOURNEY_TARGET: production
+      E2E_BASE_URL: https://foundmill.com
+      JOURNEY_EMAIL: ${{ secrets.JOURNEY_EMAIL }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.JOURNEY_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.JOURNEY_SUPABASE_ANON_KEY }}
+      TURBO_TELEMETRY_DISABLED: 1
+      DO_NOT_TRACK: 1
+    steps:
+      - name: Hide the code in the logs
+        env:
+          CODE: ${{ inputs.code }}
+        run: |
+          echo "::add-mask::$CODE"
+          echo "$CODE" | grep -Eq '^[0-9]{6}$' || { echo "::error::The code is six digits."; exit 1; }
+          echo "JOURNEY_CODE=$CODE" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - name: Daily cap on hand runs (repository variable LIVE_EVAL_DAILY_MAX, default 3)
+        uses: ./.github/actions/live-eval-daily-cap
+        with:
+          max: ${{ vars.LIVE_EVAL_DAILY_MAX || '3' }}
+      - name: Fail early if a value is missing
+        run: |
+          for v in JOURNEY_EMAIL NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY; do
+            test -n "${!v}" || { echo "::error::$v is not set (docs/DEPLOY.md, The production journey)"; exit 1; }
+          done
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @foundmill/web exec playwright install --with-deps chromium
+      - name: The journey
+        working-directory: apps/web
+        run: pnpm exec playwright test -c playwright.production.config.ts
+      - name: Report (screenshots on failure; no traces, which would hold the session)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journey-production-report
+          path: apps/web/playwright-report
+          retention-days: 7
