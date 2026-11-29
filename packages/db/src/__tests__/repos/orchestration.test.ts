@@ -144,6 +144,15 @@ describe("planning candidates (audit SOAK-04, OL-10)", () => {
     expect(titles).not.toContain("Already tasked");
     expect(now.id).not.toBe(later.id);
   });
+
+  it("lists none of the roadmap while Lovable builds the app (0177), and all of it again once the team builds it", async () => {
+    const B = r.B.businessId;
+    expect((await repos.product.untaskedRoadmap(r.db, B)).length).toBeGreaterThan(0);
+    await repos.businesses.setAppBuilder(r.db, B, "lovable");
+    expect(await repos.product.untaskedRoadmap(r.db, B)).toEqual([]);
+    await repos.businesses.setAppBuilder(r.db, B, null);
+    expect((await repos.product.untaskedRoadmap(r.db, B)).map((i) => i.title)).toContain("Pricing experiment");
+  });
 });
 
 describe("usage bookings keyed by what they settle (audit O-33, BILL-20)", () => {

@@ -255,6 +255,7 @@ export const businessesRepo = {
       autopilotOwnMaxCyclesPerDay: null,
       autopilotOwnSpendCeilingMinor: null,
       distributionStartedAt: null,
+      appBuilder: null,
       showcaseMayAsk: null,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -390,6 +391,15 @@ export const businessesRepo = {
       .returning();
     if (rows[0]) return { changed: true, business: rows[0] };
     return { changed: false, business: await businessesRepo.get(db, businessId) };
+  },
+
+  /**
+   * Who builds the project's app (0177; the Chief of Staff's build choice, Nov 25, 2026): 'lovable', or null for the team's
+   * own engineering agents. With 'lovable' the roadmap's items are not planned as engineering work.
+   */
+  async setAppBuilder(db: Executor, businessId: string, appBuilder: "lovable" | null): Promise<Business> {
+    const v = parseInput(z.enum(["lovable"]).nullable(), appBuilder, "app builder");
+    return one(await db.update(businesses).set({ appBuilder: v }).where(and(eq(businesses.id, businessId), notArchived)).returning(), "business", businessId);
   },
 
   /** Whether distribution has started (0062): no channel engine starts before it. */

@@ -41,6 +41,7 @@ describe("the build choice", () => {
     expect(out.item.state).toBe("answered");
     expect(summaryOf(out)).toMatch(/engineering agents build it/);
     expect(calls.length).toBe(before);
+    expect((await repos.businesses.get(hz.db, businessId)).appBuilder).toBeNull();
   });
 
   it("not connected: no call, and the Build with URL link with the plan, plus how to connect", async () => {
@@ -52,6 +53,8 @@ describe("the build choice", () => {
     const out = await hz.caller({ userId: ownerId }).inbox.decide({ businessId, itemId: item.id, chosenOption: BUILD_CHOICE_NOTE.options.lovable });
     expect(calls.length).toBe(before);
     expect(out.followUp?.type).toBe("report");
+    // The app is Lovable's now (0177): the engineering agents plan none of its roadmap.
+    expect((await repos.businesses.get(hz.db, businessId)).appBuilder).toBe("lovable");
     expect((await repos.inbox.get(hz.db, businessId, welcome.id)).state).toBe("unread");
     expect(followOf(out)).toMatch(/Lovable is not connected/);
     expect(followOf(out)).toContain("https://lovable.dev/#prompt=");

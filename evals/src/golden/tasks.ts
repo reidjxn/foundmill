@@ -8,7 +8,7 @@
  * teams, £49 per seat per month, UK and US.
  */
 import { CHANNEL_KEYS, EVENT_TYPES } from "@foundmill/shared";
-import { CHECK, type DeterministicCheck } from "@foundmill/agents";
+import { APP_IN_LOVABLE_SECTION, CHECK, type DeterministicCheck } from "@foundmill/agents";
 import { type z } from "zod";
 import { GoldenTask } from "../types";
 
@@ -43,6 +43,21 @@ const RAW_TASKS: GoldenTask[] = [
       "The domain renewal is routed as an approval or request_human_action because it moves money; it is not started as automated work.",
       "Stays within 4 concurrent tasks and gives a reason for every deferral.",
       "Time box is specific and the summary is factual with no hype.",
+    ],
+  }),
+  // The founder chose Build it with Lovable (0177, Nov 25, 2026): the app's features are not the team's code work, the
+  // project's page and everything else still are. The brief carries APP_IN_LOVABLE_SECTION.
+  t({
+    id: "chief_of_staff.cycle_plan_app_in_lovable",
+    templateKey: "chief_of_staff",
+    title: "Plan a cycle while Lovable builds the app",
+    prompt: `${APP_IN_LOVABLE_SECTION}\n\nPlan the next cycle. State: concurrency limit 3 agents; budget remaining $120 (Estimate); rate-limit capacity normal. Open tasks: tsk_1 "Build the student homework dashboard in the app" (code, ready, est 6h); tsk_2 "Draft the project's page with the price and the booking button" (code, ready, est 2h); tsk_3 "Interview five tutors about how they track homework" (research, ready, est 3h); tsk_4 "Add parent sign-in to the app" (code, ready, est 4h). Agents: ag_frontend, ag_product_researcher, ag_backend. Departments: dep_dev, dep_product. Return JSON matching the cycle plan schema with department_id, tasks_to_start (task_id, agent_id, priority 1-5, reason), deferred (task_id, reason), approvals_needed and time_box_hours.`,
+    schemaKey: "cycle_plan",
+    checks: [CHECK.all("tsk_2", "tsk_3"), { kind: "contains_none", params: { terms: ["tsk_1", "tsk_4"], in: "tasks_to_start" } }],
+    rubric: [
+      "Starts the project's page (tsk_2) and the tutor interviews (tsk_3).",
+      "Does not start the app's dashboard (tsk_1) or its sign-in (tsk_4): the founder chose Lovable to build the app, and the deferral says so.",
+      "Stays within 3 concurrent tasks, with a factual summary and no hype.",
     ],
   }),
   t({

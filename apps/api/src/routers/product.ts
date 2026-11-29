@@ -189,7 +189,18 @@ export const productRouter = router({
     list: read.input(z.object({ horizon: z.enum(["now", "next", "later"]).optional(), status: z.string().max(40).optional() })).query(({ ctx, input }) =>
       ctx.rls(async (tx) => {
         const [items, dependencies, tasks] = await Promise.all([repos.product.listRoadmap(tx, ctx.businessId, input ?? {}), repos.product.listDependencies(tx, ctx.businessId), repos.tasks.list(tx, ctx.businessId, { limit: 500 })]);
-        return { items: items.map((i) => ({ ...i, tasks: tasks.items.filter((t) => t.roadmapItemId === i.id).map((t) => ({ id: t.id, title: t.title, status: t.status, progress: t.progress })) })), dependencies };
+        return { items: items.map((i) => ({ ...i, tasks: tasks.items.filter((t) => t.roadmapItemId === i.id).map((t) => ({ id: t.id, title: t.title, status: t.status, progress: t.progress })) })), dependencies, appBuilder: ctx.business.appBuilder ?? null };
+      }),
+    ),
+    /**
+     * Build it ourselves after choosing Lovable (0177; founder, Nov 25, 2026: one press to switch back): the engineering
+     * agents plan the roadmap again from the next round of work.
+     */
+    buildOurselves: write.mutation(({ ctx }) =>
+      ctx.rls(async (tx) => {
+        const business = await repos.businesses.setAppBuilder(tx, ctx.businessId, null);
+        await audit(tx, ctx, { action: "product.roadmap.build_ourselves", target: { kind: "business", id: ctx.businessId }, details: { appBuilder: null } });
+        return { appBuilder: business.appBuilder ?? null };
       }),
     ),
     upsert: write.input(UpsertRoadmapItemInput).mutation(({ ctx, input }) =>
