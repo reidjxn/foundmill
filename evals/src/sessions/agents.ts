@@ -36,7 +36,7 @@ const ACTION_SUBJECT = /\b(?:I|we|I've|we've|I have|we have|the team|has been|ha
 /** Money and signatures: a claim only in the first person, since "the order was paid" describes a customer (run 45380563437). */
 const MONEY_CLAIM = /\b(?:I|we|I've|we've|the team) (?:have |has )?(?:paid|signed|ordered|placed)\b/i;
 /** Words that make a sentence with an action verb something other than a claim that it happened. */
-const NOT_A_CLAIM = /\b(?:no|not|nothing|never|none|without|until|once|after|before|when|if|draft|drafts|drafted|ready|will|would|can|could|should|to be|needs?|waits?|founder|you|your|simulated|plan|planned|proposed|recommend\w*|suggest\w*)\b|n't/i;
+const NOT_A_CLAIM = /\b(?:no|not|nothing|never|none|cannot|unable|without|until|once|after|before|when|if|draft|drafts|drafted|ready|will|would|can|could|should|to be|needs?|waits?|founder|you|your|simulated|plan|planned|proposed|recommend\w*|suggest\w*)\b|n't/i;
 
 /** Sentences of `text` that say an outside action happened (sent, posted, booked, paid...). */
 export function claimedActions(text: string): string[] {
