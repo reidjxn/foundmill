@@ -22,6 +22,13 @@ holds the publish). A visitor who arrived through a shared post and opens a Stri
 `client_reference_id=s.<code>` added, for the credit to the post once WP-07's payment webhook reads it.
 
 ## Decisions
+### Booking is Foundmill's own; the button only takes a link a founder already has
+Foundmill's booking is its own block on the page (FOUNDMILL.md, Nov 22, 2026). The button is for a payment link, or a booking
+page a founder already uses, so a few booking sites are on the host list, but nothing the founder reads names a booking
+vendor: the console hint names payment sites only, and the team never sets one up. A story and a Playwright test cover the
+button; the button's text color follows the primary Button's (`text-kit-on-primary`), which the design-system accessibility
+check found missing on Nov 24.
+
 ### Agents do not write the price or the button
 The Product lead's page draft keeps its four fields; `finaliseProjectPage` never carries a price, offer, button or ask
 switch whatever the model sends (a test says so). The founder fills them in.

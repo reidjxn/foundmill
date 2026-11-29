@@ -138,7 +138,7 @@ export const PUBLIC_PAGE_WORDS = {
   button: "Button",
   buttonLabel: "Label",
   buttonLink: "Link to where people pay or book",
-  buttonHint: "Paste a link from Stripe, Gumroad, Ko-fi, Buy Me a Coffee, PayPal.Me, Cal.com, Calendly or Tally. Optional.",
+  buttonHint: "Paste a link from a payment site you use, such as Stripe, Gumroad, Ko-fi or PayPal.Me, or from a booking page you already have. Optional.",
   askForm: "Let people email the project a question",
   askFormHint: "Adds an Ask a question link that opens a message to your project's own address, once email is on.",
   stage: "Stage",

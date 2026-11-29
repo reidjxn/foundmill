@@ -172,7 +172,7 @@ export function ProjectPage({ name, pitch, about, forWhom, stage, publishedAt, b
             ) : null}
             <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3">
               {cta ? (
-                <a href={cta.url} rel="nofollow noopener noreferrer" target="_blank" className="btn-primary t-action inline-flex min-h-tap items-center rounded-sm px-btn-md focus-ring" data-project-cta="">
+                <a href={cta.url} rel="nofollow noopener noreferrer" target="_blank" className="btn-primary t-action inline-flex min-h-tap items-center rounded-sm px-btn-md text-kit-on-primary focus-ring" data-project-cta="">
                   {cta.label}
                 </a>
               ) : null}
