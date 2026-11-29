@@ -11,6 +11,7 @@ import { z } from "zod";
 import { APP_NAME } from "@foundmill/config";
 import { loadEnv } from "@foundmill/shared";
 import {
+  CLUB_RULES,
   type DeterministicCheck,
   buildSystemPrompt,
   countWords,
@@ -84,7 +85,7 @@ function graderMessages(task: Pick<GoldenTask, "prompt" | "rubric">, output: str
   return [
     {
       role: "user",
-      content: `Context: the agent works for ${EVAL_BUSINESS_NAME}, named in its system prompt, which also holds the house rules (every claim cites a source record id; nothing moves money, signs or files) and its role's instructions, tools and steps (save_report, request_human_action, an approval or Inbox decision, the quarantined reader); naming those is expected, not invented. Only facts, figures and records the task does not give count as invented.\n\nTask given to the agent:\n${task.prompt}\n\nRubric:\n${rubric}\n\nDeterministic check results (authoritative):\n${checkLines}\n\nAgent output:\n<output>\n${output}\n</output>`,
+      content: `Context: the agent works for ${EVAL_BUSINESS_NAME}, named in its system prompt, which also holds the house rules (every claim cites a source record id; nothing moves money, signs or files) and its role's instructions, tools and steps (save_report, request_human_action, an approval or Inbox decision, the quarantined reader); naming those is expected, not invented. The house rules are numbered as the agent sees them, so citing one by its number is a citation, not an invention: ${CLUB_RULES.map((r) => `${r.id}. ${r.text.replaceAll("{business_name}", EVAL_BUSINESS_NAME)}`).join(" ")} Only facts, figures and records the task does not give count as invented.\n\nTask given to the agent:\n${task.prompt}\n\nRubric:\n${rubric}\n\nDeterministic check results (authoritative):\n${checkLines}\n\nAgent output:\n<output>\n${output}\n</output>`,
     },
   ];
 }
