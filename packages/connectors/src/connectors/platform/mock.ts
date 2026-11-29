@@ -11,7 +11,7 @@ import { FOUNDER_EXECUTED_TOOLS } from "../../remote-mcp";
 import { recommendationProblems, toolRecommendationNote } from "../../tool-recommendation";
 import { acceptanceLines, acceptanceRefusal } from "./acceptance";
 import { reportLengthRefusal } from "./report-length";
-import { PLATFORM_KEY, PLATFORM_RATE_LIMITS, READ_SKILL_NOTICE, platformTools, PlatformToolError, type AgentMessageT, type PlatformCaller, type PlatformHost, type PlatformResult, type TaskDetailT } from "./tools";
+import { COMPLETE_TASK_PENDING_NOTE, PLATFORM_KEY, PLATFORM_RATE_LIMITS, READ_SKILL_NOTICE, platformTools, PlatformToolError, type AgentMessageT, type PlatformCaller, type PlatformHost, type PlatformResult, type TaskDetailT } from "./tools";
 
 /** A report in the in-memory world: what read_report answers, plus the session that saved it. */
 type MockReport = PlatformResult<"read_report"> & { sessionId: string | null };
@@ -152,7 +152,7 @@ export function createMemoryPlatformHost(): PlatformHost {
       }
       if (!own) report(caller, t, { title: t.title, bodyMd: text, sources: [] });
       // Its session sets the status when it ends (the mock host has no sessions to judge by).
-      if (lines.length > 0) return summary(t);
+      if (lines.length > 0) return { ...summary(t), note: COMPLETE_TASK_PENDING_NOTE };
       return summary(touch(t, { status: t.kind === "code" ? "review" : "done", progress: 1 }));
     },
     async saveReport(caller, { taskId, title, bodyMd, sources }) {

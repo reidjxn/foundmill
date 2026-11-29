@@ -12,6 +12,12 @@ import { APP_NAME } from "@foundmill/config";
 import { loadEnv } from "@foundmill/shared";
 import {
   CLUB_RULES,
+  NO_TOOL_LOOP_PRELOAD_BODIES,
+  attachedSkills,
+  defaultSkillKeysFor,
+  getLibrarySkill,
+  librarySkillKey,
+  selectSkills,
   type DeterministicCheck,
   buildSystemPrompt,
   countWords,
@@ -141,11 +147,23 @@ export function goldenTaskPrompt(task: Pick<GoldenTask, "prompt">): string {
 /** A weighted mean of grader lines can land a hair under the threshold it equals (0.7999… shown as 0.80, run 45408711835). */
 const SCORE_EPSILON = 1e-9;
 
+/**
+ * The skills a golden task's agent carries, chosen as a session chooses them: the role's skills and the library skills
+ * the role comes with at hire (`defaultSkillKeysFor`), with bodies loaded by `selectSkills` from the task's title and
+ * prompt, as for a call with no tool loop. Before Nov 29, 2026 the harness loaded none, so a rule that lives in a role's
+ * default skill (the Sentry link, golden round A of Nov 25) was never tested.
+ */
+export function goldenTaskSkills(task: Pick<GoldenTask, "templateKey" | "title" | "prompt">): ReturnType<typeof selectSkills> {
+  const template = getTemplate(task.templateKey);
+  const rows = defaultSkillKeysFor(task.templateKey).map((key) => ({ skillKey: librarySkillKey(key), name: getLibrarySkill(key)!.attribute.name, source: "library" as const, description: "", instructionsMd: "" }));
+  return selectSkills({ skills: attachedSkills(template.skills, rows), task: { kind: template.taskKinds[0] ?? "research", title: task.title, goal: task.prompt }, maxBodies: NO_TOOL_LOOP_PRELOAD_BODIES });
+}
+
 export async function runGoldenTask(task: GoldenTask, opts: HarnessOptions): Promise<GoldenTaskResult> {
   const started = Date.now();
   const template = getTemplate(task.templateKey);
   const threshold = passThresholdFor(task.templateKey, task);
-  const system = buildSystemPrompt({ businessName: opts.businessName ?? EVAL_BUSINESS_NAME, appName: opts.appName ?? APP_NAME, template });
+  const system = buildSystemPrompt({ businessName: opts.businessName ?? EVAL_BUSINESS_NAME, appName: opts.appName ?? APP_NAME, template, skills: goldenTaskSkills(task) });
   const base = { taskId: task.id, templateKey: task.templateKey, threshold, outputText: "", costMinor: 0, grader: null, checks: [] as GoldenTaskResult["checks"] };
   try {
     const prompt = goldenTaskPrompt(task);

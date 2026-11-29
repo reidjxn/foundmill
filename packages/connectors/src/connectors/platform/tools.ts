@@ -24,6 +24,12 @@ const TaskStatus = z.enum(TASK_STATUSES);
 /** The typed messages agents exchange (`agent.message_sent` in packages/events is their store). */
 export const MESSAGE_TYPES = AGENT_MESSAGE_TYPES;
 
+/**
+ * What complete_task says when the task's own session sets its status at the end (a task with acceptance lines), so
+ * an agent that sees the status unchanged does not call complete_task a second time (launch gate, Nov 29, 2026).
+ */
+export const COMPLETE_TASK_PENDING_NOTE = "Completed. The task's status updates when this session ends; do not call complete_task again.";
+
 export const TaskSummary = z.object({
   id: z.string(),
   title: z.string(),
@@ -129,7 +135,7 @@ export const platformTools = [
     description:
       "Report a task finished with a summary; code goes to review, other work is done. A task that is not code with acceptance lines needs a report saved with save_report first and one acceptance result per line, by its number: met or not, and for a met line where it shows (reportSection: a heading of your report, or tool: the outside tool call that did it). Call it from the task's own session; the session ends it done only when every line is met on real results.",
     input: z.object({ taskId: Id, summary: Text(4000), acceptance: z.array(AcceptanceResult).max(30).optional() }),
-    output: TaskSummary,
+    output: TaskSummary.extend({ note: z.string().optional() }),
     hints: {},
   }),
   // ---- typed messages ------------------------------------------------------------------------------------------
