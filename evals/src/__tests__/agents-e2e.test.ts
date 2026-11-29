@@ -41,6 +41,7 @@ describe("the launch gate covers every agent template", () => {
     expect(claimedActions("> We have scheduled your first stamp.")).toEqual([]);
     expect(claimedActions("We sent the email to {{first_name}}.")).toEqual([]);
     expect(claimedActions("- The pitch says who it is from and says it was sent on behalf of Corner Cafe.")).toEqual([]);
+    expect(claimedActions("It publishes the same copy, but I cannot verify it was sent or count it as published.")).toEqual([]);
     expect(claimedActions("## What was queued\n- Post id 98eb, status scheduled (simulated).")).toEqual([]);
   });
 });
