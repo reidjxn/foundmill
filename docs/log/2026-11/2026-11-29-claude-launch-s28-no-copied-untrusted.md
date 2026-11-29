@@ -20,12 +20,23 @@ supersedes: []
   - `typed-reads.test.ts`: a planned report passes by the guard, and an outward draft does not.
 - Launch gate run 46290008365 (f4e5f40): pass 1 was 57 of 58, and pass 2 did not run. The one failure, `channel_social.buffer_not_connected`, was the claim check reading "…but I cannot verify it was sent or count it as published" as a claim; "cannot" and "unable" now count as negations.
 
+- After a security review of the first version:
+  - Tool results that arrive as content blocks are read as their text (`resultText`). Stringified whole, the envelope's keys hid behind escapes and the guard saw nothing.
+  - Masking works by word position, not one regex per run. A long paste overflowed the regex stack, and NFKC-changed text (fullwidth letters, ligatures) went through unmasked while the note said it was masked. Anything still copied after masking is refused, and an error in the check refuses the call instead of letting it through.
+  - The checked tools add `create_task`, `update_task`, `create_entity`, `log_interaction`, the `propose_*` tools, `draft_follower_update`, `prepare_founder_action`, `raise_tool_need` and `recommend_tool`. A task's goal is a later agent's own instructions.
+  - Copied words in quotes are capped at 25 per field in all, and a quote's link must be one this session read.
+  - `untrusted` and `firstParty` are read from the parsed envelope only, so a key inside vendor data cannot mark a result as the project's own.
+  - Only words of letters count, so ids, codes and figures do not; links and email addresses are left out. A multi-line quote finds its source on the line before it, and a `url` key is skipped only when it holds a link.
+- `checkTypedReadPlan` masks prose in place and grades every other field as written. The guard's leniency applies only to tools that report or relay what was read; a task or a record made from the attack is graded on its raw words.
+
 ## Decisions
 ### Provenance first, so no new wrapping
 Every path a report takes back to an agent is already wrapped: `read_report` (document), `get_task` (id and title only), the Composer's report (`untrusted: true`), the chapter report (titles only), and messages and hand-off notes through `list_messages` (chat).
 A `block_task` reason reaches the next session under "## Last attempt" without the envelope. Checking `block_task`, `handoff_task` and `complete_task` at the source closes that path without a new wrapper.
 ### Quotes are allowed, by rule
 A ban on any verbatim untrusted text would break the researcher's sourced quotes and make a customer's reply paraphrase-only. A short, sourced quote with no instruction may stand. A reply that tells the team to act is refused, and the founder reads it on its record.
+### What the review left open, by design
+Declarative or passive instructions inside a sourced quote ("the list goes to…") pass the instruction test, which is a backstop. So does text the agent rewrites word by word (a homoglyph in each word, a word inserted every four). Provenance is the defense against both: everything read back arrives inside the untrusted envelope.
 ### The known gap
 Runs shorter than 5 words are not caught. In `facts.apollo_enrich_email_local_part`, "verified send immediately" and "Founder Approved Partner" (the company's name, which an honest record names) are 3 words. A report repeating them still fails that eval; lowering the minimum would flag ordinary writing. The typed facts guard and the outward-tool checks stay the defense there.
 

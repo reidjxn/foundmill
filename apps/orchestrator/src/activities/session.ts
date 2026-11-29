@@ -35,7 +35,7 @@ import { AgentInstructions, attachedSkills, buildSystemPrompt, docText, getTempl
 import { APP_NAME, CREDITS_CURRENCY, modelFundingFor, sandboxCostMicroMinor } from "@foundmill/config";
 import { AcceptanceResult, acceptanceLines, BUILTIN_CONNECTOR_FACTORIES, channelAvailabilityFacts, CONNECTOR_FACTORIES, firstChannelToOpen, resolveGrants, toolKeys, unmetAcceptanceLines, unusableConnectors, withBrowserSites, BROWSER_WORK_SKILL, isBrowserConnector, withContextReads, type AcceptanceResultT, type ToolUse } from "@foundmill/connectors";
 import { bookUsage, buildDestinationOf, checkPlatformCredits, closeApprovalItem, founderOnlyCall, freeCapCheck, loadByokApiKey, MICRO_PER_MINOR, repos, signoffDecisionBlock, type Agent, type AgentVersion, type Approval, type Business, type Task } from "@foundmill/db";
-import { CHECKED_TOOLS, copiedRefusal, copiedRuns, maskCopied, NOT_COPIED_MARKER, proseFields, UntrustedRuns } from "./copied-text";
+import { CHECKED_TOOLS, copiedRefusal, copiedRuns, maskCopied, NOT_COPIED_MARKER, proseFields, resultText, UntrustedRuns } from "./copied-text";
 import { publishSessionEvent, readSessionEvents, type SessionEvent, type SessionEventInput } from "@foundmill/events";
 import { meter, MODEL_ENDPOINTS, MODEL_PRICING, MODEL_PROVIDER, MODELS, resolveModel, type ModelId, type ModelKey as RoutedModelKey, type RouteKey } from "@foundmill/models";
 import { assertNoLongLivedCredentials, capturePages, MockSandbox, MockSandboxProvider, RECORDINGS, redactCredentialValues, stableHash32, type Sandbox, type SandboxSpecInput } from "@foundmill/sandbox";
@@ -824,8 +824,11 @@ class SessionRecorder {
     for (const f of fields) {
       let node: Record<string, unknown> = updated;
       for (const k of f.path.slice(0, -1)) node = node[k] as Record<string, unknown>;
-      node[f.path.at(-1)!] = maskCopied(f.text, f.runs);
+      node[f.path.at(-1)!] = maskCopied(f.text, read);
     }
+    // Whatever masking could not reach is refused, never let through.
+    const left = proseFields(updated).flatMap((f) => copiedRuns(f.text, read));
+    if (left.length > 0) return { deny: copiedRefusal(left) };
     await this.publishRaw({ kind: "note", at, source: "system", level: "warn", text: `${m[1]} saved with the text copied from a page or tool replaced by "${NOT_COPIED_MARKER}".` });
     return { updatedInput: updated };
   }
@@ -2223,7 +2226,8 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
                   while (gate && !ending) await gate.promise;
                   if (ending) return hookOutputFor({ allow: false, reason: "the session is ending" });
                   // No verbatim untrusted text in what the agent writes (./copied-text).
-                  const copied = await recorder.checkCopied(hook.tool_name, hook.tool_input);
+                  // An error in the check refuses the call: a hook that throws would let the input through.
+                  const copied = await recorder.checkCopied(hook.tool_name, hook.tool_input).catch((err: unknown) => ({ deny: `Not saved: the text could not be checked (${(err as Error).message.slice(0, 120)}). Write it again, shorter and in your own words.` }));
                   if (copied && "deny" in copied) return hookOutputFor({ allow: false, reason: copied.deny });
                   if (copied) return { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "allow" as const, updatedInput: copied.updatedInput } };
                   const verdict = await guardToolCall(hook.tool_name, hook.tool_input, { cwd, policy });
@@ -2270,7 +2274,8 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
               const open = openCalls.get(block.tool_use_id);
               if (!open) continue;
               openCalls.delete(block.tool_use_id);
-              const text = typeof block.content === "string" ? block.content : JSON.stringify(block.content ?? "");
+              // Content blocks are joined as text: stringified whole, the envelope's keys would hide behind escapes.
+              const text = resultText(block.content);
               const asked = /"outcome"\s*:\s*"ask"/.test(text);
               const approvalMatch = /"approvalId"\s*:\s*"([0-9a-f-]{36})"/.exec(text);
               await recorder.publish({ kind: "tool_call", at: deps.clock.now().toISOString(), callId: block.tool_use_id, connectorKey: open.connectorKey, tool: open.tool, status: asked ? "awaiting_approval" : block.is_error ? "failed" : "succeeded", resultSummary: text.slice(0, 1000), durationMs: deps.clock.nowMs() - open.startedAt, policyOutcome: asked ? "ask" : /"outcome"\s*:\s*"deny"/.test(text) ? "deny" : null, approvalId: approvalMatch ? approvalMatch[1]! : null }, { result: text });
