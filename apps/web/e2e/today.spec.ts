@@ -200,7 +200,7 @@ test.describe("today", () => {
     await expect(page.getByTestId("needs-you")).toContainText(/Your page is being drafted and will show here in about a minute|Check it and publish|Approve the plan/);
     await expect(timeline.locator("[data-first-week-step=day1]")).toHaveAttribute("data-state", "now");
     await expect(timeline.locator("[data-first-week-step=days2to3]")).toHaveAttribute("data-state", "next");
-    await expect(timeline.locator("[data-first-week-step=days2to3] [data-first-week-when]")).toHaveText(/^[A-Z][a-z]{2} \d{1,2} – \d{1,2} \(Estimate\)$/);
+    await expect(timeline.locator("[data-first-week-step=days2to3] [data-first-week-when]")).toHaveText(/^[A-Z][a-z]{2} \d{1,2} – (?:[A-Z][a-z]{2} )?\d{1,2} \(Estimate\)$/);
     await expect(timeline.locator("[data-first-week-step=week1]")).toContainText("Ready to start selling?");
     await expect(timeline.locator("[data-first-week-step=day1]")).toContainText("approve your plan");
 
