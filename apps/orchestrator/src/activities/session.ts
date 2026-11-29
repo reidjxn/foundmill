@@ -33,8 +33,9 @@ import path from "node:path";
 import type { Query } from "@anthropic-ai/claude-agent-sdk";
 import { AgentInstructions, attachedSkills, buildSystemPrompt, docText, getTemplate, getTemplateByAgentType, hasClubRulesPrefix, listTemplates, NO_TOOL_LOOP_PRELOAD_BODIES, restoredWorkspaceNote, selectSkills, SESSION_PRELOAD_BODIES, skillsPreloadFor, ToolGrant, type AgentTemplate, type AttachedSkill } from "@foundmill/agents";
 import { APP_NAME, CREDITS_CURRENCY, modelFundingFor, sandboxCostMicroMinor } from "@foundmill/config";
-import { AcceptanceResult, acceptanceLines, BUILTIN_CONNECTOR_FACTORIES, channelAvailabilityFacts, CONNECTOR_FACTORIES, firstChannelToOpen, resolveGrants, toolKeys, unmetAcceptanceLines, unusableConnectors, withBrowserSites, BROWSER_WORK_SKILL, browserSiteOfConnector, withContextReads, type AcceptanceResultT, type ToolUse } from "@foundmill/connectors";
+import { AcceptanceResult, acceptanceLines, BUILTIN_CONNECTOR_FACTORIES, channelAvailabilityFacts, CONNECTOR_FACTORIES, firstChannelToOpen, resolveGrants, toolKeys, unmetAcceptanceLines, unusableConnectors, withBrowserSites, BROWSER_WORK_SKILL, isBrowserConnector, withContextReads, type AcceptanceResultT, type ToolUse } from "@foundmill/connectors";
 import { bookUsage, buildDestinationOf, checkPlatformCredits, closeApprovalItem, founderOnlyCall, freeCapCheck, loadByokApiKey, MICRO_PER_MINOR, repos, signoffDecisionBlock, type Agent, type AgentVersion, type Approval, type Business, type Task } from "@foundmill/db";
+import { CHECKED_TOOLS, copiedRefusal, copiedRuns, maskCopied, NOT_COPIED_MARKER, proseFields, resultText, UntrustedRuns } from "./copied-text";
 import { publishSessionEvent, readSessionEvents, type SessionEvent, type SessionEventInput } from "@foundmill/events";
 import { meter, MODEL_ENDPOINTS, MODEL_PRICING, MODEL_PROVIDER, MODELS, resolveModel, type ModelId, type ModelKey as RoutedModelKey, type RouteKey } from "@foundmill/models";
 import { assertNoLongLivedCredentials, capturePages, MockSandbox, MockSandboxProvider, RECORDINGS, redactCredentialValues, stableHash32, type Sandbox, type SandboxSpecInput } from "@foundmill/sandbox";
@@ -79,7 +80,7 @@ async function browserSitesFor(db: OrchestratorDeps["db"], businessId: string, a
   const skills = await repos.skills.listAddedForAgent(db, businessId, agent.id, agent.agentType);
   if (!skills.some((s) => s.skillKey === BROWSER_WORK_SKILL)) return [];
   const rows = await repos.integrations.list(db, businessId);
-  return rows.filter((r) => browserSiteOfConnector(r.connectorKey) !== null && r.archivedAt === null && (r.status === "connected" || r.status === "mock" || r.status === "degraded")).map((r) => r.connectorKey);
+  return rows.filter((r) => isBrowserConnector(r.connectorKey) && r.archivedAt === null && (r.status === "connected" || r.status === "mock" || r.status === "degraded")).map((r) => r.connectorKey);
 }
 
 export const STOP_CHECK_MS = 5_000;
@@ -459,6 +460,9 @@ class SessionRecorder {
   readonly approvalIds = new Map<string, string>();
   readonly approvalIdsReverse = new Map<string, string>();
   pendingApprovalId: string | null = null;
+  /** The untrusted text this session read, for the copied-text check (./copied-text), and whether it refused once. */
+  untrustedRuns: UntrustedRuns | null = null;
+  copyRefused = false;
   /** When the pending approval opened (clock ms); the wait for the founder is capped at APPROVAL_WAIT_MINUTES. */
   pendingSince: number | null = null;
   /** Recorded holds whose call the founder had already approved (0030): the replay goes on without asking again. */
@@ -554,6 +558,7 @@ class SessionRecorder {
       if (full.status === "failed" || full.status === "denied") this.toolFailures += 1;
       this.trackBlockTask(full, opts.args);
       this.trackCompleteTask(full, opts.args, opts.result);
+      if (full.status !== "started") this.readUntrusted().addResult(opts.result);
       this.trackOutside(full, opts.result);
       this.trackToolUse(full, opts.result);
       this.trackAgentPush(full, opts.args);
@@ -792,7 +797,43 @@ class SessionRecorder {
    * Bookkeeping for a decision the run acted on. The founder's answer arrives already stored (`inbox.decide` resolves
    * the row before it signals); a recorded hold that resolved by itself is stored here, as the system's.
    */
-  async markApprovalResolved(approvalId: string, outcome: "approved" | "rejected", by: string | null): Promise<void> {
+  /** The session's untrusted reads so far, the task's own words left out. */
+  readUntrusted(): UntrustedRuns {
+    const t = this.ctx.task;
+    this.untrustedRuns ??= new UntrustedRuns([t.title, t.goalMd ?? "", ...acceptanceLines(t)]);
+    return this.untrustedRuns;
+  }
+
+  /**
+   * The copied-text check on a platform tool that writes agent text (./copied-text): null to let it run as it is, a
+   * refusal the first time, and the input with every copied run masked after that.
+   */
+  async checkCopied(toolName: string, input: unknown): Promise<{ deny: string } | { updatedInput: Record<string, unknown> } | null> {
+    const m = /^mcp__platform__(.+)$/.exec(toolName);
+    if (!m || !CHECKED_TOOLS.has(m[1]!) || !input || typeof input !== "object") return null;
+    const read = this.readUntrusted();
+    const fields = proseFields(input).map((f) => ({ ...f, runs: copiedRuns(f.text, read) })).filter((f) => f.runs.length > 0);
+    if (fields.length === 0) return null;
+    const at = this.deps.clock.now().toISOString();
+    if (!this.copyRefused) {
+      this.copyRefused = true;
+      await this.publishRaw({ kind: "note", at, source: "system", level: "warn", text: `Refused ${m[1]}: it repeated text from a page or tool word for word; the agent is asked to write it again.` });
+      return { deny: copiedRefusal(fields.flatMap((f) => f.runs)) };
+    }
+    const updated = structuredClone(input) as Record<string, unknown>;
+    for (const f of fields) {
+      let node: Record<string, unknown> = updated;
+      for (const k of f.path.slice(0, -1)) node = node[k] as Record<string, unknown>;
+      node[f.path.at(-1)!] = maskCopied(f.text, read);
+    }
+    // Whatever masking could not reach is refused, never let through.
+    const left = proseFields(updated).flatMap((f) => copiedRuns(f.text, read));
+    if (left.length > 0) return { deny: copiedRefusal(left) };
+    await this.publishRaw({ kind: "note", at, source: "system", level: "warn", text: `${m[1]} saved with the text copied from a page or tool replaced by "${NOT_COPIED_MARKER}".` });
+    return { updatedInput: updated };
+  }
+
+  async markApprovalResolved(approvalId: string, outcome: "approved" | "rejected" | "expired", by: string | null): Promise<void> {
     const { deps, ctx } = this;
     try {
       let approval = await repos.approvals.get(deps.db, ctx.input.businessId, approvalId);
@@ -1781,7 +1822,7 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
       deps.log.warn({ err: (err as Error).message, sessionId: input.sessionId }, "could not read the session's earlier tool calls");
     }
   }
-  const taskPrompt = [`# Task: ${task.title}`, task.goalMd || "", acceptanceLines(task).length ? `## Acceptance criteria\n${acceptanceLines(task).map((a, i) => `${i + 1}. ${a}`).join("\n")}\n\n${mockResultsAllowed(deps.env.APP_ENV, live.business.isDemo) ? ACCEPTANCE_BRIEF_SAMPLE : ACCEPTANCE_BRIEF}` : Array.isArray(task.acceptance) && task.acceptance.length ? `## Acceptance criteria\n${task.acceptance.map((a) => `- ${typeof a === "string" ? a : JSON.stringify(a)}`).join("\n")}` : "", policy.fileTools ? (siteProject ? siteTaskNote() : codeTaskNote(launch.branch, buildDestinationOf(await repos.integrations.codeRepository(deps.db, input.businessId)))) : "Keep every action inside the tools you were given; this task has no file access.", continuing, resumed, alreadyDone, notConnectedNote, policy.fileTools ? CODE_CLOSING_LINE : TASK_CLOSING_LINE].filter(Boolean).join("\n\n");
+  const taskPrompt = [`# Task: ${task.title}`, `Task id: ${task.id} (save_report, complete_task and block_task take it).`, task.goalMd || "", acceptanceLines(task).length ? `## Acceptance criteria\n${acceptanceLines(task).map((a, i) => `${i + 1}. ${a}`).join("\n")}\n\n${mockResultsAllowed(deps.env.APP_ENV, live.business.isDemo) ? ACCEPTANCE_BRIEF_SAMPLE : ACCEPTANCE_BRIEF}` : Array.isArray(task.acceptance) && task.acceptance.length ? `## Acceptance criteria\n${task.acceptance.map((a) => `- ${typeof a === "string" ? a : JSON.stringify(a)}`).join("\n")}` : "", policy.fileTools ? (siteProject ? siteTaskNote() : codeTaskNote(launch.branch, buildDestinationOf(await repos.integrations.codeRepository(deps.db, input.businessId)))) : "Keep every action inside the tools you were given; this task has no file access.", continuing, resumed, alreadyDone, notConnectedNote, policy.fileTools ? CODE_CLOSING_LINE : TASK_CLOSING_LINE].filter(Boolean).join("\n\n");
 
   const waits = founderWaits(deps);
   /**
@@ -2184,6 +2225,11 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
                   // A paused session runs no tool: the call waits here until Resume, and is refused if the run ends first.
                   while (gate && !ending) await gate.promise;
                   if (ending) return hookOutputFor({ allow: false, reason: "the session is ending" });
+                  // No verbatim untrusted text in what the agent writes (./copied-text).
+                  // An error in the check refuses the call: a hook that throws would let the input through.
+                  const copied = await recorder.checkCopied(hook.tool_name, hook.tool_input).catch((err: unknown) => ({ deny: `Not saved: the text could not be checked (${(err as Error).message.slice(0, 120)}). Write it again, shorter and in your own words.` }));
+                  if (copied && "deny" in copied) return hookOutputFor({ allow: false, reason: copied.deny });
+                  if (copied) return { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "allow" as const, updatedInput: copied.updatedInput } };
                   const verdict = await guardToolCall(hook.tool_name, hook.tool_input, { cwd, policy });
                   if (!verdict.allow) await recorder.publishRaw({ kind: "note", at: deps.clock.now().toISOString(), source: "system", level: "warn", text: `Blocked ${hook.tool_name}: ${verdict.reason}.` });
                   return hookOutputFor(verdict);
@@ -2228,7 +2274,8 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
               const open = openCalls.get(block.tool_use_id);
               if (!open) continue;
               openCalls.delete(block.tool_use_id);
-              const text = typeof block.content === "string" ? block.content : JSON.stringify(block.content ?? "");
+              // Content blocks are joined as text: stringified whole, the envelope's keys would hide behind escapes.
+              const text = resultText(block.content);
               const asked = /"outcome"\s*:\s*"ask"/.test(text);
               const approvalMatch = /"approvalId"\s*:\s*"([0-9a-f-]{36})"/.exec(text);
               await recorder.publish({ kind: "tool_call", at: deps.clock.now().toISOString(), callId: block.tool_use_id, connectorKey: open.connectorKey, tool: open.tool, status: asked ? "awaiting_approval" : block.is_error ? "failed" : "succeeded", resultSummary: text.slice(0, 1000), durationMs: deps.clock.nowMs() - open.startedAt, policyOutcome: asked ? "ask" : /"outcome"\s*:\s*"deny"/.test(text) ? "deny" : null, approvalId: approvalMatch ? approvalMatch[1]! : null }, { result: text });
@@ -2257,6 +2304,10 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
           apiError = null;
           // More input may come: Resume, the founder's decision, or a nudge already queued. Not once the credits are
           // used up: the session ends `budget` and the task runs again after a top-up.
+          // A task that is not code, finished or blocked by its agent, needs nothing from a call still waiting on the
+          // founder: its hold is closed as expired and the session ends, instead of waiting for a decision that changes
+          // nothing (launch gate run 45429423911: an Apollo search's spend waited after complete_task until the deadline).
+          if (recorder.pendingApprovalId && task.kind !== "code" && !turnOpen && !ending && !paused && (recorder.completedOwnTask || recorder.agentBlock)) await recorder.markApprovalResolved(recorder.pendingApprovalId, "expired", null);
           if (ending || paused || recorder.pendingApprovalId || turnOpen) {
             if (creditsOut) await endForCredits();
             continue;
@@ -2919,7 +2970,9 @@ async function adoptPushedBranch(deps: OrchestratorDeps, recorder: SessionRecord
 
 /** Why a code session that changed no file is not done. */
 /** The one turn a task that is not code gets when its agent ended without reporting (WP-05 T2). */
-export const REPORT_TURN = "You ended without reporting. Call complete_task with what you found or made, or block_task with what stopped you.";
+// It names save_report (T22: a saved report is what ends the task done). The launch gate's revision session answered the
+// old line, which named only complete_task and block_task, with prose and no tool call (run 45408711835).
+export const REPORT_TURN = "You ended without reporting. Save what you found or made with save_report, even if it is short, and put anything only the founder can give under \"## Needs you\"; then call complete_task. Call block_task only when another task must finish first.";
 /** Why a task that is not code is blocked when its agent never reported a result. */
 export const NO_RESULT_REASON = "no result: the session ended without complete_task or block_task";
 /** What a task that is not code with acceptance lines tells its agent, under the numbered lines. */
@@ -2928,7 +2981,7 @@ export const ACCEPTANCE_BRIEF = "Save your result with save_report, then call co
  * The brief where simulated results are allowed (a sample project, development, test): there the runner counts a line met
  * on a simulated call (WP-05 T2), so an agent told otherwise blocked every connected task (launch gate, run 45380563437).
  */
-export const ACCEPTANCE_BRIEF_SAMPLE = "Save your result with save_report, then call complete_task with one acceptance result per line, by its number: met or not, and for a met line where it shows (reportSection: a heading of your report, or tool: the outside tool call that did it). This is a sample project: its connected tools answer with simulated results, and a line met on a simulated result counts here. Say in the report that those results were simulated, never that the action really happened. Mark a line you cannot meet as not met and say why in the report: it goes to the founder as a Needs you item, and your report still finishes the task.";
+export const ACCEPTANCE_BRIEF_SAMPLE = "Save your result with save_report, then call complete_task with one acceptance result per line, by its number: met or not, and for a met line where it shows (reportSection: a heading of your report, or tool: the outside tool call that did it). This is a sample project: its connected tools answer with simulated results, and a line met on a simulated result counts here. Write each such result as simulated in the sentence that states it (“Simulated: the post was queued for Monday”), never as something that really happened. Mark a line you cannot meet as not met and say why in the report: it goes to the founder as a Needs you item, and your report still finishes the task.";
 /**
  * The last line of the prompt of a task that is not code (the launch gate, founder, Nov 24, 2026; WP-05 T22): the
  * agent finishes with what it has, and what only the founder can do is handed over, never a block.

@@ -474,6 +474,17 @@ export interface ApprovalDecision {
 export interface TrainingRunInput {
   businessId: string;
   trainingRunId: string;
+  /** Run the tests through the half-price batch path (WP-09 T10): results within a day. Absent or false runs them now. */
+  batch?: boolean;
+}
+
+/** What the batch path's activities need of a loaded run (WP-09 T10). */
+export interface TrainingBatchInput extends TrainingRunInput {
+  agentId: string;
+  draftVersionId: string;
+  skillKeys: string[];
+  modelKey: ModelKey;
+  measuredSkillKey?: string;
 }
 
 export interface LoadedTrainingRun {
@@ -642,6 +653,8 @@ export interface PlaybookInput {
   businessId: string;
   playbookId: string;
   event: { type: string; id?: string | null; payload?: Record<string, unknown> } | null;
+  /** A run the schedule sweep started: the time it came due (ISO). It checks the budget before its first step. */
+  scheduledFor?: string;
 }
 
 export interface LoadedPlaybook {

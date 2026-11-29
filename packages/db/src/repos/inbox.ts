@@ -23,6 +23,11 @@ export const ComposerOption = z.object({
   recommended: z.boolean(),
   consequence: z.string(),
   cost_minor: z.number().int().nonnegative(),
+  /**
+   * The cost is not money Foundmill can state as a figure (the founder's Lovable credits, Foundmill credits for the team's
+   * work), so the note's own words state it and the DecisionBar shows no cost line instead of "No cost".
+   */
+  cost_in_note: z.literal(true).optional(),
   reversible: z.boolean(),
   /**
    * Why this option is recommended, or why it is on the list, in the agent's words ("Recommended because it is free and
@@ -48,6 +53,8 @@ export const ComposerDecision = z
     key: z.string().min(1).max(200).optional(),
     /** The page catch-up's note (WP-12 T1): never emailed about unless `PAGE_CATCH_UP_EMAIL` allows it. */
     catch_up: z.literal(true).optional(),
+    /** The Site's "Before it goes live" list (founder, Nov 25, 2026): shown beside the options, never a condition on them. */
+    launch_checklist: z.array(z.object({ id: z.enum(["phone", "visitor_action", "sharing", "search", "consent"]), label: z.string().min(1).max(80), ready: z.boolean(), line: z.string().min(1).max(300) })).min(1).max(5).optional(),
   })
   .refine((d) => d.options.filter((o) => o.recommended).length === 1, { message: "exactly one option must be recommended", path: ["options"] })
   .refine((d) => new Set(d.options.map((o) => o.id)).size === d.options.length, { message: "option ids must be unique", path: ["options"] });

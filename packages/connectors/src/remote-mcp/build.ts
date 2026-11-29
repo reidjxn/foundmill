@@ -43,6 +43,10 @@ export interface RemoteServer {
   /** False until someone checked the server's OAuth and tools against the live vendor: the connector stays mock-only and Settings hides it. */
   live: boolean;
   scopes?: readonly string[];
+  /** A smaller set asked once when the vendor refuses `scopes` (connect input `retryScopes: true`): Lovable below Business. */
+  retryScopes?: readonly string[];
+  /** Scopes a sign-in must not carry (Sentry's write access to keys, teams and alerts): a token that reports one is not connected. */
+  refusedScopes?: readonly string[];
   /** Foundmill's pre-registered OAuth client at this vendor (env on the gateway); null when not configured. */
   clientOf(secrets: PlatformSecrets): McpClientIdentity | null;
   /** Env names a ConfigError tells the operator to set. */
@@ -130,8 +134,22 @@ function withVendorSchemas<C extends Connector>(connector: C, server: RemoteServ
   return connector;
 }
 
-const failed = (_r: RemoteResult): never => {
-  throw new AppError("remote_tool_error", "The tool reported an error", 502);
+/**
+ * Why a remote tool refused, as one fixed code (never the vendor's text, which is untrusted and may hold anything):
+ * logs and the fallback paths read it, for example Lovable's create_project on a workspace with no credits.
+ */
+export function remoteErrorReason(text: string): "insufficient_credits" | "plan_required" | "forbidden" | "unauthorized" | "rate_limited" | "other" {
+  const t = text.toLowerCase();
+  if (/credit|quota|balance/.test(t)) return "insufficient_credits";
+  if (/\b(plan|upgrade|business|enterprise|subscription)\b/.test(t)) return "plan_required";
+  if (/rate.?limit|too many/.test(t)) return "rate_limited";
+  if (/unauthori[sz]ed|invalid.?token|expired/.test(t)) return "unauthorized";
+  if (/forbidden|permission|not allowed|scope/.test(t)) return "forbidden";
+  return "other";
+}
+
+const failed = (r: RemoteResult): never => {
+  throw new AppError("remote_tool_error", "The tool reported an error", 502, { reason: remoteErrorReason(r.text) });
 };
 
 export interface RemoteOptions extends LiveConnectorOptions {
@@ -180,7 +198,8 @@ export function createRemoteMcpConnector(server: RemoteServer, options: RemoteOp
         if (!hasAuthorizationCode(input)) {
           const start = consentStartOf(input, server.displayName);
           const { challenge } = pkceFor(secrets.mcpOauthSecret, server.key, start.state);
-          return consentRecord(server.key, businessId, consentUrl(ep, { client: id, redirectUri: start.redirectUri, state: start.state, challenge, resource: server.url, ...(server.scopes ? { scopes: server.scopes } : {}) }), { now, newId: uuid });
+          const scopes = (input as { retryScopes?: unknown }).retryScopes === true && server.retryScopes ? server.retryScopes : server.scopes;
+          return consentRecord(server.key, businessId, consentUrl(ep, { client: id, redirectUri: start.redirectUri, state: start.state, challenge, resource: server.url, ...(scopes ? { scopes } : {}) }), { now, newId: uuid });
         }
         const given = input as { code: string; redirectUri?: string; state?: string };
         const start = consentStartOf({ state: given.state, redirectUri: given.redirectUri }, server.displayName);
@@ -188,13 +207,13 @@ export function createRemoteMcpConnector(server: RemoteServer, options: RemoteOp
         const t = await exchangeCode(fetch, ep, id, { code: given.code, redirectUri: start.redirectUri, verifier, resource: server.url }, now);
         // A server that grants a scope Foundmill did not ask for (Lightbringer's `mcp:trade-secrets`) is not connected.
         const granted = typeof t.raw.scope === "string" ? t.raw.scope.split(/[\s,]+/).filter(Boolean) : [];
-        const extra = server.scopes ? granted.filter((s) => !server.scopes!.includes(s)) : [];
+        const extra = server.scopes ? granted.filter((s) => !server.scopes!.includes(s)) : granted.filter((s) => server.refusedScopes?.includes(s));
         if (extra.length > 0) throw new ConnectInputError(server.key, "scope", `${server.displayName} granted access ${APP_NAME} did not ask for (${extra.join(", ")}), so it was not connected. Connect it again and leave that access out.`);
         const createdAt = now().toISOString();
         const label = typeof t.raw.workspace_name === "string" && t.raw.workspace_name ? t.raw.workspace_name : server.displayName;
         const account = [t.raw.workspace_id, t.raw.hub_id, t.raw.user_id].find((v): v is string | number => typeof v === "string" || typeof v === "number");
         return {
-          id: uuid(), businessId, connectorKey: server.key, status: "connected", scopes: [...(server.scopes ?? [])], accountLabel: label, externalAccountId: account === undefined ? null : String(account),
+          id: uuid(), businessId, connectorKey: server.key, status: "connected", scopes: server.scopes ? [...server.scopes] : granted, accountLabel: label, externalAccountId: account === undefined ? null : String(account),
           config: { server: server.url }, credentialRef: null, expiresAt: t.refreshToken ? null : (t.expiresAt ?? null), lastHealthAt: createdAt, createdAt,
           credentialToStore: { kind: "oauth", secret: t.accessToken, ...(t.refreshToken ? { refreshToken: t.refreshToken } : {}), ...(t.expiresAt ? { expiresAt: t.expiresAt } : {}) },
         };

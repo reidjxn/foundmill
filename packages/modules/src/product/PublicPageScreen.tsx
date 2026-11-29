@@ -33,6 +33,7 @@ import {
   Field,
   Icon,
   Input,
+  LaunchChecklist,
   Panel,
   ProjectFollowForm,
   ProjectPage,
@@ -70,14 +71,17 @@ import {
   type PageStage,
   type ProjectPageContent,
 } from "@foundmill/shared/project-page";
+import { isFirstLaunch, launchChecklist } from "@foundmill/shared/launch-checklist";
 import { SHARE_OPEN_WORDS, pageAskText, pagePostDraft, type PagePostInput } from "@foundmill/shared/share-drafts";
 import { postTextWithLink, type PostDraft } from "@foundmill/shared/post-draft";
 import type { ShareOpened } from "@foundmill/shared/share-targets";
+import type { PageVisitSummary } from "@foundmill/shared/page-visits";
 import { useBusinessEvents, useWidgetData, useWidgetQuery } from "@foundmill/widgets";
 import type { ModuleScreenProps } from "../registry";
 import { BookingPanel } from "./BookingPanel";
 import { FollowerUpdatePanel } from "./FollowerUpdatePanel";
 import { PageQuizPanel } from "./PageQuizPanel";
+import { PageVisits } from "./PageVisits";
 import { Screen, errorMessage } from "./shared";
 
 /** `page.get` as the screen reads it (apps/api services/pages.ts `PageView`). */
@@ -97,6 +101,8 @@ export interface PageViewResponse {
   preview: { name: string; brandPrimary: string; brandSecondary: string; founderNames: string[]; logo?: string | null };
   /** How many people follow the page (package 1.6); absent from an older api. */
   followers?: number;
+  /** Visits counted by Foundmill over the last 28 days (0175; an estimate); absent from an older api, null before the first save. */
+  visits?: PageVisitSummary | null;
   /** Whether visitors see the small "Built on" mark (the free plan; docs/NETWORK.md F2); absent from an older api. */
   mark?: boolean;
   /** Whether Follow can send its confirmation here (WP-02 T7); absent from an older api reads as true. */
@@ -479,6 +485,7 @@ export function PublicPageScreen(_props: ModuleScreenProps) {
                 {followers}
               </p>
             ) : null}
+            {data?.visits && (data.live || data.visits.total > 0) ? <PageVisits visits={data.visits} note={`Counted by ${APP_NAME} without cookies. Bots and your own visits are left out, so one person can count more than once.`} /> : null}
 
             <section aria-labelledby={`${id}-address`} className="flex flex-col gap-2 border-t border-line pt-4" data-testid="page-address">
               <h3 id={`${id}-address`} className="t-label text-secondary">
@@ -620,11 +627,13 @@ export function PublicPageScreen(_props: ModuleScreenProps) {
             <DialogTitle>{data?.live ? PUBLIC_PAGE_WORDS.confirmChangesTitle : PUBLIC_PAGE_WORDS.confirmTitle}</DialogTitle>
             <DialogDescription id={`${id}-confirm`}>{content ? publishConsequence(content, data?.preview.founderNames ?? []) : null}</DialogDescription>
           </DialogHeader>
-          <DialogBody>
+          <DialogBody className="flex flex-col gap-3">
             <p className="flex items-center gap-2 t-body text-secondary">
               <Icon icon={Globe} size="inline" />
               <span className="t-mono break-all">{data?.url}</span>
             </p>
+            {/* Shown once, before the first launch; it never blocks Publish (founder, Nov 25, 2026). */}
+            {data && content && isFirstLaunch(data) ? <LaunchChecklist items={launchChecklist({ name: data.preview.name, content })} onAction={() => set("followForm", true)} /> : null}
           </DialogBody>
           <DialogFooter>
             <Button {...tap("md")} variant="ghost" onClick={() => setConfirming(false)}>

@@ -54,6 +54,8 @@ const EVERY_SECRET: Record<keyof Required<PlatformSecrets>, true> = {
   hubspotMcpClientSecret: true,
   shopifyMcpClientId: true,
   lightbringerMcpClientId: true,
+  sentryMcpClientId: true,
+  lovableMcpClientId: true,
   notionClientSecret: true,
   dropboxSignApiKey: true,
   opensrsUsername: true,

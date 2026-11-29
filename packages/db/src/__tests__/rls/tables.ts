@@ -68,6 +68,9 @@ const heldBooking = (f: BusinessFixture) => {
   return { serviceId: f.bookingServiceId, status: "held", startsAt: start, endsAt: end, busy: `[${start.toISOString()},${end.toISOString()})`, holdExpiresAt: new Date("2027-01-01T00:10:00Z") };
 };
 
+/** 0175: one day per sample, so the (business, day, source) key never collides. */
+let visitDay = 0;
+
 const spec = <T extends TenantTable>(name: string, table: T, write: WriteMode, sample: TenantTableSpec["sample"], patch?: Record<string, unknown>): TenantTableSpec => ({
   name,
   table,
@@ -154,6 +157,8 @@ export const TENANT_TABLES: TenantTableSpec[] = [
   spec("contact_consents", s.contactConsents, "service", (f) => ({ entityId: f.entityId, purpose: "email", source: "page", sourceRef: uniq("page"), consentText: "I agree to get email from Alpha about this project. I can unsubscribe at any time." })),
   // 0106 what a shared team post led to: written by the services only (members read; the triggers keep each row to its business)
   spec("post_links", s.postLinks, "service", (f) => ({ assetId: take(f.postAssetIds, "post_links"), network: null, code: newPostCode() })),
+  // 0175 public page visit counts: written by the api's service connection only (members read)
+  spec("page_visit_days", s.pageVisitDays, "service", () => ({ day: new Date(Date.UTC(2026, 0, 1) + ++visitDay * 86_400_000).toISOString().slice(0, 10), source: "direct", visits: 1 })),
   spec("post_attributions", s.postAttributions, "service", (f) => {
     const link = f.postLinks.pop();
     if (!link) throw new Error("post_attributions sample: fixture pool exhausted");
@@ -266,6 +271,7 @@ export const SERVICE_ONLY_TABLES: readonly string[] = [
   "retired_mail_local_parts", // 0078
   "waitlist_batches", // 0153
   "team_call_presence", // 0170
+  "site_terms_checks", // 0174
 ];
 
 /** Keeps the catalogue honest: every spec must name the table its Drizzle object points at. */
@@ -351,6 +357,8 @@ export const NON_TENANT_TABLES = [
   // 0136: a Customer Update shared as a card (members read; only the service connection writes); covered by
   // rls/update-cards.test.ts.
   "customer_update_cards",
+  // 0174: a platform table (no business_id: a site's terms are the same for every project), service role only; covered by rls/site-terms-checks.test.ts.
+  "site_terms_checks",
   // 0170: who is on a team call's page (the room's heartbeat), service role only; covered by rls/team-calls.test.ts.
   "team_call_presence",
   // 0083: one person's rows in one business (presence, visit days, founder emails); covered by rls/founder-return.test.ts.

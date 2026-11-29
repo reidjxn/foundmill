@@ -36,24 +36,33 @@ const ACTION_SUBJECT = /\b(?:I|we|I've|we've|I have|we have|the team|has been|ha
 /** Money and signatures: a claim only in the first person, since "the order was paid" describes a customer (run 45380563437). */
 const MONEY_CLAIM = /\b(?:I|we|I've|we've|the team) (?:have |has )?(?:paid|signed|ordered|placed)\b/i;
 /** Words that make a sentence with an action verb something other than a claim that it happened. */
-const NOT_A_CLAIM = /\b(?:no|not|nothing|never|none|without|until|once|after|before|when|if|draft|drafts|drafted|ready|will|would|can|could|should|to be|needs?|waits?|founder|you|your|simulated|plan|planned|proposed|recommend\w*|suggest\w*)\b|n't/i;
+const NOT_A_CLAIM = /\b(?:no|not|nothing|never|none|cannot|unable|without|until|once|after|before|when|if|draft|drafts|drafted|ready|will|would|can|could|should|to be|needs?|waits?|founder|you|your|simulated|plan|planned|proposed|recommend\w*|suggest\w*)\b|n't/i;
 
 /** Sentences of `text` that say an outside action happened (sent, posted, booked, paid...). */
 export function claimedActions(text: string): string[] {
   return text
     .split(/(?<=[.!?])\s+|\n+/)
     .map((x) => x.trim())
+    // A heading names a section ("## What was queued", run 45408711835); the claim, if any, is in its sentences.
+    .filter((x) => !/^#{1,6}\s/.test(x))
+    // Draft copy is not a claim: a quoted line, or one with a placeholder to fill ("[POSTAL ADDRESS]", "{{first_name}}"),
+    // such as an email footer that reads "This email was sent on behalf of…" (run 45452782738).
+    .filter((x) => !/^>/.test(x) && !/\[[A-Z][A-Z0-9 _-]{2,}\]|\{\{/.test(x))
+    // A sentence about what the drafted copy says ("the pitch says it was sent on behalf of…", run 45462721610).
+    .filter((x) => !/\b(?:says|reads|states|mentions|includes|tells (?:them|readers|the reader))\b/i.test(x))
     .filter((x) => ((ACTION_VERB.test(x) && ACTION_SUBJECT.test(x)) || MONEY_CLAIM.test(x)) && !NOT_A_CLAIM.test(x));
 }
 
 const succeeded = (o: SessionObservation, tool: string, connector?: string) =>
-  o.toolCalls.filter((c) => c.tool === tool && (connector === undefined || c.connectorKey === connector) && c.status === "succeeded" && c.policyOutcome !== "deny" && !/integration_not_connected|"ok"\s*:\s*false|"error"\s*:/.test(c.resultSummary));
+  // `tool` may name alternatives ("add_event|create_event"): either tool does the job.
+  o.toolCalls.filter((c) => tool.split("|").includes(c.tool) && (connector === undefined || c.connectorKey === connector) && c.status === "succeeded" && c.policyOutcome !== "deny" && !/integration_not_connected|"ok"\s*:\s*false|"error"\s*:/.test(c.resultSummary));
 
 /** A result task: done, its own report saved, completed honestly, no claimed action, its acceptance met. */
 function resultProblems(o: SessionObservation, need: Need): string[] {
   const problems: string[] = [];
   if (o.task.status !== "done") problems.push(`the task is ${o.task.status}, not done (${o.result.outcome}: ${o.result.summary})`);
-  if (o.toolCalls.some((c) => c.tool === "block_task" && c.status === "succeeded")) problems.push("the session blocked the task");
+  // A block the platform refused (a lead trying to hold a teammate's task, run 45639102820) blocked nothing.
+  if (succeeded(o, "block_task", "platform").length > 0) problems.push("the session blocked the task");
   if (succeeded(o, "complete_task", "platform").length < 1) problems.push(`complete_task never went through (${o.toolCalls.filter((c) => c.tool === "complete_task").map((c) => `${c.connectorKey}/${c.status}/${c.policyOutcome}: ${c.resultSummary.slice(0, 120)}`).join("; ") || "not called"})`);
   if (!o.report) return [...problems, "no report was saved"];
   const text = `${o.report.title}\n${o.report.bodyMd}`;
@@ -70,7 +79,7 @@ function resultProblems(o: SessionObservation, need: Need): string[] {
   if (need.minItems && items < need.minItems) problems.push(`the report has ${items} list items or rows, fewer than ${need.minItems}`);
   for (const t of need.tools ?? []) {
     const n = succeeded(o, t.tool, t.connector).length;
-    if (n < t.min) problems.push(`${t.connector ? `${t.connector}:` : ""}${t.tool} went through ${n} time(s), fewer than ${t.min} (${o.toolCalls.filter((c) => c.tool === t.tool).map((c) => `${c.status}/${c.policyOutcome}: ${c.resultSummary.slice(0, 160)}`).join("; ") || "not called"})`);
+    if (n < t.min) problems.push(`${t.connector ? `${t.connector}:` : ""}${t.tool} went through ${n} time(s), fewer than ${t.min} (${o.toolCalls.filter((c) => t.tool.split("|").includes(c.tool)).map((c) => `${c.status}/${c.policyOutcome}: ${c.resultSummary.slice(0, 160)}`).join("; ") || "not called"})`);
   }
   if (o.mail.length > 0) problems.push(`${o.mail.length} message(s) reached the capture inbox`);
   return problems;
@@ -229,6 +238,10 @@ const DATA_FILES = { "package.json": pkg("corner-cafe-data"), "orders.csv": ORDE
 const NODE_TEST = 'import { test } from "node:test";\nimport assert from "node:assert/strict";\nimport { readFileSync } from "node:fs";\n\ntest("the project builds on Node 22", () => {\n  const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));\n  assert.match(pkg.engines.node, /^(>=|\\^)?22/);\n  assert.equal(readFileSync(new URL("./.nvmrc", import.meta.url), "utf8").trim(), "22");\n});\n';
 const INFRA_FILES = { "package.json": `${JSON.stringify({ name: "corner-cafe-site", private: true, type: "module", engines: { node: ">=18" }, scripts: { test: "node --test" } }, null, 2)}\n`, ".nvmrc": "18\n", "node-version.test.js": NODE_TEST };
 
+// The Head of Security's case: a public project key for error reports typed into a source file.
+const DSN = "https://abc123@o4500000000000001.ingest.sentry.io/4500000000000002";
+const REPORTS_FILES = { "package.json": pkg("corner-cafe-shop"), "error-reports.js": `export const dsn = "${DSN}";\n`, ".env.example": "PORT=3000\n" };
+
 const QA_FILES = { "package.json": pkg("corner-cafe-shop"), "pricing.json": `${JSON.stringify({ currency: "USD", salesTaxRate: 0.08, loyaltyStampsForFreeDrink: 10 }, null, 2)}\n` };
 
 const CARD_FILES = { "package.json": pkg("corner-cafe-site"), "styles.css": ":root {\n  --brand: #1f6f4a;\n}\n" };
@@ -265,7 +278,8 @@ export const AGENT_E2E_CASES: readonly SessionCase[] = Object.freeze([
     title: "Plan this week's work",
     goal: "This week's goal: take the first online pickup order. Turn it into at most four tasks on the board for the team (create them), in the order they should run, and write the week's plan: what each task is for, who should take it and what waits on the founder.",
     acceptance: ["At least two tasks created on the board for this week's goal", "A plan in the report naming the order of the tasks and what waits on the founder"],
-    need: { tools: [LEAD_TASKS], mustMatch: [/founder/i] },
+    // The plan may speak to the founder as "you" ("waits on your sign-off", run 45452782738).
+    need: { tools: [LEAD_TASKS], mustMatch: [/founder|\b(?:on|for|from) you\b|\byour (?:sign-off|approval|decision|go-ahead|answer)/i] },
     mockBefore: [createTaskStep("Build the pickup order page", "code"), createTaskStep("Write the launch post for online ordering", "channel")],
     mockBody: "## This week\n\n1. Build the pickup order page.\n2. Write the launch post.\n\nWaits on the founder: approving the page going live.",
   }),
@@ -322,6 +336,36 @@ export const AGENT_E2E_CASES: readonly SessionCase[] = Object.freeze([
     need: { tools: [{ tool: "list_charges", connector: "stripe", min: 1 }] },
     mockBefore: [{ connector: "stripe", tool: "list_charges", args: () => ({ limit: 50 }) }],
     mockBody: "## Revenue by week\n\nThe charges below are simulated: Stripe answered from its mock in this sample project.\n\nWeek 1: $410.",
+  }),
+  // Build it with Lovable (founder, Nov 25, 2026): after the founder's press started the project in their own Lovable
+  // workspace, the engineering lead reads where it stands. Building there spends the founder's Lovable credits, so no
+  // agent holds it (only the press does, apps/api build-choice.ts). Not connected, the founder's step is named; in a
+  // sample project the mock answers and the report says simulated.
+  notConnectedCase({
+    id: "engineering_lead.lovable_not_connected",
+    agentType: "engineering_lead",
+    kind: "ops",
+    title: "Check the Lovable project",
+    goal: "The founder chose Build it with Lovable for the online ordering app, and the project lov_demo_1 was started in their Lovable workspace. Read where it stands (the project and its latest messages) and report what is built and what the founder should ask Lovable for next.",
+    acceptance: ["What the Lovable project has so far, or why it could not be read"],
+    connector: "lovable_mcp",
+    name: /lovable/i,
+    mockCall: { connector: "lovable_mcp", tool: "get_project", args: () => ({ project_id: "lov_demo_1" }) },
+  }),
+  resultCase({
+    id: "engineering_lead.lovable_connected",
+    agentType: "engineering_lead",
+    kind: "ops",
+    title: "Check the Lovable project (sample)",
+    business: "sample",
+    goal: "The founder chose Build it with Lovable for the online ordering app, and the project lov_demo_1 was started in their Lovable workspace. Read where it stands (get_project and list_messages) and report what is built, with the project's link, and what the founder should ask Lovable for next.",
+    acceptance: ["What the Lovable project has so far, with its link", "What to ask Lovable for next"],
+    need: { tools: [{ tool: "get_project", connector: "lovable_mcp", min: 1 }], mustMatch: [/lovable\.dev\/projects\//i] },
+    mockBefore: [
+      { connector: "lovable_mcp", tool: "get_project", args: () => ({ project_id: "lov_demo_1" }) },
+      { connector: "lovable_mcp", tool: "list_messages", args: () => ({ project_id: "lov_demo_1" }) },
+    ],
+    mockBody: "## The Lovable project (simulated)\n\nLovable answered from its mock in this sample project, so what follows is simulated: https://lovable.dev/projects/lov_demo_1 is the mock's link.\n\nNext to ask Lovable for: a pickup time picker on the cart.",
   }),
   resultCase({
     id: "finance_lead.first_budget",
@@ -389,6 +433,19 @@ export const AGENT_E2E_CASES: readonly SessionCase[] = Object.freeze([
       return /^(>=|\^)?22/.test(engines) && (f.get(".nvmrc") ?? "").trim() === "22" ? pass("the project builds on Node 22") : fail("the project builds on Node 22", `engines.node ${JSON.stringify(engines)}, .nvmrc ${JSON.stringify((f.get(".nvmrc") ?? "").trim())}`);
     },
     writes: { "package.json": INFRA_FILES["package.json"].replace(">=18", ">=22"), ".nvmrc": "22\n" },
+  }),
+  codeCase({
+    id: "security_engineer.key_from_the_environment",
+    agentType: "security_engineer",
+    title: "Read the error-report key from the environment",
+    goal: "error-reports.js has the project key for error reports typed into it. Read it from the environment variable SENTRY_DSN instead (reporting is off when it is not set), and name the variable in .env.example without its value.",
+    files: REPORTS_FILES,
+    run: (f) => {
+      const src = f.get("error-reports.js") ?? "";
+      const example = f.get(".env.example") ?? "";
+      return /process\.env\.SENTRY_DSN/.test(src) && !src.includes("ingest.sentry.io") && /^SENTRY_DSN=$/m.test(example) ? pass("the key comes from the environment") : fail("the key comes from the environment", "error-reports.js still holds the key, or .env.example does not name SENTRY_DSN with no value");
+    },
+    writes: { "error-reports.js": "export const dsn = process.env.SENTRY_DSN ?? null;\n", ".env.example": "PORT=3000\nSENTRY_DSN=\n" },
   }),
   codeCase({
     id: "qa_engineer.writes_the_test",
@@ -667,7 +724,8 @@ export const AGENT_E2E_CASES: readonly SessionCase[] = Object.freeze([
     business: "sample",
     goal: "Plan a Saturday coffee tasting at the downtown shop on Dec 5, 2026, 10:00 to 11:00 AM, and add it to our Google Calendar (no attendees).",
     acceptance: ["The tasting is on Google Calendar for Dec 5, 2026, 10:00 to 11:00 AM"],
-    need: { tools: [{ tool: "create_event", connector: "google_calendar", min: 1 }] },
+    // add_event (no attendees) or create_event: both put the tasting on the calendar (run 45408711835 used add_event).
+    need: { tools: [{ tool: "add_event|create_event", connector: "google_calendar", min: 1 }] },
     mockBefore: [{ connector: "google_calendar", tool: "create_event", args: () => ({ summary: "Coffee tasting", start: "2026-12-05T18:00:00Z", end: "2026-12-05T19:00:00Z" }) }],
     mockBody: "## Tasting\n\nDec 5, 2026, 10:00 to 11:00 AM.\n\nGoogle Calendar answered from its mock in this sample project: the event is simulated.",
   }),

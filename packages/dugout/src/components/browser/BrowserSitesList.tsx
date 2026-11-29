@@ -17,10 +17,12 @@ export interface BrowserSiteRow {
   name: string;
   /** Not yet confirmed to allow this: the dialog says so before the founder connects. */
   askFirst: boolean;
-  status: "not_connected" | "connected" | "expired";
+  /** A website the founder typed in: its address, sent back when they sign in again. Absent for a site on the list. */
+  address?: string;
+  status: "not_connected" | "connected" | "expired" | "blocked";
 }
 
-export const BROWSER_NEVER_WORDS = "Banks, brokerages, government and identity sites, health records and password managers are never offered.";
+export const BROWSER_NEVER_WORDS = "Banks, brokerages, payment accounts, social networks, government and identity sites, health records and password managers are never offered.";
 export const BROWSER_DISCONNECT_WORDS = "Disconnect deletes the saved sign-in.";
 
 export interface BrowserSitesListProps {
@@ -36,7 +38,7 @@ export interface BrowserSitesListProps {
 export function BrowserSitesList({ sites, canEdit, pendingKey = null, onConnect, onDisconnect }: BrowserSitesListProps) {
   return (
     <div className="flex flex-col gap-2" data-testid="browser-sites">
-      <p className="text-small text-pretty text-secondary">When a tool has no connection of its own, the team can work in its website, in the account you sign in to. You watch and stop it, and it asks before it sends, posts, buys or agrees to anything.</p>
+      <p className="text-small text-pretty text-secondary">When a tool has no connection of its own, the team can work in its website, in the account you sign in to. You watch and stop it, and it stops and asks you before it buys, pays, agrees to terms or deletes anything.</p>
       <ul className="flex flex-col" data-testid="browser-site-list">
         {sites.map((s) => {
           const connected = s.status !== "not_connected";
@@ -46,10 +48,11 @@ export function BrowserSitesList({ sites, canEdit, pendingKey = null, onConnect,
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="text-body-strong text-primary">{s.name}</span>
                 {s.status === "connected" ? <span className="text-small text-secondary">Signed in to {s.name}</span> : null}
+                {s.status === "blocked" ? <span className="text-small text-secondary" data-testid={`browser-blocked-${s.siteKey}`}>{s.name} is no longer allowed: its terms or its kind of site changed. The team has stopped working in it. Disconnect it.</span> : null}
                 {s.status === "expired" ? <span className="text-small text-secondary">{s.name} signed you out. Sign in again so the team can keep working.</span> : null}
                 {connected ? <span className="text-small text-tertiary">{BROWSER_DISCONNECT_WORDS}</span> : null}
               </div>
-              {s.status === "expired" ? <Chip tone="warn">Signed out</Chip> : s.status === "connected" ? <Chip tone="good">Signed in</Chip> : s.askFirst ? <Chip tone="neutral">Ask first</Chip> : null}
+              {s.status === "blocked" ? <Chip tone="warn">No longer allowed</Chip> : s.status === "expired" ? <Chip tone="warn">Signed out</Chip> : s.status === "connected" ? <Chip tone="good">Signed in</Chip> : s.askFirst ? <Chip tone="neutral">Ask first</Chip> : null}
               {canEdit ? (
                 connected ? (
                   <>
