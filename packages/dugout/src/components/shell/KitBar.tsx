@@ -207,7 +207,7 @@ export const KitBar = forwardRef<HTMLDivElement, KitBarProps>(function KitBar(
     </span>
   );
   const holiday = continueButton.state.kind === "holiday";
-  const navButtonClass = "text-kit-on-primary hover:bg-black/20 hover:text-kit-on-primary disabled:opacity-40";
+  const navButtonClass = "text-slab-text hover:bg-black/20 hover:text-slab-text disabled:opacity-40";
   const titleText = typeof screenTitle === "string" || typeof screenTitle === "number" ? String(screenTitle) : undefined;
 
   return (
@@ -216,7 +216,7 @@ export const KitBar = forwardRef<HTMLDivElement, KitBarProps>(function KitBar(
       data-testid="kit-bar"
       // A coach-mark anchor for the whole bar (Continue carries its own, data-coachmark="continue").
       data-coachmark="top-bar"
-      className={cn("kitbar-slab z-10 flex h-kitbar shrink-0 items-center gap-2 px-3 text-kit-on-primary", className)}
+      className={cn("kitbar-slab z-10 flex h-kitbar shrink-0 items-center gap-2 px-3 text-slab-text", className)}
       style={{ ...kitStyle(kit), ...style }}
       {...rest}
     >

@@ -41,7 +41,7 @@ export const PhoneBar = forwardRef<HTMLDivElement, PhoneBarProps>(function Phone
       ref={ref}
       data-testid="phone-bar"
       data-coachmark="top-bar"
-      className={cn("kitbar-slab z-10 flex h-kitbar shrink-0 items-center gap-2 px-2 text-kit-on-primary", className)}
+      className={cn("kitbar-slab z-10 flex h-kitbar shrink-0 items-center gap-2 px-2 text-slab-text", className)}
       style={{ ...kitStyle(kit), ...style } as CSSProperties}
       {...rest}
     >
@@ -51,7 +51,7 @@ export const PhoneBar = forwardRef<HTMLDivElement, PhoneBarProps>(function Phone
         aria-haspopup="dialog"
         aria-expanded={menuOpen}
         onClick={() => onMenuOpenChange(true)}
-        className="inline-flex size-tap shrink-0 items-center justify-center rounded-sm text-kit-on-primary outline-none hover:bg-black/20 focus-visible:shadow-ring"
+        className="inline-flex size-tap shrink-0 items-center justify-center rounded-sm text-slab-text outline-none hover:bg-black/20 focus-visible:shadow-ring"
         data-testid="phone-menu-button"
       >
         <Icon icon={Menu} />

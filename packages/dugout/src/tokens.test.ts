@@ -77,10 +77,11 @@ describe("skins: Pastel is a token set that meets the same floor (founder, Nov 3
   it.each(["--text-1", "--text-2", "--text-3", "--reading", "--accent", "--status-good", "--status-warn", "--status-bad", "--status-info", "--gold", "--rating-3", "--kit-lift"])("%s reaches 4.5 : 1 on every Pastel surface", (text) => {
     for (const s of surfaces) expect(contrastRatio(p(text), p(s)), `${text} on ${s}`).toBeGreaterThanOrEqual(4.5);
   });
-  it("status words reach 4.5 : 1 on their own 12 % fill, and the four stay distinct hues", () => {
+  it("status words reach 4.5 : 1 on their own fill, and the four stay distinct hues", () => {
     const statuses = ["--status-good", "--status-warn", "--status-bad", "--status-info"];
+    const fill = Number.parseFloat(pastel.get("--tone-fill") ?? "12") / 100;
     for (const status of statuses) {
-      for (const s of ["--surface-1", "--surface-2", "--surface-3", "--surface-4"]) expect(contrastRatio(p(status), blend(p(status), p(s), 0.12)), `${status} over ${s}`).toBeGreaterThanOrEqual(4.5);
+      for (const s of ["--surface-1", "--surface-2", "--surface-3", "--surface-4"]) expect(contrastRatio(p(status), blend(p(status), p(s), fill)), `${status} over ${s}`).toBeGreaterThanOrEqual(4.5);
     }
     expect(new Set(statuses.map(p)).size).toBe(4);
   });
@@ -91,9 +92,18 @@ describe("skins: Pastel is a token set that meets the same floor (founder, Nov 3
     const ink = `#${[edge![1], edge![2], edge![3]].map((c) => Number(c).toString(16).padStart(2, "0")).join("")}`;
     for (const s of ["--canvas", "--surface-1", "--surface-2", "--surface-3"]) expect(contrastRatio(blend(ink, p(s), Number(edge![4])), p(s)), `line-control on ${s}`).toBeGreaterThanOrEqual(3);
   });
+  it("keeps the content text at 7 : 1 and the chart series at 3 : 1 on the canvas and panels", () => {
+    for (const s of surfaces) expect(contrastRatio(p("--text-1"), p(s)), `text-1 on ${s}`).toBeGreaterThanOrEqual(7);
+    for (const series of ["--series-signups", "--series-payments"]) {
+      for (const s of ["--canvas", "--surface-1"]) expect(contrastRatio(p(series), p(s)), `${series} on ${s}`).toBeGreaterThanOrEqual(3);
+    }
+    // Classic draws its series in the status and gold colors it always used.
+    expect(tokens.get("--series-signups")).toBe("var(--status-info)");
+    expect(tokens.get("--series-payments")).toBe("var(--gold)");
+  });
   it("draws white words on the accent and a visible focus ring", () => {
     expect(contrastRatio("#ffffff", p("--accent"))).toBeGreaterThanOrEqual(4.5);
-    expect(pastel.get("--ring")).toMatch(/^0 0 0 2px rgba\(79, 67, 196, 0\.85\)/);
+    expect(pastel.get("--ring")).toMatch(/^0 0 0 2px rgba\(42, 97, 192, 0\.9\)/);
   });
   it("is light: the canvas is bright and text is dark", () => {
     expect(contrastRatio(p("--canvas"), "#000000")).toBeGreaterThan(18);

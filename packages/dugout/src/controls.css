@@ -401,8 +401,8 @@
 }
 /* Tinted chips and status pills: the tone's 12 % fill and 30 % ring (set the tone with tone-*). */
 @utility chip-tone {
-  background-color: color-mix(in oklab, var(--tone, var(--text-2)) 12%, transparent);
-  border-color: color-mix(in oklab, var(--tone, var(--text-2)) 30%, transparent);
+  background-color: color-mix(in oklab, var(--tone, var(--text-2)) var(--tone-fill, 12%), transparent);
+  border-color: color-mix(in oklab, var(--tone, var(--text-2)) var(--tone-edge, 30%), transparent);
   &[aria-pressed="true"] {
     color: var(--text-1);
     background-color: color-mix(in oklab, var(--tone, var(--text-2)) 22%, transparent);

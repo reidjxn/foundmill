@@ -113,8 +113,8 @@ interface SvgRipple {
  * whatever the brand. The line glows over a blurred under-stroke; the area is a three-stop fill of the same light. */
 const REVENUE = "var(--kit-lift)";
 const TRACK_FILL: Record<TrackKind, { fill: string; opacity: number }> = {
-  signups: { fill: "var(--status-info)", opacity: 0.9 },
-  payments: { fill: "var(--gold)", opacity: 1 },
+  signups: { fill: "var(--series-signups)", opacity: 0.9 },
+  payments: { fill: "var(--series-payments)", opacity: 1 },
   hours: { fill: "var(--text-secondary)", opacity: 0.28 },
 };
 const TRACK_LABEL: Record<TrackKind, string> = { signups: "New signups", payments: "Paying customers", hours: "Hours of team work" };

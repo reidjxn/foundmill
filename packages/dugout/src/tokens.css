@@ -97,10 +97,10 @@
   --swatch-classic-surface: #1c212a;
   --swatch-classic-text: #edf0f4;
   --swatch-classic-accent: #7cc4ff;
-  --swatch-pastel-canvas: #f7f5fb;
-  --swatch-pastel-surface: #ece7f5;
-  --swatch-pastel-text: #2a2540;
-  --swatch-pastel-accent: #4f43c4;
+  --swatch-pastel-canvas: #fff7f3;
+  --swatch-pastel-surface: #e6effa;
+  --swatch-pastel-text: #22263a;
+  --swatch-pastel-accent: #2a61c0;
 
   /* ---------- Department colours ---------- */
   --dept-1: #5b8cff;
@@ -111,6 +111,10 @@
   --dept-6: #4fd1c5;
   --dept-7: #ff8a5b;
   --dept-8: #e879c8;
+
+  /* ---------- Chart series (the Journey ribbon's bars): a skin may soften them (tokens.css "Skins") ---------- */
+  --series-signups: var(--status-info);
+  --series-payments: var(--gold);
 
   /* ---------- Gold: Customer Updates, milestones, customers, stars only ---------- */
   --gold: #e8c56b;
@@ -407,115 +411,129 @@
 }
 
 /*
- * Skins (founder, Nov 30, 2026; `account_preferences.skin`, Settings › Preferences › Skins; DESIGN "Skins"). A skin is a
+ * Skins (founder, Nov 30, 2026; `account_preferences.skin`, Settings › Preferences › Skins; DESIGN §7a). A skin is a
  * token set and nothing else: the app stamps data-skin on the root element of the signed-in product only (never the
  * landing page, a project's public page or a person's public page), and these values replace the :root ones. Classic
  * is the :root block above (no attribute). Layout tokens (sidebar, bars, rows, controls, the rem base) never change.
  *
- * Pastel: a light lavender-white canvas, white panels, soft lilac raised surfaces, deep plum-gray text and a periwinkle
- * accent; status, ratings and departments keep their hues, deepened until they read as text on every surface. Contrast
- * (tokens.test.ts): text-1 >= 10.9 : 1, text-2 >= 6.7, text-3 >= 5.1, accent >= 5.3, status and gold >= 4.5 on canvas,
- * rail and surface-1…4, line-control >= 3 : 1. Rounder corners. The type families stay: a wider display face clipped
- * titles at 390 px, and a skin never moves structure.
+ * Pastel ("sorbet"): a blush canvas, a peach rail, white panels edged in a warm rose line, sky-tinted raised surfaces,
+ * and one small family of pastel hues (mint, butter, rose, sky, peach) for status fills, departments and chart series.
+ * Words stay deep ink; the accent is a deep sky blue. The top bar is a light wash of the project's own brand with a
+ * brand line under it. Contrast (tokens.test.ts): text-1 >= 13 : 1, text-2 >= 7, text-3 >= 4.9, accent and status
+ * words >= 4.5 on every surface and on their own fills, line-control >= 3 : 1.
  */
 :root[data-skin="pastel"] {
   color-scheme: light !important; /* the root layout sets dark inline; native controls and scrollbars follow the skin */
-  --canvas: #f7f5fb;
-  --rail: #f0edf7;
-  --surface-1: #ffffff;
-  --surface-2: #f4f1fa;
-  --surface-3: #ece7f5;
-  --surface-4: #e3dcf0;
-  --ink: #efebf6;
-  --tint: #2a2540; /* hover and plate tints (bg-tint/4): plum on light, where Classic uses white on dark */
+  --canvas: #fff7f3; /* blush */
+  --rail: #fcefe9; /* peach: the sidebar and list columns */
+  --surface-1: #ffffff; /* panels */
+  --surface-2: #f1f6fd; /* sky: secondary buttons, hover rows, bubbles */
+  --surface-3: #e6effa; /* menus, active segments */
+  --surface-4: #dae7f7; /* pressed */
+  --ink: #f4f7fc; /* terminals and code; also the word on a filled badge */
+  --tint: #23263a; /* hovers, plates and tracks (bg-tint/4): ink on light, where Classic uses white on dark */
 
-  --line-faint: rgba(42, 37, 64, 0.06);
-  --line: rgba(42, 37, 64, 0.1);
-  --line-strong: rgba(42, 37, 64, 0.16);
-  --line-control: rgba(42, 37, 64, 0.56);
-  --line-control-hover: rgba(42, 37, 64, 0.68);
-  --edge-hi: rgba(255, 255, 255, 0.9);
-  --edge-gradient: linear-gradient(145deg, rgba(255, 255, 255, 0.9) 0%, rgba(42, 37, 64, 0.06) 40%, rgba(42, 37, 64, 0.08) 100%);
-  --top-light: rgba(255, 255, 255, 0.4);
-  --rim-light: rgba(255, 255, 255, 0.7);
-  --well: rgba(42, 37, 64, 0.035);
-  --well-inset: inset 0 1px 2px rgba(42, 37, 64, 0.08);
+  --line-faint: rgba(176, 104, 88, 0.08); /* warm rose lines: panels have a soft colored edge */
+  --line: rgba(176, 104, 88, 0.13);
+  --line-strong: rgba(176, 104, 88, 0.22);
+  --line-control: rgba(35, 38, 58, 0.55);
+  --line-control-hover: rgba(35, 38, 58, 0.68);
+  --edge-hi: rgba(255, 255, 255, 0.95);
+  --edge-gradient: linear-gradient(145deg, rgba(255, 255, 255, 0.95) 0%, rgba(176, 104, 88, 0.12) 40%, rgba(176, 104, 88, 0.16) 100%);
+  --top-light: rgba(255, 255, 255, 0.5);
+  --rim-light: rgba(255, 255, 255, 0.8);
+  --well: rgba(42, 97, 192, 0.04);
+  --well-inset: inset 0 1px 2px rgba(35, 38, 58, 0.06);
 
-  --text-1: #2a2540;
-  --text-2: #4c4563;
-  --text-3: #5d5673;
-  --text-4: #a7a1b8;
-  --reading: #332e49;
-  --accent: #4f43c4;
+  --text-1: #22263a;
+  --text-2: #474c65;
+  --text-3: #575c75;
+  --text-4: #aaaebd;
+  --reading: #2c3046;
+  --accent: #2a61c0; /* deep sky: links, focus, selection */
 
-  --status-good: #13633f;
-  --status-warn: #784700;
-  --status-bad: #9c2239;
-  --status-info: #2f47ad;
+  --status-good: #0f643f;
+  --status-warn: #7a4500;
+  --status-bad: #9e1f40;
+  --status-info: #2c4aa0;
   --rating-1: var(--status-bad);
-  --rating-2: #784700;
-  --rating-3: #346a24;
-  --rating-4: #13633f;
-  --kit-lift: #1e4a8f; /* the steel brand's deep stop: the lift reads as a line and a word on a light canvas */
+  --rating-2: #7a4500;
+  --rating-3: #2f6a22;
+  --rating-4: #0f643f;
+  --kit-lift: #2a61c0; /* frames with no business; a business's own lift is its low stop (below) */
 
-  --dept-1: #6f8ff0;
-  --dept-2: #45b886;
-  --dept-3: #e0a43a;
-  --dept-4: #e66a77;
-  --dept-5: #a084ec;
-  --dept-6: #3fb3a8;
-  --dept-7: #f08c62;
-  --dept-8: #d872bd;
-  --gold: #725508;
-  --gold-deep: #e6c46a;
+  /* The pastel family, for department dots, avatars and chart series: mid tones that stay apart on a light canvas. */
+  --dept-1: #6e9ff0; /* sky */
+  --dept-2: #4cc195; /* mint */
+  --dept-3: #e8b64a; /* butter */
+  --dept-4: #ef7f8f; /* rose */
+  --dept-5: #a98fe8; /* lilac */
+  --dept-6: #46bdb3; /* sea */
+  --dept-7: #f39c70; /* peach */
+  --dept-8: #e087c6; /* orchid */
+  --gold: #7c5a07;
+  --gold-deep: #f0cd6e;
+  --series-signups: #4f82dc; /* sky, 3.6 : 1 on the canvas */
+  --series-payments: #b47f14; /* amber, 3.3 : 1 */
+
+  /* A tone's chip and track: a fuller pastel fill and ring than Classic, the word still in the deep tone. */
+  --tone-fill: 16%;
+  --tone-edge: 30%;
+  --track-mix: 22%;
+  --fill-from: 78%; /* a progress fill runs from the tone softened toward white, lighter at its head */
+  --fill-to: 42%;
 
   --r-xs: 4px;
   --r-sm: 8px;
   --r-md: 12px;
   --r-lg: 15px;
 
-  --elev-0: inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  --elev-1: 0 1px 2px rgba(42, 37, 64, 0.06), 0 10px 24px -14px rgba(79, 67, 196, 0.18);
-  --elev-2: 0 2px 6px rgba(42, 37, 64, 0.08), 0 18px 40px -16px rgba(79, 67, 196, 0.26);
-  --elev-3: 0 4px 12px rgba(42, 37, 64, 0.1), 0 30px 70px -20px rgba(79, 67, 196, 0.32);
-  --ring: 0 0 0 2px rgba(79, 67, 196, 0.85), 0 0 0 5px rgba(79, 67, 196, 0.18);
+  --elev-0: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --elev-1: 0 1px 2px rgba(176, 104, 88, 0.05), 0 8px 22px -14px rgba(176, 104, 88, 0.16);
+  --elev-2: 0 2px 6px rgba(35, 38, 58, 0.06), 0 16px 36px -16px rgba(176, 104, 88, 0.22);
+  --elev-3: 0 4px 12px rgba(35, 38, 58, 0.08), 0 28px 64px -20px rgba(176, 104, 88, 0.28);
+  --ring: 0 0 0 2px rgba(42, 97, 192, 0.9), 0 0 0 5px rgba(42, 97, 192, 0.2);
 
-  --glow-good: 0 0 8px -1px rgba(19, 99, 63, 0.35);
-  --glow-warn: 0 0 8px -1px rgba(120, 71, 0, 0.35);
-  --glow-bad: 0 0 8px -1px rgba(156, 34, 57, 0.35);
-  --glow-info: 0 0 8px -1px rgba(47, 71, 173, 0.35);
-  --glow-accent: 0 0 8px -1px rgba(79, 67, 196, 0.35);
-  --glow-gold: 0 0 10px -1px rgba(230, 196, 106, 0.6);
+  --glow-good: 0 0 8px -1px rgba(76, 193, 149, 0.55);
+  --glow-warn: 0 0 8px -1px rgba(232, 182, 74, 0.55);
+  --glow-bad: 0 0 8px -1px rgba(239, 127, 143, 0.6);
+  --glow-info: 0 0 8px -1px rgba(110, 159, 240, 0.55);
+  --glow-accent: 0 0 8px -1px rgba(110, 159, 240, 0.55);
+  --glow-gold: 0 0 10px -1px rgba(240, 205, 110, 0.7);
 
-  --glass: rgba(255, 255, 255, 0.88);
-  --glass-ring: rgba(42, 37, 64, 0.1);
-  --glass-top: rgba(255, 255, 255, 0.8);
-  --backdrop: rgba(42, 37, 64, 0.28);
+  --glass: rgba(255, 255, 255, 0.9);
+  --glass-dark: rgba(255, 255, 255, 0.62); /* chips on the top bar: white glass over the brand's wash */
+  --glass-ring: rgba(176, 104, 88, 0.16);
+  --glass-top: rgba(255, 255, 255, 0.9);
+  --backdrop: rgba(35, 38, 58, 0.24);
 
-  --slab-hi: #efeaff;
-  --slab-lo: #dcd4fa;
-  --slab-ink: #2a2540;
-  --slab-run: #4f43c4;
+  --slab-hi: #e9f2ff;
+  --slab-lo: #cfe1fb;
+  --slab-ink: #22263a;
+  --slab-run: #2a61c0;
   --pearl-hi: #ffffff;
-  --pearl-lo: #e6e1f0;
+  --pearl-lo: #f0e6e2;
 
+  /* The top bar: a light wash of the brand over the canvas, a brand line under it, no dark slab whatever the brand. */
+  --slab-base-mix: 0%;
+  --slab-brand-1: 22%;
+  --slab-brand-2: 13%;
+  --slab-brand-3: 7%;
+  --slab-gloss: 55%;
+  --slab-shade: 0%;
+  --slab-line: 80%;
+  --slab-aura: 18%;
 }
 /* A business's brand ramp is written inline on its shell root (kitStyle) for a dark canvas; on Pastel its lift takes the
    brand's own low stop, so a brand line or word keeps its contrast on the light canvas. Resolved on that element. */
 :root[data-skin="pastel"] [style*="--kit-lift"] {
   --kit-lift: var(--kit-lo) !important;
 }
-/* The top bar is the business's brand slab, mixed with the canvas and read in light text: on Pastel it keeps Classic's
-   night values inside it, so its words and chips read the same whatever the brand. */
+/* The top bar's words and icons: deep ink on the light wash (Classic: the brand's own on-primary color). */
 :root[data-skin="pastel"] .kitbar-slab {
-  color-scheme: dark;
-  --canvas: #08090c;
-  --text-1: #edf0f4;
-  --text-2: #a9b3c1;
-  --text-3: #8a94a3;
-  --tint: #ffffff;
-  --accent: #7cc4ff;
-  --line: rgba(255, 255, 255, 0.075);
-  --line-strong: rgba(255, 255, 255, 0.13);
-  --ring: 0 0 0 2px rgba(124, 196, 255, 0.8), 0 0 0 5px rgba(124, 196, 255, 0.18);
+  --slab-text: #22263a;
+}
+/* A tone's track is its own pastel (Classic: a faint white track whatever the tone). */
+:root[data-skin="pastel"] .progress-track {
+  --track-tone: var(--tone, var(--kit-lift));
 }

@@ -236,7 +236,7 @@
   height: 4px;
   border-radius: 999px;
   overflow: hidden;
-  background-color: color-mix(in oklab, var(--tint) 8%, transparent);
+  background-color: color-mix(in oklab, var(--track-tone, var(--tint)) var(--track-mix, 8%), transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--white) 3%, transparent);
   &[data-size="md"] {
     height: 6px;
@@ -246,7 +246,7 @@
     height: 100%;
     width: calc(var(--progress, 0) * 100%);
     border-radius: inherit;
-    background: linear-gradient(90deg, var(--tone, var(--kit-lift)), color-mix(in oklab, var(--tone, var(--kit-lift)) 62%, var(--white)));
+    background: linear-gradient(90deg, color-mix(in oklab, var(--tone, var(--kit-lift)) var(--fill-from, 100%), var(--white)), color-mix(in oklab, var(--tone, var(--kit-lift)) var(--fill-to, 62%), var(--white)));
     transition: width 320ms cubic-bezier(0.2, 0, 0, 1);
   }
   @media (prefers-reduced-motion: reduce) {

@@ -46,7 +46,7 @@ test.describe("settings › preferences: skins", () => {
     await screen.getByRole("radio", { name: "Pastel", exact: true }).click();
     await expect(toast(page, "Pastel skin")).toBeVisible({ timeout: LONG });
     await expect(page.locator("html")).toHaveAttribute("data-skin", "pastel");
-    expect(await canvas(page)).toBe("#f7f5fb");
+    expect(await canvas(page)).toBe("#fff7f3");
 
     // A reload stamps it before the first paint (the head script reads the cookie), then the account confirms it.
     await page.reload();
