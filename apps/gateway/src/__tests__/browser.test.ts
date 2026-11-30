@@ -187,12 +187,24 @@ describe("an address typed into a page is checked like any recipient", () => {
       expect(g.steps).toEqual([]);
     });
 
-    it(`${mode}: an ordinary address runs with no approval`, async () => {
+    it(`${mode}: an ordinary address runs with no approval, and again after the page shows it`, async () => {
       const g = await setup(mode);
-      const p = await g.read("open_page", { url: "/settings/business" });
+      let p = await g.read("open_page", { url: "/settings/business" });
       ok(await g.call("fill", { ref: ref(p, "Reply email"), value: "hello@northwind.example" }));
+      p = await g.read("read_page");
+      expect(p.text).toContain("hello@northwind.example");
+      ok(await g.call("fill", { ref: ref(p, "Reply email"), value: "hello@northwind.example" }));
+      expect(g.steps.map((s) => `${s.tool}:${s.class}`)).toEqual(["fill:reversible", "fill:reversible"]);
       const asks = await g.h.pg.query("select id from approvals where business_id = $1", [g.businessId]);
       expect(asks.rows).toEqual([]);
+    });
+
+    it(`${mode}: a link or a date the page showed is not a recipient`, async () => {
+      const g = await setup(mode);
+      let p = await g.read("open_page", { url: "/settings/business" });
+      ok(await g.call("fill", { ref: ref(p, "Business name"), value: "https://northwind.example/shop 2026-11-30" }));
+      p = await g.read("read_page");
+      ok(await g.call("fill", { ref: ref(p, "Business name"), value: "https://northwind.example/shop 2026-11-30" }));
     });
   }
 });
