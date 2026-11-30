@@ -47,7 +47,7 @@ export function PlanView({ plan, tests, className }: PlanViewProps) {
               key={step.id}
               aria-current={step.state === "active" ? "step" : undefined}
               data-state={step.state}
-              className={cn("flex min-h-row-compact items-start gap-2 px-panel-pad py-1 text-body", step.state === "active" ? "bg-white/4 text-primary" : step.state === "done" ? "text-secondary" : "text-primary")}
+              className={cn("flex min-h-row-compact items-start gap-2 px-panel-pad py-1 text-body", step.state === "active" ? "bg-tint/4 text-primary" : step.state === "done" ? "text-secondary" : "text-primary")}
             >
               <Icon icon={s.icon} size="inline" className={cn("mt-0.5", s.className)} label={s.word} />
               <span className="w-4 shrink-0 text-right text-small text-secondary tabular-nums">{i + 1}</span>

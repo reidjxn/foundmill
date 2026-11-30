@@ -41,7 +41,7 @@ export const PhoneBar = forwardRef<HTMLDivElement, PhoneBarProps>(function Phone
       ref={ref}
       data-testid="phone-bar"
       data-coachmark="top-bar"
-      className={cn("kitbar-slab z-10 flex h-kitbar shrink-0 items-center gap-2 px-2 text-kit-on-primary", className)}
+      className={cn("kitbar-slab z-10 flex h-kitbar shrink-0 items-center gap-2 px-2 text-slab-text", className)}
       style={{ ...kitStyle(kit), ...style } as CSSProperties}
       {...rest}
     >
@@ -51,7 +51,7 @@ export const PhoneBar = forwardRef<HTMLDivElement, PhoneBarProps>(function Phone
         aria-haspopup="dialog"
         aria-expanded={menuOpen}
         onClick={() => onMenuOpenChange(true)}
-        className="inline-flex size-tap shrink-0 items-center justify-center rounded-sm text-kit-on-primary outline-none hover:bg-black/20 focus-visible:shadow-ring"
+        className="inline-flex size-tap shrink-0 items-center justify-center rounded-sm text-slab-text outline-none hover:bg-black/20 focus-visible:shadow-ring"
         data-testid="phone-menu-button"
       >
         <Icon icon={Menu} />
@@ -117,7 +117,7 @@ export function PhoneMenu({ open, onOpenChange, items, activeId, businessName, o
                   onOpenChange(false);
                   onSearch();
                 }}
-                className="flex min-h-tap w-full items-center gap-3 px-gutter text-left text-secondary hover:bg-white/5 hover:text-primary focus-ring"
+                className="flex min-h-tap w-full items-center gap-3 px-gutter text-left text-secondary hover:bg-tint/5 hover:text-primary focus-ring"
                 data-testid="phone-menu-search"
               >
                 <Icon icon={Search} />
@@ -139,7 +139,7 @@ export function PhoneMenu({ open, onOpenChange, items, activeId, businessName, o
                     ) : null}
                   </>
                 );
-                const cls = cn("flex min-h-tap w-full items-center gap-3 px-gutter text-left hover:bg-white/5 hover:text-primary focus-ring", active ? "bg-white/8 text-primary" : "text-secondary");
+                const cls = cn("flex min-h-tap w-full items-center gap-3 px-gutter text-left hover:bg-tint/5 hover:text-primary focus-ring", active ? "bg-tint/8 text-primary" : "text-secondary");
                 const common = { "data-sidebar-item": item.id, "aria-current": active ? ("page" as const) : undefined, "aria-label": badge ? `${item.label}, ${item.badge} ${item.badge === 1 ? "item" : "items"}` : item.label, className: cls };
                 return (
                   <li key={item.id}>

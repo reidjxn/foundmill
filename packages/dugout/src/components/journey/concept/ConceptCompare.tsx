@@ -83,7 +83,7 @@ export function ConceptCompare({ concepts, radarSize = 320, className }: Concept
               {shown.map((c, i) => {
                 const leader = leaders[key] === i;
                 return (
-                  <div key={c.id} className={cn("rounded-chip px-1", leader && "bg-white/4")} data-leader={leader || undefined}>
+                  <div key={c.id} className={cn("rounded-chip px-1", leader && "bg-tint/4")} data-leader={leader || undefined}>
                     <AttributeBar label={`${c.name} · ${CONCEPT_ATTRIBUTE_LABELS[key]}`} value={attributeValue(c, key)} evidence={c.attributes.find((a) => a.key === key)?.evidence} hideLabel />
                   </div>
                 );

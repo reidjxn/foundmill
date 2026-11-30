@@ -83,7 +83,7 @@ export function namedAgentsOnByDefault(experience: string | null | undefined): b
 
 /** The guided layer's part of the preferences row, the anthropomorphic agents switch and its style, and Builder view (what founder.preferences.guidance answers). */
 export function guidancePrefsOf(p: AccountPreferencesView): GuidancePrefs {
-  return { guidance: p.guidance, textSize: p.textSize, explainersSeen: p.explainersSeen, toursDone: p.toursDone, checklistDismissedAt: p.checklistDismissedAt, anthropomorphicAgents: p.anthropomorphicAgents, agentStyle: p.agentStyle, builderView: p.builderView, keyboardShortcuts: p.keyboardShortcuts };
+  return { guidance: p.guidance, textSize: p.textSize, explainersSeen: p.explainersSeen, toursDone: p.toursDone, checklistDismissedAt: p.checklistDismissedAt, anthropomorphicAgents: p.anthropomorphicAgents, agentStyle: p.agentStyle, builderView: p.builderView, keyboardShortcuts: p.keyboardShortcuts, skin: p.skin };
 }
 
 /** The mobile app's part of the preferences row (what founder.preferences.notifications answers). */
@@ -271,7 +271,7 @@ export const founderRouter = router({
      * The guided layer's preferences (the switch, the text size, the explainers seen, the tours done, the checklist) and
      * `anthropomorphicAgents` (0067: agents show a persona's first name and face; default false) with `agentStyle` (0069:
      * humans, cartoon_3d, cartoon_2d or fantasy; default humans, meaningful only while the switch is on) and `builderView`
-     * (0073: show how the platform runs the team; default false) and `keyboardShortcuts` (0114: the single-key shortcuts; default false).
+     * (0073: show how the platform runs the team; default false) and `keyboardShortcuts` (0114: the single-key shortcuts; default false) and `skin` (0179: classic or pastel; default classic).
      */
     guidance: protectedProcedure.query(({ ctx }) => asUser(ctx, async (tx) => guidancePrefsOf(await repos.preferences.get(tx, ctx.userId)))),
     /** Which kinds of push the person's phones get (every kind on until turned off) and whether amounts stay off the lock screen (0075). */

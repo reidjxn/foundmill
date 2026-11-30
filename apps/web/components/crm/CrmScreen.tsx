@@ -284,7 +284,7 @@ function ContactsScreen() {
                         aria-selected={active}
                         tabIndex={-1}
                         data-active={active || undefined}
-                        className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-body text-primary hover:bg-white/4 ${active ? "bg-white/8" : ""}`}
+                        className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-body text-primary hover:bg-tint/4 ${active ? "bg-tint/8" : ""}`}
                         onMouseMove={() => !active && setActiveHit(index)}
                         onClick={() => open_(h.entity.id)}
                       >
@@ -373,7 +373,7 @@ function ContactsScreen() {
           <ul className="flex flex-col gap-1">
             {IMPORTERS.map((i) => (
               <li key={i.key}>
-                <a href={`${routes.settings(businessId, "integrations")}#${i.key}`} className="group flex min-h-control-md items-center gap-2 rounded-sm px-1.5 text-body text-primary transition-colors duration-hover hover:bg-white/4 hover:no-underline focus-visible:shadow-ring">
+                <a href={`${routes.settings(businessId, "integrations")}#${i.key}`} className="group flex min-h-control-md items-center gap-2 rounded-sm px-1.5 text-body text-primary transition-colors duration-hover hover:bg-tint/4 hover:no-underline focus-visible:shadow-ring">
                   <Icon icon={Building2} size="inline" className="text-tertiary" />
                   <span className="flex-1">{i.name}</span>
                   <span className="inline-flex items-center gap-1 text-small text-secondary group-hover:text-primary">

@@ -346,7 +346,7 @@ export function ChannelsScreen({ businessId, rescoreDelayMs = RESCORE_DEBOUNCE_M
           defaultViewId={defaultViewId}
           rowActions={rowActions}
           onRowOpen={(r) => openProfile(r.channelKey)}
-          rowClassName={(r) => (r.channelKey === highlight ? "bg-white/4" : undefined)}
+          rowClassName={(r) => (r.channelKey === highlight ? "bg-tint/4" : undefined)}
           height={fitTableHeight(rows.length, { maxRows: 16 })}
           exportFileName="channels"
           empty={nothingToShow ? { title: none.title, children: channels.data?.noChannel ?? none.text } : { title: "No channels scored yet", children: "Ask the Distribution Strategist for a recommendation.", action: { label: "Get recommendation", onClick: rescoreNow } }}

@@ -133,7 +133,7 @@ export function PnlBasisMeta({ label }: { label: string }) {
 export function pnlRowClass(row: PnlRow): string | undefined {
   if (row.kind === "subtotal") return "border-t border-secondary";
   if (row.kind === "total") return "border-t border-secondary bg-panel-alt";
-  if (row.kind === "header") return "bg-white/2";
+  if (row.kind === "header") return "bg-tint/2";
   return undefined;
 }
 

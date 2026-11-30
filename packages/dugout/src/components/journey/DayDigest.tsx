@@ -134,7 +134,7 @@ export function DayDigest({ summary, highlights = [], currency, onOpenJourney, r
               <span className="w-24 shrink-0" title={d.name}>
                 <FitText minPx={11}>{d.name}</FitText>
               </span>
-              <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/6">
+              <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-tint/6">
                 <span className={cn("block h-full", DEPT_BG[d.dept])} style={{ width: `${Math.round((d.hours / maxHours) * 100)}%` }} />
               </span>
               <span className="w-10 text-right tabular-nums">{formatNumber(d.hours, { maxDigits: 1 })}h</span>

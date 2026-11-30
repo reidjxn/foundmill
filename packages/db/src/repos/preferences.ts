@@ -20,6 +20,7 @@ import {
   NOTIFICATION_KINDS,
   TimeFormatPreference,
   type AgentStyle,
+  type Skin,
   type DateFormatPrefs,
   type EmailNotificationPrefs,
   type NotificationPrefs,
@@ -27,7 +28,7 @@ import {
 import { boundedRecord, FOUNDER_NOTIFICATION_LIMITS, isValidTimeZone } from "@foundmill/shared";
 import { eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import { accountPreferences, GUIDANCE_MODES, TEXT_SIZES, type GuidanceMode, type SeenMap, type TextSize } from "../schema";
+import { accountPreferences, GUIDANCE_MODES, SKINS, TEXT_SIZES, type GuidanceMode, type SeenMap, type TextSize } from "../schema";
 import { defined, maybeOne, one, parseInput, type Executor } from "./_shared";
 
 /** The guided layer's preferences, as the API answers them (`checklistDismissedAt` an ISO instant or null). */
@@ -54,6 +55,8 @@ export interface GuidancePrefs {
    * stray key never refreshes, moves or answers anything; /, Cmd-K, ? and Esc work either way.
    */
   keyboardShortcuts: boolean;
+  /** The skin (0179): which token set the signed-in product is drawn in. Default classic. */
+  skin: Skin;
 }
 
 /**
@@ -74,7 +77,7 @@ export interface NotificationPreferences {
 export interface AccountPreferencesView extends DateFormatPrefs, GuidancePrefs, NotificationPreferences {}
 
 /** What everyone reads until they choose: guidance on, standard text, nothing seen, the checklist showing, agents as agents (humans when turned on). */
-export const DEFAULT_GUIDANCE_PREFS: Readonly<GuidancePrefs> = Object.freeze({ guidance: "on", textSize: "standard", explainersSeen: {}, toursDone: {}, checklistDismissedAt: null, anthropomorphicAgents: false, agentStyle: DEFAULT_AGENT_STYLE, builderView: false, keyboardShortcuts: false });
+export const DEFAULT_GUIDANCE_PREFS: Readonly<GuidancePrefs> = Object.freeze({ guidance: "on", textSize: "standard", explainersSeen: {}, toursDone: {}, checklistDismissedAt: null, anthropomorphicAgents: false, agentStyle: DEFAULT_AGENT_STYLE, builderView: false, keyboardShortcuts: false, skin: "classic" });
 
 /** Every kind of push and of email on, amounts shown. */
 export const DEFAULT_NOTIFICATION_PREFERENCES: Readonly<NotificationPreferences> = Object.freeze({ notifications: { ...DEFAULT_NOTIFICATION_PREFS }, hideAmountsOnLockScreen: false, email: { ...DEFAULT_EMAIL_NOTIFICATION_PREFS } });
@@ -129,6 +132,7 @@ export const AccountPreferencesPatch = z
     hideAmountsOnLockScreen: z.boolean().optional(),
     builderView: z.boolean().optional(),
     keyboardShortcuts: z.boolean().optional(),
+    skin: z.enum(SKINS).optional(),
     reset: z.literal(true).optional(),
   })
   .strict()
@@ -152,9 +156,10 @@ const columns = {
   hideAmountsOnLockScreen: accountPreferences.hideAmountsOnLockScreen,
   builderView: accountPreferences.builderView,
   keyboardShortcuts: accountPreferences.keyboardShortcuts,
+  skin: accountPreferences.skin,
 };
 
-type Row = Pick<typeof accountPreferences.$inferSelect, "guidance" | "textSize" | "explainersSeen" | "toursDone" | "checklistDismissedAt" | "anthropomorphicAgents" | "agentStyle" | "notifications" | "hideAmountsOnLockScreen" | "builderView" | "keyboardShortcuts"> & DateFormatPrefs;
+type Row = Pick<typeof accountPreferences.$inferSelect, "guidance" | "textSize" | "explainersSeen" | "toursDone" | "checklistDismissedAt" | "anthropomorphicAgents" | "agentStyle" | "notifications" | "hideAmountsOnLockScreen" | "builderView" | "keyboardShortcuts" | "skin"> & DateFormatPrefs;
 
 function view(row: Row): AccountPreferencesView {
   return {
@@ -172,6 +177,7 @@ function view(row: Row): AccountPreferencesView {
     email: emailNotificationPrefsOf(row.notifications?.email),
     builderView: row.builderView ?? false,
     keyboardShortcuts: row.keyboardShortcuts ?? false,
+    skin: row.skin ?? "classic",
   };
 }
 
@@ -189,7 +195,7 @@ export const preferencesRepo = {
   async update(db: Executor, userId: string, patch: AccountPreferencesPatch): Promise<AccountPreferencesView> {
     const v = parseInput(AccountPreferencesPatch, patch, "preferences");
     const dismissedAt = v.checklistDismissed === undefined ? undefined : v.checklistDismissed ? new Date() : null;
-    const scalars = defined({ dateFormat: v.date, timeFormat: v.time, guidance: v.guidance, textSize: v.textSize, anthropomorphicAgents: v.anthropomorphicAgents, agentStyle: v.agentStyle, hideAmountsOnLockScreen: v.hideAmountsOnLockScreen, builderView: v.builderView, keyboardShortcuts: v.keyboardShortcuts });
+    const scalars = defined({ dateFormat: v.date, timeFormat: v.time, guidance: v.guidance, textSize: v.textSize, anthropomorphicAgents: v.anthropomorphicAgents, agentStyle: v.agentStyle, hideAmountsOnLockScreen: v.hideAmountsOnLockScreen, builderView: v.builderView, keyboardShortcuts: v.keyboardShortcuts, skin: v.skin });
     // A first row starts from the defaults, so a reset has nothing to clear and a mark is the whole map.
     const notifications = v.notifications || v.email ? { ...(v.notifications ?? {}), ...(v.email ? { email: v.email } : {}) } : undefined;
     const insert = { userId, ...scalars, ...defined({ explainersSeen: v.explainersSeen, toursDone: v.toursDone, checklistDismissedAt: dismissedAt, notifications }) };

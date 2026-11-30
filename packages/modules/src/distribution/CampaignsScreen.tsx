@@ -220,7 +220,7 @@ export function CampaignsScreen({ businessId }: ModuleScreenProps) {
           rowActions={rowActions}
           onRowOpen={(r) => setSelectedId(r.id)}
           onRowClick={(r) => setSelectedId(r.id)}
-          rowClassName={(r) => (selected && r.id === selected.id ? "bg-white/4" : undefined)}
+          rowClassName={(r) => (selected && r.id === selected.id ? "bg-tint/4" : undefined)}
           height={fitTableHeight(rows.length, { minRows: 12, maxRows: 18 })}
           exportFileName="campaigns"
           empty={{ title: emptyWhy("campaigns").title, children: emptyWhy("campaigns").text }}

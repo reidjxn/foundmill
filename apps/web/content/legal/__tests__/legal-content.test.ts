@@ -13,6 +13,7 @@ import { APP_POSTAL_ADDRESS } from "@foundmill/config";
 import { VIA_COOKIE, VIA_POST_COOKIE, VIA_POST_MAX_AGE_SECONDS } from "@foundmill/shared/via";
 import { LAST_BUSINESS_COOKIE } from "@/lib/auth/constants";
 import { DATE_FORMAT_COOKIE } from "@/lib/date-format";
+import { SKIN_COOKIE } from "@/components/providers/skin-cookie";
 import { TEXT_SIZE_COOKIE } from "@/components/providers/text-size-cookie";
 import { FOLLOW_PRIVACY_HREF } from "@foundmill/shared/project-page";
 import { LEGAL_CONTACT_EMAIL, LEGAL_ENTITY, LEGAL_ROUTES, entityLine } from "../facts";
@@ -78,7 +79,7 @@ describe("the legal pages", () => {
 
   it("list exactly the cookies the site sets (the development-only sign-in cookies aside)", () => {
     const listed = PRIVACY_COOKIES.map((c) => c.term).filter((t) => !t.startsWith("sb-"));
-    expect(listed.sort()).toEqual([LAST_BUSINESS_COOKIE, DATE_FORMAT_COOKIE, TEXT_SIZE_COOKIE, IDEA_COOKIE, VIA_COOKIE, VIA_POST_COOKIE].sort());
+    expect(listed.sort()).toEqual([LAST_BUSINESS_COOKIE, DATE_FORMAT_COOKIE, TEXT_SIZE_COOKIE, SKIN_COOKIE, IDEA_COOKIE, VIA_COOKIE, VIA_POST_COOKIE].sort());
     expect(PRIVACY_COOKIES.some((c) => c.term.startsWith("sb-") && c.term.endsWith("auth-token"))).toBe(true);
   });
 

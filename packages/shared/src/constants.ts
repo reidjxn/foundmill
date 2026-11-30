@@ -736,3 +736,6 @@ export type FounderDepartureKind = (typeof FOUNDER_DEPARTURE_KINDS)[number];
 /** The account's type size (`account_preferences.text_size`, 0064): comfortable grows body and small text; the structure keeps its sizes. */
 export const TEXT_SIZES = ["standard", "comfortable"] as const;
 export type TextSize = (typeof TEXT_SIZES)[number];
+/** The person's skin (`account_preferences.skin`, 0179): which token set the signed-in product is drawn in. Classic is today's look. */
+export const SKINS = ["classic", "pastel"] as const;
+export type Skin = (typeof SKINS)[number];

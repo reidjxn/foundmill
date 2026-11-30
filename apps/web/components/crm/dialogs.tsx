@@ -188,7 +188,7 @@ export function MergeDialog({ businessId, source, open, onOpenChange, onMerged }
               {!searchQ.isLoading && hits.length === 0 ? <li className="p-2 text-small text-secondary">No other {ENTITY_KIND_LABELS[source.kind].toLowerCase()} matches.</li> : null}
               {hits.map((h) => (
                 <li key={h.entity.id} role="option" aria-selected={false}>
-                  <button type="button" className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-body text-primary hover:bg-white/4" onClick={() => setOther({ id: h.entity.id, displayName: h.entity.displayName, kind: h.entity.kind })}>
+                  <button type="button" className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-body text-primary hover:bg-tint/4" onClick={() => setOther({ id: h.entity.id, displayName: h.entity.displayName, kind: h.entity.kind })}>
                     <Icon icon={ENTITY_KIND_ICONS[h.entity.kind]} size="inline" className="text-secondary" />
                     <span className="flex-1 truncate">{h.entity.displayName}</span>
                     <span className="text-small text-secondary">{typeof h.entity.identifiers.email === "string" ? h.entity.identifiers.email : typeof h.entity.identifiers.domain === "string" ? h.entity.identifiers.domain : h.matchedOn}</span>

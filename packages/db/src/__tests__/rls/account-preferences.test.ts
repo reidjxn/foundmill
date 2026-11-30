@@ -72,7 +72,7 @@ describe("account_preferences (table)", () => {
 
 /** The defaults everyone reads until they choose. */
 const NOTIFICATIONS_ON = { decision: true, approval: true, customer: true, agent_down: true, runway: true, run_finished: true, goal: true };
-const DEFAULTS = { date: "us", time: "12h", guidance: "on", textSize: "standard", explainersSeen: {}, toursDone: {}, checklistDismissedAt: null, anthropomorphicAgents: false, agentStyle: "humans", builderView: false, keyboardShortcuts: false, notifications: NOTIFICATIONS_ON, hideAmountsOnLockScreen: false, email: { ...DEFAULT_EMAIL_NOTIFICATION_PREFS } };
+const DEFAULTS = { date: "us", time: "12h", guidance: "on", textSize: "standard", explainersSeen: {}, toursDone: {}, checklistDismissedAt: null, anthropomorphicAgents: false, agentStyle: "humans", builderView: false, keyboardShortcuts: false, skin: "classic", notifications: NOTIFICATIONS_ON, hideAmountsOnLockScreen: false, email: { ...DEFAULT_EMAIL_NOTIFICATION_PREFS } };
 
 describe("repos.preferences under RLS", () => {
   it("reads the defaults without writing a row, then upserts only what changed", async () => {
@@ -219,5 +219,24 @@ describe("account_preferences: founder notifications (0083)", () => {
     const many = await emailPrefsRepo.getMany(h.db, [kai, lu]);
     expect(many.get(kai)?.email.win).toBe(false);
     expect(many.get(lu)).toEqual(DEFAULT_EMAIL_PREFS);
+  });
+});
+
+describe("account_preferences: skin (0179, founder Nov 30, 2026)", () => {
+  it("is classic until chosen, only the known skins are stored, and only its owner can read or change it", async () => {
+    const pia = await h.createUser("pia-skin@test.local");
+    const rex = await h.createUser("rex-skin@test.local");
+    expect((await h.asUser(pia).run((tx) => preferencesRepo.get(tx, pia))).skin).toBe("classic");
+    expect(await h.asUser(pia).run((tx) => preferencesRepo.update(tx, pia, { skin: "pastel" }))).toEqual({ ...DEFAULTS, skin: "pastel" });
+    // Another account reads the defaults for Pia (her row is invisible) and cannot change it, through the repo or the table.
+    expect((await h.asUser(rex).run((tx) => preferencesRepo.get(tx, pia))).skin).toBe("classic");
+    await expect(h.asUser(rex).run((tx) => preferencesRepo.update(tx, pia, { skin: "classic" }))).rejects.toThrow(RLS_DENIED);
+    const changed = await h.asUser(rex).run((tx) => tx.update(s.accountPreferences).set({ skin: "classic" }).where(eq(s.accountPreferences.userId, pia)).returning());
+    expect(changed).toHaveLength(0);
+    // An unknown skin is refused by the repo and by the table.
+    await expect(h.asUser(pia).run((tx) => preferencesRepo.update(tx, pia, { skin: "neon" } as never))).rejects.toThrow(/Invalid preferences/);
+    await expect(h.service().execute(sql`update account_preferences set skin = 'neon' where user_id = ${pia}::uuid`)).rejects.toThrow(/check constraint/);
+    const truth = await h.service().run((tx) => tx.select({ skin: s.accountPreferences.skin }).from(s.accountPreferences).where(eq(s.accountPreferences.userId, pia)));
+    expect(truth).toEqual([{ skin: "pastel" }]);
   });
 });

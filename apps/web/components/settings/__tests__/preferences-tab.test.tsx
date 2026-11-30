@@ -11,8 +11,8 @@ import { ToastProvider, TooltipProvider, useBuilderView, useFormatters, useGuida
 import { AGENT_STYLE_META, type AgentStyle } from "@foundmill/shared/personas";
 import type * as SharedModule from "../shared";
 
-type Guidance = { guidance: "on" | "off"; textSize: "standard" | "comfortable"; explainersSeen: Record<string, true>; toursDone: Record<string, true>; checklistDismissedAt: string | null; anthropomorphicAgents: boolean; agentStyle?: AgentStyle; builderView?: boolean; keyboardShortcuts?: boolean };
-type Change = Partial<DateFormatPrefs> & Partial<{ guidance: Guidance["guidance"]; textSize: Guidance["textSize"]; explainersSeen: Record<string, true>; toursDone: Record<string, true>; checklistDismissed: boolean; anthropomorphicAgents: boolean; agentStyle: AgentStyle; builderView: boolean; keyboardShortcuts: boolean; reset: true; email: Record<string, boolean> }>;
+type Guidance = { guidance: "on" | "off"; textSize: "standard" | "comfortable"; explainersSeen: Record<string, true>; toursDone: Record<string, true>; checklistDismissedAt: string | null; anthropomorphicAgents: boolean; agentStyle?: AgentStyle; builderView?: boolean; keyboardShortcuts?: boolean; skin?: "classic" | "pastel" };
+type Change = Partial<DateFormatPrefs> & Partial<{ guidance: Guidance["guidance"]; textSize: Guidance["textSize"]; explainersSeen: Record<string, true>; toursDone: Record<string, true>; checklistDismissed: boolean; anthropomorphicAgents: boolean; agentStyle: AgentStyle; builderView: boolean; keyboardShortcuts: boolean; skin: "classic" | "pastel"; reset: true; email: Record<string, boolean> }>;
 
 const BUSINESS = "b1e5e5e5-0000-4000-8000-000000000001";
 const PREFS_KEY = [["founder", "preferences", "get"], { type: "query" }];
@@ -25,7 +25,7 @@ let emailStored: Record<string, boolean> = { decision_waiting: true };
 const NOTIFICATIONS_KEY = [["founder", "preferences", "notifications"], { type: "query" }];
 const notificationsView = () => ({ notifications: { decision: true }, hideAmountsOnLockScreen: false, email: { ...emailStored } });
 async function serverUpdate(change: Change) {
-  const { date, time, guidance, textSize, explainersSeen, toursDone, checklistDismissed, anthropomorphicAgents, agentStyle, builderView, keyboardShortcuts, reset, email } = change;
+  const { date, time, guidance, textSize, explainersSeen, toursDone, checklistDismissed, anthropomorphicAgents, agentStyle, builderView, keyboardShortcuts, skin, reset, email } = change;
   if (email) emailStored = { ...emailStored, ...email };
   stored = { ...stored, ...(date ? { date } : {}), ...(time ? { time } : {}) };
   const next: Guidance = { ...guidanceStored, explainersSeen: { ...guidanceStored.explainersSeen }, toursDone: { ...guidanceStored.toursDone } };
@@ -35,6 +35,7 @@ async function serverUpdate(change: Change) {
   if (agentStyle) next.agentStyle = agentStyle;
   if (builderView !== undefined) next.builderView = builderView;
   if (keyboardShortcuts !== undefined) next.keyboardShortcuts = keyboardShortcuts;
+  if (skin) next.skin = skin;
   if (reset) Object.assign(next, { explainersSeen: {}, toursDone: {}, checklistDismissedAt: null });
   for (const id of Object.keys(explainersSeen ?? {})) next.explainersSeen[id] = true;
   for (const id of Object.keys(toursDone ?? {})) next.toursDone[id] = true;
@@ -129,7 +130,7 @@ vi.mock("../shared", async (importOriginal) => ({ ...(await importOriginal<typeo
 
 import { DateFormatHost } from "@/components/providers/DateFormatHost";
 import { GuidanceHost } from "@/components/providers/GuidanceHost";
-import { ANTHROPOMORPHIC_EXPLAINER, BUILDER_VIEW_HINT, KEYBOARD_SHORTCUTS_HINT, builderViewSavedLine, PreferencesTab, anthropomorphicSavedLine, guidanceSavedLine, preferenceChange, resettable, savedLine } from "../PreferencesTab";
+import { ANTHROPOMORPHIC_EXPLAINER, BUILDER_VIEW_HINT, KEYBOARD_SHORTCUTS_HINT, builderViewSavedLine, PreferencesTab, anthropomorphicSavedLine, guidanceSavedLine, preferenceChange, resettable, savedLine, skinSavedLine } from "../PreferencesTab";
 
 /** Somewhere else on the page (the top bar, the Inbox): it must follow the choice without a reload. */
 function Elsewhere() {
@@ -319,6 +320,30 @@ describe("Keyboard shortcuts switch (WP-04 T13)", () => {
     await waitFor(() => expect(update).toHaveBeenLastCalledWith({ keyboardShortcuts: false }));
     await waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
     expect(saved.mock.calls[1]).toEqual(["Single-key shortcuts off", "A stray key does nothing now. Search, ? and Esc still work."]);
+  });
+});
+
+describe("Skins (founder, Nov 30, 2026)", () => {
+  it("sits directly below Agents, offers Classic and Pastel with a swatch each, and Classic is chosen by default", async () => {
+    mount();
+    const panel = await screen.findByTestId("skins-panel");
+    expect(screen.getByTestId("anthropomorphic-panel").nextElementSibling).toBe(panel);
+    expect(screen.getByTestId("skin-classic").getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByTestId("skin-pastel").getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByTestId("skin-swatch-pastel")).toBeTruthy();
+  });
+
+  it("applies Pastel at once on the root, saves it with a toast, and Classic takes it off", async () => {
+    mount();
+    fireEvent.click(await screen.findByTestId("skin-pastel"));
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ skin: "pastel" }));
+    await waitFor(() => expect(document.documentElement.getAttribute("data-skin")).toBe("pastel"));
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    expect(saved.mock.calls[0]?.[0]).toBe("Pastel skin");
+    expect(skinSavedLine("pastel").description).toContain("every project");
+    fireEvent.click(screen.getByTestId("skin-classic"));
+    await waitFor(() => expect(update).toHaveBeenLastCalledWith({ skin: "classic" }));
+    await waitFor(() => expect(document.documentElement.hasAttribute("data-skin")).toBe(false));
   });
 });
 

@@ -123,7 +123,7 @@ export function AskChiefOfStaff({ name, renderAvatar, answer, onQuestionChange, 
                 type="button"
                 role="menuitem"
                 data-question={q}
-                className="flex min-h-control-md w-full items-center gap-2 rounded-sm px-2.5 text-left text-body text-primary transition-colors hover:bg-white/8 focus-visible:shadow-ring"
+                className="flex min-h-control-md w-full items-center gap-2 rounded-sm px-2.5 text-left text-body text-primary transition-colors hover:bg-tint/8 focus-visible:shadow-ring"
                 onClick={() => pick(q)}
               >
                 <MessageSquareText aria-hidden className="size-4 shrink-0 text-secondary" />
@@ -137,7 +137,7 @@ export function AskChiefOfStaff({ name, renderAvatar, answer, onQuestionChange, 
               type="button"
               role="menuitem"
               data-question="else"
-              className="flex min-h-control-md w-full items-center gap-2 rounded-sm px-2.5 text-left text-body text-secondary transition-colors hover:bg-white/8 hover:text-primary focus-visible:shadow-ring"
+              className="flex min-h-control-md w-full items-center gap-2 rounded-sm px-2.5 text-left text-body text-secondary transition-colors hover:bg-tint/8 hover:text-primary focus-visible:shadow-ring"
               onClick={() => {
                 change(false);
                 onAskElse();

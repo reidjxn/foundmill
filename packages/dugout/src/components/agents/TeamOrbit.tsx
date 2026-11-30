@@ -127,7 +127,7 @@ export function TeamOrbit({ centreLabel = "You", centreCaption = "Founder", chie
         </span>
         <span className="absolute -translate-x-1/2 -translate-y-1/2" style={at(R_CHIEF + R_CHIEF_LABEL, 30)} data-orbit-label="chief">
           <span className="block animate-orbit" style={spin(periodSeconds * 0.7, true)}>
-            <span className="t-label block whitespace-nowrap rounded-chip bg-ink/70 px-1.5 py-px text-white/80">Chief of Staff</span>
+            <span className="t-label block whitespace-nowrap rounded-chip bg-ink/70 px-1.5 py-px text-tint/80">Chief of Staff</span>
           </span>
         </span>
       </div>

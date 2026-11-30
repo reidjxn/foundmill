@@ -18,7 +18,7 @@ describe("menus", () => {
     expect(menuContentClass).toContain("surface-popover");
     expect(menuContentClass).toContain("overlay-motion");
     expect(menuItemClass).toContain("h-control-md");
-    expect(menuItemClass).toContain("data-highlighted:bg-white/8");
+    expect(menuItemClass).toContain("data-highlighted:bg-tint/8");
     expect(triggerChevronClass).toContain("group-data-[state=open]/trigger:rotate-180");
   });
 

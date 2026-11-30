@@ -10,13 +10,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GuidanceTermsProvider, useBuilderView, useGuidance, useTerm } from "@foundmill/dugout";
 import type { AgentStyle } from "@foundmill/shared/personas";
 
-type Prefs = { guidance: "on" | "off"; textSize: "standard" | "comfortable"; explainersSeen: Record<string, true>; toursDone: Record<string, true>; checklistDismissedAt: string | null; anthropomorphicAgents: boolean; agentStyle: AgentStyle; builderView: boolean; keyboardShortcuts: boolean };
+type Prefs = { guidance: "on" | "off"; textSize: "standard" | "comfortable"; explainersSeen: Record<string, true>; toursDone: Record<string, true>; checklistDismissedAt: string | null; anthropomorphicAgents: boolean; agentStyle: AgentStyle; builderView: boolean; keyboardShortcuts: boolean; skin: "classic" | "pastel" };
 type Patch = Partial<{ guidance: Prefs["guidance"]; textSize: Prefs["textSize"]; explainersSeen: Record<string, true>; toursDone: Record<string, true>; checklistDismissed: boolean; anthropomorphicAgents: boolean; agentStyle: AgentStyle; builderView: boolean; keyboardShortcuts: boolean; reset: true }>;
 
 const BUSINESS = "b1e5e5e5-0000-4000-8000-000000000001";
 const GUIDANCE_KEY = [["founder", "preferences", "guidance"], { type: "query" }];
 const businessKey = (businessId: string) => [["business", "get"], { input: { businessId }, type: "query" }];
-const defaults = (): Prefs => ({ guidance: "on", textSize: "standard", explainersSeen: {}, toursDone: {}, checklistDismissedAt: null, anthropomorphicAgents: false, agentStyle: "humans", builderView: false, keyboardShortcuts: false });
+const defaults = (): Prefs => ({ guidance: "on", textSize: "standard", explainersSeen: {}, toursDone: {}, checklistDismissedAt: null, anthropomorphicAgents: false, agentStyle: "humans", builderView: false, keyboardShortcuts: false, skin: "classic" });
 
 let stored: Prefs = defaults();
 let pathname: string | null = `/b/${BUSINESS}/home`;
@@ -546,7 +546,7 @@ describe("helpers", () => {
   });
 
   it("applyGuidancePatch: the optimistic answer follows the API's rules without touching the previous state", () => {
-    const prev: Prefs = { guidance: "on", textSize: "standard", explainersSeen: { home: true }, toursDone: {}, checklistDismissedAt: null, anthropomorphicAgents: false, agentStyle: "humans", builderView: false, keyboardShortcuts: false };
+    const prev: Prefs = { guidance: "on", textSize: "standard", explainersSeen: { home: true }, toursDone: {}, checklistDismissedAt: null, anthropomorphicAgents: false, agentStyle: "humans", builderView: false, keyboardShortcuts: false, skin: "classic" };
     const now = "2026-10-20T15:45:00.000Z";
     expect(applyGuidancePatch(prev, { guidance: "off", textSize: "comfortable" }, now)).toEqual({ ...prev, guidance: "off", textSize: "comfortable" });
     expect(applyGuidancePatch(prev, { explainersSeen: { inbox: true }, toursDone: { home: true } }, now)).toEqual({ ...prev, explainersSeen: { home: true, inbox: true }, toursDone: { home: true } });
@@ -557,8 +557,8 @@ describe("helpers", () => {
     expect(applyGuidancePatch({ ...prev, anthropomorphicAgents: true }, { guidance: "off" }, now).anthropomorphicAgents).toBe(true);
     expect(applyGuidancePatch({ ...prev, anthropomorphicAgents: true }, { reset: true }, now).anthropomorphicAgents).toBe(true);
     expect(sameGuidancePrefs(prev, { ...prev, anthropomorphicAgents: true })).toBe(false);
-    expect(applyGuidancePatch({ ...prev, toursDone: { home: true }, checklistDismissedAt: now }, { reset: true, guidance: "off" }, now)).toEqual({ guidance: "off", textSize: "standard", explainersSeen: {}, toursDone: {}, checklistDismissedAt: null, anthropomorphicAgents: false, agentStyle: "humans", builderView: false, keyboardShortcuts: false });
-    expect(prev).toEqual({ guidance: "on", textSize: "standard", explainersSeen: { home: true }, toursDone: {}, checklistDismissedAt: null, anthropomorphicAgents: false, agentStyle: "humans", builderView: false, keyboardShortcuts: false });
+    expect(applyGuidancePatch({ ...prev, toursDone: { home: true }, checklistDismissedAt: now }, { reset: true, guidance: "off" }, now)).toEqual({ guidance: "off", textSize: "standard", explainersSeen: {}, toursDone: {}, checklistDismissedAt: null, anthropomorphicAgents: false, agentStyle: "humans", builderView: false, keyboardShortcuts: false, skin: "classic" });
+    expect(prev).toEqual({ guidance: "on", textSize: "standard", explainersSeen: { home: true }, toursDone: {}, checklistDismissedAt: null, anthropomorphicAgents: false, agentStyle: "humans", builderView: false, keyboardShortcuts: false, skin: "classic" });
     // The agent style travels the same way, is kept by a reset, and counts as a change.
     expect(applyGuidancePatch(prev, { agentStyle: "fantasy" }, now).agentStyle).toBe("fantasy");
     expect(applyGuidancePatch({ ...prev, agentStyle: "fantasy" }, { reset: true }, now).agentStyle).toBe("fantasy");
@@ -572,6 +572,11 @@ describe("helpers", () => {
     expect(applyGuidancePatch({ ...prev, keyboardShortcuts: true }, { reset: true }, now).keyboardShortcuts).toBe(true);
     expect(sameGuidancePrefs(prev, { ...prev, keyboardShortcuts: true })).toBe(false);
     expect(guidancePrefsOf({ ...prev, keyboardShortcuts: true }).keyboardShortcuts).toBe(true);
+    // And the skin (0179): it travels, a reset keeps it, it counts as a change.
+    expect(applyGuidancePatch(prev, { skin: "pastel" }, now).skin).toBe("pastel");
+    expect(applyGuidancePatch({ ...prev, skin: "pastel" }, { reset: true }, now).skin).toBe("pastel");
+    expect(sameGuidancePrefs(prev, { ...prev, skin: "pastel" })).toBe(false);
+    expect(guidancePrefsOf({ ...prev, skin: "pastel" }).skin).toBe("pastel");
     expect(agentStyleOf(prev)).toBe("humans");
     expect(agentStyleOf({ agentStyle: "cartoon_2d" })).toBe("cartoon_2d");
     expect(agentStyleOf({})).toBe("humans");

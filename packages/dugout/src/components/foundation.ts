@@ -16,6 +16,7 @@ export * from "./foundation/Checkbox";
 export * from "./foundation/RadioGroup";
 export * from "./foundation/DateFormatProvider";
 export * from "./foundation/DateFormatPicker";
+export * from "./foundation/SkinPicker";
 export * from "./foundation/Slider";
 export * from "./foundation/SkillSlider";
 export * from "./foundation/SegmentedControl";

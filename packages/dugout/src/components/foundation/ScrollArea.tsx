@@ -27,7 +27,7 @@ export const ScrollBar = forwardRef<ElementRef<typeof ScrollAreaPrimitive.Scroll
   function ScrollBar({ className, orientation = "vertical", ...props }, ref) {
     return (
       <ScrollAreaPrimitive.Scrollbar ref={ref} orientation={orientation} className={cn("scroll-rail", className)} {...props}>
-        <ScrollAreaPrimitive.Thumb className="relative flex-1 rounded-pill bg-white/14 transition-colors duration-hover ease-out hover:bg-white/26 active:bg-white/32" />
+        <ScrollAreaPrimitive.Thumb className="relative flex-1 rounded-pill bg-tint/14 transition-colors duration-hover ease-out hover:bg-tint/26 active:bg-tint/32" />
       </ScrollAreaPrimitive.Scrollbar>
     );
   },

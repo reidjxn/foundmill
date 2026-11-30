@@ -174,11 +174,11 @@ export const TASK_STATUS_META: Record<TaskStatus, { tone: StatusTone; word: stri
 
 /** Node edges: quiet for finished work, lit for what needs eyes (running, blocked, failed). The bar and word carry the state. */
 const TONE_STROKE: Record<StatusTone, string> = {
-  good: "stroke-white/10",
+  good: "stroke-tint/10",
   warn: "stroke-status-warn/60",
   bad: "stroke-status-bad/60",
   info: "stroke-status-info/55",
-  neutral: "stroke-white/10",
+  neutral: "stroke-tint/10",
 };
 const TONE_TEXT: Record<StatusTone, string> = {
   good: "text-status-good",

@@ -242,7 +242,7 @@ export const MetricTile = forwardRef<HTMLDivElement, MetricTileProps>(function M
       data-metric-tile
       className={cn(
         "relative flex min-w-0 flex-col gap-1.5 bg-panel px-panel-pad pb-3 pt-2.5 text-left",
-        onClick && "cursor-pointer transition-colors duration-hover ease-out hover:bg-white/2",
+        onClick && "cursor-pointer transition-colors duration-hover ease-out hover:bg-tint/2",
         className,
       )}
       {...rest}
@@ -268,7 +268,7 @@ export const MetricTile = forwardRef<HTMLDivElement, MetricTileProps>(function M
             {/* A 24 px target (WCAG 2.5.8) above the tile's own button; the negative margins keep the label row's height. */}
             <button
               type="button"
-              className="in-data-[phone]:tap-reach relative z-10 -my-1 -mr-1.5 inline-flex size-target shrink-0 items-center justify-center rounded-pill text-tertiary transition-colors duration-hover hover:bg-white/6 hover:text-primary focus-ring"
+              className="in-data-[phone]:tap-reach relative z-10 -my-1 -mr-1.5 inline-flex size-target shrink-0 items-center justify-center rounded-pill text-tertiary transition-colors duration-hover hover:bg-tint/6 hover:text-primary focus-ring"
               aria-label={`Where this number comes from: ${provenance.source}`}
             >
               <Icon icon={Info} size={13} />

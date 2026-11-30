@@ -91,7 +91,7 @@ function FileList({ files, selected, onSelect }: { files: readonly CodeManifestE
                 onClick={() => onSelect(f.path)}
                 aria-current={active ? "true" : undefined}
                 title={f.path}
-                className={cn("flex h-row-compact w-full items-center gap-2 px-2 text-left hover:bg-white/4", active && "border-l-3 border-kit-primary bg-white/4 pl-1.5")}
+                className={cn("flex h-row-compact w-full items-center gap-2 px-2 text-left hover:bg-tint/4", active && "border-l-3 border-kit-primary bg-tint/4 pl-1.5")}
               >
                 <span className="min-w-0 flex-1 truncate font-mono text-mono">
                   <span className="text-secondary">{dir}</span>

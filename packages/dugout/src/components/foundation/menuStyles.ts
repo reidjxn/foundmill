@@ -6,13 +6,13 @@
 export const menuContentClass = "surface-popover overlay-motion z-50 min-w-44 overflow-hidden p-1.5 text-body text-primary";
 export const menuItemClass =
   "group/item relative flex h-control-md cursor-default select-none items-center gap-2.5 rounded-sm px-2.5 text-body text-primary outline-none " +
-  "data-highlighted:bg-white/8 data-disabled:pointer-events-none data-disabled:text-disabled " +
+  "data-highlighted:bg-tint/8 data-disabled:pointer-events-none data-disabled:text-disabled " +
   "data-[variant=danger]:text-status-bad data-[variant=danger]:data-highlighted:bg-status-bad/12";
 export const menuCheckItemClass = `${menuItemClass} pl-8`;
 export const menuLabelClass = "t-label px-2.5 pb-1 pt-2 text-tertiary";
 export const menuSeparatorClass = "-mx-1.5 my-1.5 h-px bg-line";
 export const menuShortcutClass = "ml-auto pl-4 t-micro text-tertiary group-data-highlighted/item:text-secondary";
-export const menuSubTriggerClass = `${menuItemClass} group/sub data-[state=open]:bg-white/8`;
+export const menuSubTriggerClass = `${menuItemClass} group/sub data-[state=open]:bg-tint/8`;
 export const menuIndicatorClass = "absolute left-2.5 inline-flex items-center justify-center text-accent";
 /** The sub-menu chevron: nudges towards its sub-menu while it is open. */
 export const menuSubChevronClass =

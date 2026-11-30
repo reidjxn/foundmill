@@ -354,7 +354,7 @@ export function Markdown({
         <code
           className={cn(
             "rounded-xs font-mono text-mono",
-            block ? "block" : "bg-white/6 px-1 py-px text-primary ring-1 ring-inset ring-line",
+            block ? "block" : "bg-tint/6 px-1 py-px text-primary ring-1 ring-inset ring-line",
             cls,
           )}
           {...rest}

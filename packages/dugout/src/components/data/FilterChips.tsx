@@ -342,7 +342,7 @@ export function FilterChips({
                 type="button"
                 aria-label={`Remove filter: ${text}`}
                 onClick={() => remove(chip.id)}
-                className="inline-flex size-badge shrink-0 items-center justify-center rounded-xs text-tertiary transition-colors hover:bg-white/8 hover:text-primary focus-visible:shadow-ring"
+                className="inline-flex size-badge shrink-0 items-center justify-center rounded-xs text-tertiary transition-colors hover:bg-tint/8 hover:text-primary focus-visible:shadow-ring"
               >
                 <Icon icon={X} size={10} strokeWidth={2.25} />
               </button>

@@ -197,7 +197,7 @@ export function DepartmentCard({ department: d, onOpen, onOpenAgent, onOpenEntit
             </ul>
           )}
         </div>
-        <div className="flex items-end justify-between gap-3 rounded-md border border-line-faint bg-white/2 px-3 pb-2.5 pt-2" data-department-metric>
+        <div className="flex items-end justify-between gap-3 rounded-md border border-line-faint bg-tint/2 px-3 pb-2.5 pt-2" data-department-metric>
           <div className="min-w-0">
             <span className="t-data block">{d.metric.label}</span>
             {/* The plain-words line under the figure while guidance is on; the figure alone otherwise (same structure). */}
@@ -270,7 +270,7 @@ function QuietLine({ line, onOpen }: { line: DepartmentQuietLine | null; onOpen?
   return (
     <div className="-mx-2 flex flex-1 items-center pt-1" data-now-quiet-line={kind}>
       {opens && line ? (
-        <button type="button" onClick={onOpen} className={cn(box, "group/quiet outline-none transition-colors duration-hover hover:bg-white/4 focus-visible:shadow-ring")} aria-label={`${line.label}: ${text}${line.detail ? `. ${line.detail}` : ""}`}>
+        <button type="button" onClick={onOpen} className={cn(box, "group/quiet outline-none transition-colors duration-hover hover:bg-tint/4 focus-visible:shadow-ring")} aria-label={`${line.label}: ${text}${line.detail ? `. ${line.detail}` : ""}`}>
           {body}
         </button>
       ) : (

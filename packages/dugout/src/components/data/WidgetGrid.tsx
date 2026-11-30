@@ -723,7 +723,7 @@ export function WidgetGrid({
                     type="button"
                     className={cn(
                       DRAG_HANDLE_CLASS,
-                      "inline-flex size-control-sm cursor-grab items-center justify-center rounded-sm text-secondary hover:bg-white/6 hover:text-primary active:cursor-grabbing focus-visible:shadow-ring",
+                      "inline-flex size-control-sm cursor-grab items-center justify-center rounded-sm text-secondary hover:bg-tint/6 hover:text-primary active:cursor-grabbing focus-visible:shadow-ring",
                     )}
                     aria-label={`Move ${name}. Arrow keys move, Shift+arrows resize.`}
                     onKeyDown={(e) => onHandleKeyDown(e, it.i)}

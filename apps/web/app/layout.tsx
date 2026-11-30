@@ -4,6 +4,7 @@ import { preconnect, prefetchDNS } from "react-dom";
 import { APP_NAME, APP_ORIGIN, APP_TAGLINE } from "@foundmill/config";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { DesktopOnly } from "@/components/providers/DesktopOnly";
+import { SKIN_HEAD_SCRIPT } from "@/components/providers/skin-cookie";
 import { TEXT_SIZE_HEAD_SCRIPT } from "@/components/providers/text-size-cookie";
 import { publicEnv } from "@/lib/env";
 import { connectionHints } from "@/lib/same-origin-api";
@@ -29,7 +30,8 @@ export const viewport: Viewport = {
 /**
  * Synchronous and free of dynamic APIs (it reads no cookie and no session), so `/`, `/examples/[id]` and the other
  * static pages stay prerendered (review F35, perf audit item 1). Comfortable text comes from a head script that reads
- * the text-size cookie before the first paint (components/providers/text-size-cookie.ts); the attribute it may add is
+ * the text-size cookie before the first paint (components/providers/text-size-cookie.ts), and the skin from the skin
+ * cookie on signed-in paths (skin-cookie.ts); the attributes they may add are
  * why `<html>` suppresses the hydration warning (that element only).
  */
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -40,7 +42,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className="dark" data-theme="dark" style={{ colorScheme: "dark" }} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: TEXT_SIZE_HEAD_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: TEXT_SIZE_HEAD_SCRIPT + SKIN_HEAD_SCRIPT }} />
       </head>
       <body>
         <AppProviders>

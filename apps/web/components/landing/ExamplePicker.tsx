@@ -84,7 +84,7 @@ export function ExamplePicker() {
               style={kitStyle(o.kit)}
               className={cn(
                 "pressable relative flex h-12 items-center gap-2.5 rounded-full py-1 pl-1.5 pr-4 text-left",
-                on ? "btn-glass" : "text-secondary hover:bg-white/6 hover:text-primary",
+                on ? "btn-glass" : "text-secondary hover:bg-tint/6 hover:text-primary",
               )}
             >
               <span className="relative grid shrink-0 place-items-center">

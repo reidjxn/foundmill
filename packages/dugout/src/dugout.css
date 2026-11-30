@@ -60,6 +60,8 @@
   --color-panel-alt: var(--bg-panel-alt);
   --color-ink: var(--bg-ink);
   --color-white: var(--white);
+  --color-tint: var(--tint);
+  --color-slab-text: var(--slab-text);
   --color-black: var(--black);
 
   /* Text → text-primary (text-1), text-secondary (text-2), text-tertiary (text-3), text-disabled (text-4), text-prose */

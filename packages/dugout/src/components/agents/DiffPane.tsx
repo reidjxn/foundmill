@@ -84,8 +84,8 @@ export function DiffPane({ files, selectedPath, onSelectPath, engine = "monaco",
                     onClick={() => select(f.path)}
                     title={`${CHANGE_WORD[f.change]} · ${f.path}`}
                     className={cn(
-                      "flex h-row-compact w-full items-center gap-1.5 px-2 text-left text-small text-primary hover:bg-white/4",
-                      active && "border-l-3 border-kit-primary bg-white/4 pl-1.5",
+                      "flex h-row-compact w-full items-center gap-1.5 px-2 text-left text-small text-primary hover:bg-tint/4",
+                      active && "border-l-3 border-kit-primary bg-tint/4 pl-1.5",
                     )}
                   >
                     <Icon icon={CHANGE_ICON[f.change]} size="inline" className="text-secondary" label={CHANGE_WORD[f.change]} />

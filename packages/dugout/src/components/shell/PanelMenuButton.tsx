@@ -40,7 +40,7 @@ const loadedDropdown = () => Dropdown;
 const noDropdown = () => null;
 
 const TRIGGER_CLASS =
-  "inline-flex size-control-sm shrink-0 items-center justify-center rounded-sm text-tertiary outline-none transition-colors duration-hover ease-out hover:bg-white/5 hover:text-primary focus-visible:shadow-ring data-[state=open]:bg-white/8 data-[state=open]:text-primary";
+  "inline-flex size-control-sm shrink-0 items-center justify-center rounded-sm text-tertiary outline-none transition-colors duration-hover ease-out hover:bg-tint/5 hover:text-primary focus-visible:shadow-ring data-[state=open]:bg-tint/8 data-[state=open]:text-primary";
 
 export function PanelMenuButton({ menu }: { menu: PanelMenu }) {
   const Menu = useSyncExternalStore(subscribe, loadedDropdown, noDropdown);

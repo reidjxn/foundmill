@@ -176,7 +176,7 @@ export function SkillGrid({
                   data-skill={s.id}
                   data-selected={isSelected || undefined}
                   className={cn(
-                    "flex min-h-row-comfortable items-center gap-2 rounded-sm px-1.5 transition-colors duration-hover ease-out hover:bg-white/4",
+                    "flex min-h-row-comfortable items-center gap-2 rounded-sm px-1.5 transition-colors duration-hover ease-out hover:bg-tint/4",
                     focus && dimUnselected && selected.length > 0 && !isSelected && "opacity-60",
                     isSelected && "row-selected",
                   )}

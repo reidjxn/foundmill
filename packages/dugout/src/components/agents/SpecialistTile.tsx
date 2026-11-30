@@ -100,7 +100,7 @@ export function RfqFunnel({ stages }: { stages: readonly RfqStage[] }) {
         {rfqFunnelRates(stages).map(({ stage, rate, widthPct }) => (
           <li key={stage.id} className="grid grid-cols-[7rem_1fr_3.5rem] items-center gap-2 text-small">
             <span className="truncate text-secondary">{stage.label}</span>
-            <span className="relative h-5 overflow-hidden rounded-xs bg-white/6">
+            <span className="relative h-5 overflow-hidden rounded-xs bg-tint/6">
               <span className="absolute inset-y-0 left-0 rounded-xs bg-kit-lift/60" style={{ width: `${widthPct}%` }} aria-hidden />
               <span className="relative px-1.5 font-mono text-mono leading-5 text-primary tabular-nums">{stage.count}</span>
             </span>
@@ -133,7 +133,7 @@ export function QuoteTable({ quotes }: { quotes: readonly SupplierQuote[] }) {
           {sorted.map((q) => {
             const s = QUOTE_TONE[q.status];
             return (
-              <tr key={q.id} className="h-7 border-b hairline-50 last:border-b-0 hover:bg-white/4">
+              <tr key={q.id} className="h-7 border-b hairline-50 last:border-b-0 hover:bg-tint/4">
                 <td className="truncate px-2 text-primary">
                   {q.supplier}
                   {q.country ? <span className="ml-1 text-secondary">{q.country}</span> : null}

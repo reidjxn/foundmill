@@ -1294,8 +1294,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
         onContextMenu={() => onRowContextMenu(index)}
         className={cn(
           "relative flex w-full items-stretch border-b border-line-faint text-body text-primary select-none transition-colors duration-hover ease-out",
-          index % 2 === 1 && "bg-white/1.5",
-          "hover:bg-white/4",
+          index % 2 === 1 && "bg-tint/1.5",
+          "hover:bg-tint/4",
           // The selected row: an accent plate with a lit left edge (a pseudo-element: a <tr> may only hold cells).
           selected && "row-selected hover:bg-accent/12 before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-kit-primary",
           focused && focusWithin && "outline-1 -outline-offset-1 outline-accent/70",

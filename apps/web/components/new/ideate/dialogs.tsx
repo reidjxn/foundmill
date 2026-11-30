@@ -389,7 +389,7 @@ export function HistoryDialog({ idea, versions, loading, open, onOpenChange, onO
                 <ol className="flex flex-col divide-y divide-subtle/50 rounded-panel border border-subtle" aria-label="Versions">
                   {ordered.map((v, i) => (
                     <li key={v.id}>
-                      <button type="button" onClick={() => setIndex(i)} aria-current={i === index ? "true" : undefined} className={cn("flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-white/4", i === index && "bg-panel-alt")} data-version={v.version}>
+                      <button type="button" onClick={() => setIndex(i)} aria-current={i === index ? "true" : undefined} className={cn("flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-tint/4", i === index && "bg-panel-alt")} data-version={v.version}>
                         <Chip>Version {v.version}</Chip>
                         <span className="text-body-strong">{versionActionLabel(v.action, v)}</span>
                         <span className="ml-auto text-small text-secondary tabular-nums">{formatDateTime(v.createdAt)}</span>

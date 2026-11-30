@@ -113,8 +113,8 @@ interface SvgRipple {
  * whatever the brand. The line glows over a blurred under-stroke; the area is a three-stop fill of the same light. */
 const REVENUE = "var(--kit-lift)";
 const TRACK_FILL: Record<TrackKind, { fill: string; opacity: number }> = {
-  signups: { fill: "var(--status-info)", opacity: 0.9 },
-  payments: { fill: "var(--gold)", opacity: 1 },
+  signups: { fill: "var(--series-signups)", opacity: 0.9 },
+  payments: { fill: "var(--series-payments)", opacity: 1 },
   hours: { fill: "var(--text-secondary)", opacity: 0.28 },
 };
 const TRACK_LABEL: Record<TrackKind, string> = { signups: "New signups", payments: "Paying customers", hours: "Hours of team work" };
@@ -664,13 +664,9 @@ const RibbonSurface = forwardRef<JourneyRibbonHandle, SurfaceProps>(function Rib
         <div className="absolute inset-x-0 truncate px-panel-pad t-data" style={{ top: layout.chapterTop + 6 }} data-readout-when>
           {readout.when}
         </div>
+        {/* No separate "Revenue" key here: the legend above the plot keys the line and its value, so
+            the trend chip clears the signups row below it (it overlapped it by 13 px at Home's height). */}
         <div className="absolute inset-x-0 flex flex-col items-start gap-1 px-panel-pad" style={{ top: layout.chapterBottom + 10 }}>
-          <div className="flex items-center gap-1.5 text-small text-secondary">
-            <svg width={12} height={10} aria-hidden>
-              <line x1={0} x2={12} y1={5} y2={5} stroke={REVENUE} strokeWidth={2} strokeLinecap="round" />
-            </svg>
-            Revenue
-          </div>
           <FitText className="t-figure-hero -ml-0.5 text-primary" text={readout.revenue} minPx={26} truncate={false} tooltip={false} data-readout="revenue">
             <Figure value={readout.revenue} />
           </FitText>

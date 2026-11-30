@@ -5,7 +5,7 @@
  *
  * Widgets are referenced by registry key on the 12-column grid of 8 px rows (Dugout's WidgetGrid; DECISIONS "Heights
  * are honest WidgetGrid rows"): the Ribbon's 300 px plus its panel header is 15 rows, department cards 12, the status
- * strip 6. Settings are the widget's own (parsed against its schema by the widgets package).
+ * strip 10. Settings are the widget's own (parsed against its schema by the widgets package).
  */
 
 export const DASHBOARD_PRESET_IDS = ["founder", "builder", "seller", "investor"] as const;
@@ -36,7 +36,7 @@ export const DASHBOARD_PRESET_INFO: Record<DashboardPresetId, { name: string; de
  */
 export const CUSTOM_METRIC_EXAMPLE_IDS = ["cash", "revenue_30d", "customers_30d"] as const;
 
-export const PRESET_ROWS = { ribbon: 15, strip: 6, card: 12 } as const;
+export const PRESET_ROWS = { ribbon: 15, strip: 10, card: 12 } as const;
 /**
  * Every other widget is at least its registry default height (sized to its content), so no preset draws a footer over
  * a widget's content: the agent card, the feeds, and the money widgets (cash, revenue, milestones).
