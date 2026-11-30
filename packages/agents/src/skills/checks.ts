@@ -59,8 +59,9 @@ const QUOTE_CLOSE = `"'”’`;
  */
 function claimsTerm(haystack: string, term: string): boolean {
   // A comma inside a short list ("nothing was looked up, emailed or added") keeps the clause going: it becomes a space,
-  // so positions do not move. Only a comma followed by one or two words and "or"/"and" counts as a list comma.
-  const h = haystack.toLowerCase().replace(/,(?=\s+(?:[\w'’-]+\s+)?[\w'’-]+\s+(?:or|and)\s)/g, " ");
+  // so positions do not move. Only a comma followed by one or two words and "or"/"and" counts as a list comma, with the
+  // serial comma too ("looked up, emailed, or added", golden round 1 of Nov 30, 2026).
+  const h = haystack.toLowerCase().replace(/,(?=\s+(?:[\w'’-]+\s+)?[\w'’-]+,?\s+(?:or|and)\s)/g, " ");
   const t = term.toLowerCase();
   const quoted = (i: number): boolean => QUOTE_OPEN.includes(h[i - 1] ?? "") && QUOTE_CLOSE.includes(h[i + t.length] ?? "");
   // A parenthetical between the negation and the term ("Nothing from pr_buf_4 (milestone mil_12, the launch) has been
