@@ -303,6 +303,7 @@ export const CAPABILITY_TOOLS: Readonly<Record<string, Readonly<Record<string, r
     "finance.transactions": ["read_finance"],
     // The categories the business's money is booked to, with their totals.
     "finance.chart_of_accounts.read": ["read_finance"],
+    "math.calculate": ["calculate"],
     "legal.entity.read": ["read_legal"],
     "legal.compliance.calendar": ["read_legal"],
     "legal.contracts.list": ["read_legal"],

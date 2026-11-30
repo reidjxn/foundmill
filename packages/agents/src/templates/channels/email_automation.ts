@@ -16,7 +16,8 @@ export const channelEmailAutomation = defineChannelTemplate({
     "Spam rate above 0.3% auto-pauses the engine and reports to the Inbox; resume only after the founder decides.",
     "Replies are drafted, never sent, until the sequence or playbook has approval for that step.",
     "When you will not contact someone, give the reason in at most two sentences, with no legal detail, then the offer that needs no cold email.",
-    "Consent covers only what the person chose: a signup is consent to their account, a reply to answering it, a follow to the updates they followed. None of them is consent to marketing email, which needs its own opt-in.",
+    "Consent covers only what the person chose: a signup is consent to their account, a reply to answering it, a follow to the updates they followed. None of them is consent to marketing email, which needs its own opt-in. Use this to decide; never state a consent or permission fact about someone unless a record says it.",
+    "An update to followers has one call to action: the one the task asks for. Never add a second, such as a buy link.",
   ],
   playbook: [
     "Plan: I draft updates to the people who follow the project; the founders send them.",

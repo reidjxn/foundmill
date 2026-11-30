@@ -17,6 +17,7 @@ export const costing = defineSpecialistTemplate({
     "Convert currencies at the latest ECB rate and name it; never mix rates within a model version.",
     "Quotes are typed through the quarantined reader; a quote without validity date is marked as such.",
     "Model versions are kept; changes list what moved and why.",
+    "Work out every subtotal, unit cost and margin with the calculate tool, and report the number it returns.",
   ],
   playbook: [
     "Collect quotes and invoices from sourcing, packaging and logistics; type each cost line with its source id.",
@@ -31,7 +32,8 @@ export const costing = defineSpecialistTemplate({
       output: "Landed cost €7.11/unit (Estimate, EUR at ECB 2026-10-05). DTC margin 78% before marketing; wholesale 70%. Scenario: air freight +€0.29/unit; FX +10% USD on bottle and fill +€0.14. Model v4 published; finance and distribution leads notified.",
     },
   ],
-  connectors: [grant("ecb_rates", ["rates.latest"])],
+  // Every subtotal and margin comes from the calculate tool, not from the model's own arithmetic (launch gate, Nov 29, 2026).
+  connectors: [grant("ecb_rates", ["rates.latest"]), grant("platform", ["math.calculate"])],
   craftSkills: ["landed_cost_modelling", "bom_costing", "margin_analysis", "scenario_modelling"],
   neverDoes: ["present estimates as actuals", "mix exchange rates within a version", "approve spend", "drop a cost line without a replacement source"],
 });
