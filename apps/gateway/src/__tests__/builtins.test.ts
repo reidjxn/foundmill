@@ -12,7 +12,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { loadEnv } from "@foundmill/shared";
 import { createTestDb, type TestHarness } from "@foundmill/db/testing/pglite";
 import { repos, type Db } from "@foundmill/db";
-import { resolveGrants } from "@foundmill/connectors";
+import { COMPLETE_TASK_PENDING_NOTE, resolveGrants } from "@foundmill/connectors";
 import { buildGateway, createGatewayClient, listenGateway, type GatewayClient, type RunningGateway } from "../index";
 import { hashRecipient } from "../recipients";
 import type { AllowResponse, CallResponse, DenyResponse } from "../types";
@@ -288,7 +288,10 @@ describe("complete_task checks a task's acceptance lines (founder, Nov 16, 2026)
     const token = await tokenFor(d, ["platform:*"]);
     data(await client.call(token, report(d.taskId)));
     const met = [{ line: 1, met: true, reportSection: "price" }, { line: 2, met: true, reportSection: "## Sample request" }];
-    expect(data<{ status: string }>(await client.call(token, complete(d.taskId, met))).status).toBe("running");
+    const done = data<{ status: string; note?: string }>(await client.call(token, complete(d.taskId, met)));
+    expect(done.status).toBe("running");
+    // The status is set when the session ends, and the result says so, so the agent does not call complete_task again.
+    expect(done.note).toBe(COMPLETE_TASK_PENDING_NOTE);
     expect((await repos.tasks.get(db, d.businessId, d.taskId)).status).toBe("running");
     expect(await auditOf(d.taskId)).toMatchObject({ status: "running", unmetLines: [] });
   });

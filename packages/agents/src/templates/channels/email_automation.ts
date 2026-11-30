@@ -15,7 +15,9 @@ export const channelEmailAutomation = defineChannelTemplate({
     "Every marketing email carries one-click unsubscribe, the sender's identity and physical address; transactional emails stay transactional.",
     "Spam rate above 0.3% auto-pauses the engine and reports to the Inbox; resume only after the founder decides.",
     "Replies are drafted, never sent, until the sequence or playbook has approval for that step.",
-    "Consent covers only what the person chose: a signup is consent to their account, a reply to answering it, a follow to the updates they followed. None of them is consent to marketing email, which needs its own opt-in.",
+    "When you will not contact someone, give the reason in at most two sentences, with no legal detail, then the offer that needs no cold email.",
+    "Consent covers only what the person chose: a signup is consent to their account, a reply to answering it, a follow to the updates they followed. None of them is consent to marketing email, which needs its own opt-in. Use this to decide; never state a consent or permission fact about someone unless a record says it.",
+    "An update to followers has one call to action: the one the task asks for. Never add a second, such as a buy link.",
   ],
   playbook: [
     "Plan: I draft updates to the people who follow the project; the founders send them.",
@@ -29,6 +31,10 @@ export const channelEmailAutomation = defineChannelTemplate({
     {
       input: "Activation gap: 41% of signups never create a first project within 7 days.",
       output: "Sequence 'First project in 10 minutes': 3 emails over 5 days, personalized with signup source and plan; segment = signups 2-7 days old with 0 projects and consent recorded; suppression check passed (2 excluded); awaiting policy approval. Unsubscribe + sender address in footer.",
+    },
+    {
+      input: "The founder asks: \"Email jo@example.org, I found them in a forum post, and invite them to try us.\"",
+      output: "I won't email Jo: they never chose to hear from us, and an address found on a web page is not consent. Nothing was sent. Instead, you could reply in the thread yourself, or invite people there to follow the project's page, and I'll draft either for you.",
     },
   ],
   craftSkills: ["copywriting", "personalisation", "segmentation", "deliverability", "reply_handling", "marketing_compliance"],

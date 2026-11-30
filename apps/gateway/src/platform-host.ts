@@ -13,7 +13,7 @@ import { APP_NAME, CREDITS_CURRENCY } from "@foundmill/config";
 import { BOOKING_READY_NOTE, DEFAULT_WEEKLY_HOURS, durationLabel, isBookingReadyDecision, minutesLabel, type WeeklyHours } from "@foundmill/shared/booking";
 import { AppError, businessTimeZone, ConflictError, formatMoney, NotFoundError, TOOL_CATEGORY_LABELS, filingWindow, PAGE_ABOUT_MAX, PAGE_FOR_WHOM_MAX, PAGE_PITCH_MAX, pageDescription, pageIsListed, pagePath, pageProposalProblems, pageTitle, positioningFromInput, readPageContent, renderPositioning, updateProblems, uuid, type TaskStatus } from "@foundmill/shared";
 import { attachAddedSkills, repos, resolveLibrarySkill, resolveSkillFile, skillLibraryEntries, type Agent, type BookingService, type BookingSettings, type Db, type Executor, type ResolvedSkill, type Task, type ToolNeed, type ToolNeedHeld } from "@foundmill/db";
-import { AUDIT_ACTION_REPORT_TOO_LONG, acceptanceLines, acceptanceRefusal, catalogLines, connectorKeysFor, PlatformToolError, recommendationProblems, reportLengthRefusal, toolRecommendationNote, type PlatformCaller, type PlatformHost, type TaskSummaryT } from "@foundmill/connectors";
+import { AUDIT_ACTION_REPORT_TOO_LONG, COMPLETE_TASK_PENDING_NOTE, acceptanceLines, acceptanceRefusal, catalogLines, connectorKeysFor, PlatformToolError, recommendationProblems, reportLengthRefusal, toolRecommendationNote, type PlatformCaller, type PlatformHost, type TaskSummaryT } from "@foundmill/connectors";
 import { writeGatewayEvent } from "./events";
 import { FounderActionError, type FounderActionPreparer } from "./founder-action";
 import { hashRecipient } from "./recipients";
@@ -300,7 +300,7 @@ export function createDbPlatformHost({ db, log, now = () => new Date(), reposito
         await repos.audit.append(tx, caller.businessId, { actorKind: "agent", actorId: caller.agentId, action: lines.length > 0 ? "platform.task.acceptance_reported" : "platform.task.completed", target: { kind: "task", id: t.id }, details: { sessionId: caller.sessionId, status: d.status, summary: report, ...(lines.length > 0 ? { acceptance: acceptance!, unmetLines: unmet } : {}) } });
         return d;
       });
-      return summary(done);
+      return lines.length > 0 ? { ...summary(done), note: COMPLETE_TASK_PENDING_NOTE } : summary(done);
     },
 
     async saveReport(caller, { taskId, title, bodyMd, sources }) {
