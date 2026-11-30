@@ -336,7 +336,7 @@ function Toast({ record, index, offset, duration, frontHeight, onOpenChange, onR
       </div>
       <ToastPrimitive.Close
         aria-label="Dismiss"
-        className="absolute right-2 top-2 inline-flex size-control-xs items-center justify-center rounded-sm text-tertiary transition-colors duration-hover ease-out hover:bg-white/8 hover:text-primary focus-ring"
+        className="absolute right-2 top-2 inline-flex size-control-xs items-center justify-center rounded-sm text-tertiary transition-colors duration-hover ease-out hover:bg-tint/8 hover:text-primary focus-ring"
       >
         <Icon icon={X} size="inline" />
       </ToastPrimitive.Close>

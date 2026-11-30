@@ -152,7 +152,7 @@ function TeamSheet({ journey, agents }: { journey: Journey; agents?: readonly St
                 <FitText minPx={11}>{channelLabel(c.channelKey)}</FitText>
                 {c.channelKey === captainChannel && journey.captain ? <Icon icon={Star} size="inline" className="shrink-0 text-gold" label="Lead channel" /> : null}
               </span>
-              <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/6">
+              <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-tint/6">
                 <span className="block h-full rounded-full bg-kit-lift" style={{ width: `${Math.round((c.weight / maxW) * 100)}%` }} />
               </span>
               <span className="w-12 text-right tabular-nums">{formatPercent(c.weight, { digits: 0 })}</span>
@@ -359,7 +359,7 @@ function Rails({ journey, customer, touches, currency, onOpenEntity, entityKinds
         action={
           <div ref={tabsRef} role="tablist" aria-label="Stat panels" className="flex items-center gap-0.5" onKeyDown={onTabKey}>
             {RAIL_PANELS.map((p) => (
-              <button key={p} type="button" role="tab" aria-selected={panel === p} tabIndex={panel === p ? 0 : -1} data-rail-tab={p} onClick={() => setPanel(p)} className={cn("h-control-xs rounded-sm px-2 t-action-sm text-tertiary transition-colors hover:bg-white/6 hover:text-primary focus-visible:shadow-ring", panel === p && "tile-tab-on text-primary")}>
+              <button key={p} type="button" role="tab" aria-selected={panel === p} tabIndex={panel === p ? 0 : -1} data-rail-tab={p} onClick={() => setPanel(p)} className={cn("h-control-xs rounded-sm px-2 t-action-sm text-tertiary transition-colors hover:bg-tint/6 hover:text-primary focus-visible:shadow-ring", panel === p && "tile-tab-on text-primary")}>
                 {RAIL_LABELS[p]}
               </button>
             ))}
@@ -375,7 +375,7 @@ function Rails({ journey, customer, touches, currency, onOpenEntity, entityKinds
                     <span className="w-36 shrink-0 font-medium" title={channelLabel(c.channelKey)}>
                       <FitText minPx={11}>{channelLabel(c.channelKey)}</FitText>
                     </span>
-                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/6">
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-tint/6">
                       <span className="block h-full rounded-full bg-kit-lift" style={{ width: `${Math.round((c.weight / maxW) * 100)}%` }} />
                     </span>
                     <span className="w-12 text-right tabular-nums">{formatPercent(c.weight, { digits: 0 })}</span>
@@ -637,7 +637,7 @@ export function JourneyStage({ journey, touches, customer, agents, kit, speed: s
       <ol className="mx-auto flex items-center gap-1" aria-label="Stages" data-stepper>
         {STAGE_ORDER.map((s, i) => (
           <li key={s} className="flex items-center gap-1">
-            <button type="button" aria-current={stage === s ? "step" : undefined} data-stage-step={s} onClick={() => goToStage(s)} className={cn("h-control-xs rounded-sm px-2 t-action-sm text-tertiary transition-colors hover:bg-white/6 hover:text-primary focus-visible:shadow-ring", stage === s && "tile-tab-on text-primary")}>
+            <button type="button" aria-current={stage === s ? "step" : undefined} data-stage-step={s} onClick={() => goToStage(s)} className={cn("h-control-xs rounded-sm px-2 t-action-sm text-tertiary transition-colors hover:bg-tint/6 hover:text-primary focus-visible:shadow-ring", stage === s && "tile-tab-on text-primary")}>
               {STAGE_LABELS[s]}
             </button>
             {i < STAGE_ORDER.length - 1 ? <span aria-hidden className="h-px w-2 bg-subtle" /> : null}
@@ -656,7 +656,7 @@ export function JourneyStage({ journey, touches, customer, agents, kit, speed: s
       )}
       {!reduced && schedule.durationMs > 0 ? <IconButton icon={playing ? Pause : Play} label={playing ? "Pause" : "Play"} onClick={togglePlay} /> : null}
       <Tooltip content="Sound is off by default">
-        <span className="inline-flex items-center gap-1 rounded-sm bg-white/5 px-1.5 t-label">
+        <span className="inline-flex items-center gap-1 rounded-sm bg-tint/5 px-1.5 t-label">
           <Icon icon={VolumeX} size={12} /> Sound off
         </span>
       </Tooltip>

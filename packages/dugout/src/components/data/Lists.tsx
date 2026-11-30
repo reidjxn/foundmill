@@ -287,8 +287,8 @@ export function MiniTable<T>({
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 className={cn(
                   "relative border-b border-line-faint transition-colors duration-hover last:border-b-0",
-                  i % 2 === 1 && "bg-white/1.5",
-                  onRowClick && "cursor-pointer hover:bg-white/4",
+                  i % 2 === 1 && "bg-tint/1.5",
+                  onRowClick && "cursor-pointer hover:bg-tint/4",
                   hl && "bg-kit-primary/10",
                 )}
               >

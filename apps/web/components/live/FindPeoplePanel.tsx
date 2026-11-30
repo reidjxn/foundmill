@@ -163,7 +163,7 @@ function PersonRow({ person, onOpen }: { person: Person; onOpen: () => void }) {
     <li className="border-t border-subtle/50">
       <button
         type="button"
-        className="flex min-h-tap w-full items-start gap-3 px-panel-pad py-2.5 text-left hover:bg-white/4"
+        className="flex min-h-tap w-full items-start gap-3 px-panel-pad py-2.5 text-left hover:bg-tint/4"
         onClick={onOpen}
         data-person-handle={person.handle}
         data-testid="find-people-row"

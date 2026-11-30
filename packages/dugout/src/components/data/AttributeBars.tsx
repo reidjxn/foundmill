@@ -67,7 +67,7 @@ export function AttributeBars({
           <div
             key={a.id}
             data-attribute={a.id}
-            className="flex min-h-control-xs min-w-0 items-center gap-2 rounded-sm px-1.5 transition-colors duration-hover hover:bg-white/4"
+            className="flex min-h-control-xs min-w-0 items-center gap-2 rounded-sm px-1.5 transition-colors duration-hover hover:bg-tint/4"
           >
             <dt className={cn("shrink-0 text-small text-secondary", labelClassName)} title={a.hint ? undefined : a.name}>
               {a.hint ? (

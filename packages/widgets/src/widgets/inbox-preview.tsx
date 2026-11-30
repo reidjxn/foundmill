@@ -81,7 +81,7 @@ function InboxPreviewWidget({ settings }: WidgetProps<InboxPreviewSettings>) {
                 data-inbox-row={item.id}
                 data-type={item.type}
                 className={cn(
-                  "flex w-full items-start gap-3 px-panel-pad py-2.5 text-left outline-none transition-colors duration-hover ease-out hover:bg-white/4 focus-visible:shadow-ring",
+                  "flex w-full items-start gap-3 px-panel-pad py-2.5 text-left outline-none transition-colors duration-hover ease-out hover:bg-tint/4 focus-visible:shadow-ring",
                   won && "row-edge-gold",
                 )}
                 aria-label={`${item.subject}${item.blocksContinue ? ", needs your answer" : ""}${won ? ", customer won" : ""}`}

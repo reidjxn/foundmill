@@ -53,7 +53,7 @@ export function AmbiguousSpan({
           data-ambiguous
           aria-haspopup="dialog"
           aria-label={`${node.text}: ${node.prompt}`}
-          className="inline rounded-xs border-b border-dotted border-secondary text-primary transition-colors hover:bg-white/4 focus-visible:shadow-ring"
+          className="inline rounded-xs border-b border-dotted border-secondary text-primary transition-colors hover:bg-tint/4 focus-visible:shadow-ring"
         >
           {node.text}
           <span className="ml-1 inline-flex items-baseline gap-0.5 text-small text-secondary">
@@ -69,7 +69,7 @@ export function AmbiguousSpan({
             <li key={c.id}>
               <button
                 type="button"
-                className="flex min-h-control-md w-full items-center gap-2 rounded-sm px-2.5 text-left text-body text-primary transition-colors hover:bg-white/8 focus-visible:shadow-ring"
+                className="flex min-h-control-md w-full items-center gap-2 rounded-sm px-2.5 text-left text-body text-primary transition-colors hover:bg-tint/8 focus-visible:shadow-ring"
                 onClick={() => {
                   setOpen(false);
                   onResolve?.(c);

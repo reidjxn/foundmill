@@ -258,7 +258,7 @@ export function InstructionsEditor({ value, onChange, previous, versions = [], v
               {value.examples.map((ex, i) => {
                 const reason = flags("examples").get(i);
                 return (
-                  <li key={i} className="flex items-start gap-2 rounded-md border border-line bg-white/2 p-2.5" data-flagged={reason ? true : undefined}>
+                  <li key={i} className="flex items-start gap-2 rounded-md border border-line bg-tint/2 p-2.5" data-flagged={reason ? true : undefined}>
                     <span className="w-5 shrink-0 pt-6 text-right font-mono text-micro text-tertiary tabular-nums" aria-hidden>
                       {i + 1}.
                     </span>

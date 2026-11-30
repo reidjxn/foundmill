@@ -592,11 +592,11 @@ export function CommandPalette({
               <span className="ml-auto inline-flex items-center gap-1" aria-label="Search operators" data-testid="palette-operators">
                 <span>Operators</span>
                 {SEARCH_OPERATORS.map((op) => (
-                  <code key={op} className="rounded-xs bg-white/5 px-1 font-mono text-micro text-secondary">
+                  <code key={op} className="rounded-xs bg-tint/5 px-1 font-mono text-micro text-secondary">
                     {op}:
                   </code>
                 ))}
-                <code className="rounded-xs bg-white/5 px-1 font-mono text-micro text-secondary">&gt;</code>
+                <code className="rounded-xs bg-tint/5 px-1 font-mono text-micro text-secondary">&gt;</code>
               </span>
             ) : null}
           </div>

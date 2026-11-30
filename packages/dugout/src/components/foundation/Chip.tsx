@@ -110,7 +110,7 @@ export const Chip = forwardRef<HTMLSpanElement, ChipProps>(function Chip(
           type="button"
           aria-label={removeLabel}
           onClick={onRemove}
-          className="hit-target inline-flex size-icon-inline shrink-0 items-center justify-center rounded-xs text-current opacity-75 transition-opacity hover:bg-white/8 hover:opacity-100 focus-visible:outline-1"
+          className="hit-target inline-flex size-icon-inline shrink-0 items-center justify-center rounded-xs text-current opacity-75 transition-opacity hover:bg-tint/8 hover:opacity-100 focus-visible:outline-1"
         >
           <Icon icon={X} size={10} strokeWidth={2.25} />
         </button>

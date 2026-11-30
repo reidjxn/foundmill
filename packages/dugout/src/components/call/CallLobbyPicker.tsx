@@ -58,7 +58,7 @@ export function CallLobbyPicker({ agents, selected, onChange, max = TEAM_CALL_LI
               <label
                 htmlFor={id}
                 className={cn(
-                  "flex min-h-row-comfortable cursor-pointer items-center gap-3 rounded-sm px-2 py-1.5 transition-colors hover:bg-white/4",
+                  "flex min-h-row-comfortable cursor-pointer items-center gap-3 rounded-sm px-2 py-1.5 transition-colors hover:bg-tint/4",
                   (waits || disabled) && "cursor-not-allowed opacity-60 hover:bg-transparent",
                 )}
                 data-testid="call-lobby-row"

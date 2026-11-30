@@ -33,6 +33,7 @@ export const PRIVACY_COOKIES = [
   { term: "fm_last_business", detail: "Opens the project you used last. Up to one year." },
   { term: "fm_date_format", detail: "The date format you chose. Up to one year." },
   { term: "fm_text_size", detail: "The text size you chose. Up to one year." },
+  { term: "fm_skin", detail: "The skin you chose. Up to one year." },
 ] as const;
 
 export const PRIVACY: LegalDocument = {

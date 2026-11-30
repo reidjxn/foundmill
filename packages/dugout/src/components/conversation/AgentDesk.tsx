@@ -245,7 +245,7 @@ export function AgentDesk(props: AgentDeskProps) {
             <DialogPrimitive.Close
               aria-label="Close"
               data-dialog-close
-              className="absolute right-3 top-3 inline-flex size-control-sm items-center justify-center rounded-sm text-tertiary transition-colors duration-hover ease-out hover:bg-white/8 hover:text-primary focus-ring"
+              className="absolute right-3 top-3 inline-flex size-control-sm items-center justify-center rounded-sm text-tertiary transition-colors duration-hover ease-out hover:bg-tint/8 hover:text-primary focus-ring"
             >
               <Icon icon={X} />
             </DialogPrimitive.Close>

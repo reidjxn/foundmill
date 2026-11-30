@@ -129,7 +129,7 @@ function Card({ item, index, count, blocks, dependencies, titleById, moving, onM
                   onClick={() => onOpenBlock(b.id)}
                   title={`Open the linked paragraph "${blockTitle(b)}"`}
                   data-linked-block={b.id}
-                  className="flex w-full min-w-0 items-start gap-1.5 rounded-sm px-1 py-0.5 text-left text-small text-secondary transition-colors duration-micro ease-dugout hover:bg-white/4 hover:text-primary focus-visible:outline-2 focus-visible:outline-link"
+                  className="flex w-full min-w-0 items-start gap-1.5 rounded-sm px-1 py-0.5 text-left text-small text-secondary transition-colors duration-micro ease-dugout hover:bg-tint/4 hover:text-primary focus-visible:outline-2 focus-visible:outline-link"
                 >
                   <Icon icon={FileText} size="inline" className="mt-0.5 shrink-0" />
                   <span className="line-clamp-2 min-w-0 flex-1 break-words">

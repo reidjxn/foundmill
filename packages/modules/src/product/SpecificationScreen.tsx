@@ -74,7 +74,7 @@ function Outline({ groups, selectedId, onSelect }: { groups: SectionGroup[]; sel
                     onClick={() => onSelect(b.id)}
                     title={blockTitle(b)}
                     className={cn(
-                      "flex min-h-row-comfortable w-full items-start gap-2 px-panel-pad py-1.5 text-left text-body transition-colors duration-micro ease-dugout hover:bg-white/4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link",
+                      "flex min-h-row-comfortable w-full items-start gap-2 px-panel-pad py-1.5 text-left text-body transition-colors duration-micro ease-dugout hover:bg-tint/4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link",
                       active ? "row-selected text-primary" : "text-primary",
                     )}
                   >

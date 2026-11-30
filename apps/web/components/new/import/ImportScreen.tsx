@@ -231,7 +231,7 @@ export function ImportFlow({ viewer, runner, onContinue, onReport, continuing, r
                     const on = chosen.has(s.key);
                     const err = touched ? errors[s.key] : undefined;
                     return (
-                      <li key={s.key} className={cn("rounded-md bg-white/2 p-3 ring-1 ring-line transition-[box-shadow,background-color] duration-hover ease-out hover:ring-line-strong", on && "bg-accent/6 ring-accent/60 hover:ring-accent/70")} data-source={s.key} data-selected={on || undefined}>
+                      <li key={s.key} className={cn("rounded-md bg-tint/2 p-3 ring-1 ring-line transition-[box-shadow,background-color] duration-hover ease-out hover:ring-line-strong", on && "bg-accent/6 ring-accent/60 hover:ring-accent/70")} data-source={s.key} data-selected={on || undefined}>
                         <div className="flex items-start gap-3">
                           <Checkbox id={`src-${s.key}`} checked={on} onCheckedChange={() => toggle(s.key)} className="mt-0.5" aria-label={`Import from ${s.label}`} />
                           <div className="min-w-0 flex-1">

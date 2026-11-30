@@ -183,7 +183,7 @@ export function ResearchScreen({ businessId }: ModuleScreenProps) {
           {coverage.map((c) => (
             <li key={c.section} className="grid grid-cols-[minmax(0,1fr)_4.5rem_2rem] items-center gap-2" data-coverage={c.section}>
               <span className="break-words text-small text-primary">{c.section}</span>
-              <span className="h-1.5 overflow-hidden rounded-pill bg-white/6" aria-hidden>
+              <span className="h-1.5 overflow-hidden rounded-pill bg-tint/6" aria-hidden>
                 <span className="block h-full rounded-pill bg-kit-lift" style={{ width: `${coverageMax ? Math.round((c.count / coverageMax) * 100) : 0}%` }} />
               </span>
               <span className={c.count ? "text-right text-small text-primary tabular-nums" : "text-right text-small text-tertiary tabular-nums"}>{c.count}</span>

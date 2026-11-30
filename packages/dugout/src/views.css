@@ -194,7 +194,7 @@
 }
 /* An empty cell: a faint plate with a hairline, so the 20 slots read even when few are lit. */
 @utility cell-empty {
-  background-color: color-mix(in oklab, var(--white) 6%, transparent);
+  background-color: color-mix(in oklab, var(--tint) 6%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--white) 3%, transparent);
 }
 
@@ -236,7 +236,7 @@
   height: 4px;
   border-radius: 999px;
   overflow: hidden;
-  background-color: color-mix(in oklab, var(--white) 8%, transparent);
+  background-color: color-mix(in oklab, var(--tint) 8%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--white) 3%, transparent);
   &[data-size="md"] {
     height: 6px;

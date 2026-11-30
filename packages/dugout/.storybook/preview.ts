@@ -11,9 +11,32 @@ import "../src/dugout.css";
  */
 const withBuilderView: Decorator = (Story, context) => createElement(BuilderViewProvider, { on: context.globals.builderView !== "off" }, createElement(Story));
 
+/**
+ * Skins (tokens.css "Skins"): the toolbar's "Skin" switch stamps data-skin on the preview's root, as the app does, so any
+ * story shows in Classic or Pastel. A story can pin it with `globals.skin`.
+ */
+const withSkin: Decorator = (Story, context) => {
+  const root = document.documentElement;
+  if (context.globals.skin === "pastel") root.setAttribute("data-skin", "pastel");
+  else root.removeAttribute("data-skin");
+  return createElement(Story);
+};
+
 const preview: Preview = {
-  decorators: [withBuilderView],
+  decorators: [withBuilderView, withSkin],
   globalTypes: {
+    skin: {
+      description: "Skin: the token set the signed-in product is drawn in (Settings › Preferences › Skins)",
+      toolbar: {
+        title: "Skin",
+        icon: "paintbrush",
+        items: [
+          { value: "classic", title: "Classic" },
+          { value: "pastel", title: "Pastel" },
+        ],
+        dynamicTitle: true,
+      },
+    },
     builderView: {
       description: "Builder view: show how the platform runs the team (round of work numbers, tokens, technical columns)",
       toolbar: {
@@ -53,6 +76,7 @@ const preview: Preview = {
   initialGlobals: {
     backgrounds: { value: "base" },
     builderView: "off",
+    skin: "classic",
   },
   tags: ["autodocs"],
 };

@@ -23,6 +23,7 @@
   --surface-4: #252b36; /* pressed */
   --ink: #05070a; /* terminals, the generation log, code */
   --white: #ffffff;
+  --tint: #ffffff; /* hover and plate tints at a low alpha (bg-tint/4, text-tint/60): light on the dark canvas; a skin may turn it */
   --black: #000000;
   /* Google's own sign-in button, light theme (developers.google.com/identity/branding-guidelines): the only place a
      third party's colors appear. Never reuse them for anything else. */
@@ -90,6 +91,16 @@
   --kit-lo: #1e4a8f; /* low stop of the brand gradient */
   --kit-deep: #15325e; /* the deepest brand tone */
   --kit-aura: #3a87ff; /* brand light: halos and the canvas light under the top bar */
+
+  /* ---------- Skin swatches (SkinPicker): each skin's canvas, raised surface, text and accent, fixed whatever skin is on ---------- */
+  --swatch-classic-canvas: #08090c;
+  --swatch-classic-surface: #1c212a;
+  --swatch-classic-text: #edf0f4;
+  --swatch-classic-accent: #7cc4ff;
+  --swatch-pastel-canvas: #f7f5fb;
+  --swatch-pastel-surface: #ece7f5;
+  --swatch-pastel-text: #2a2540;
+  --swatch-pastel-accent: #4f43c4;
 
   /* ---------- Department colours ---------- */
   --dept-1: #5b8cff;
@@ -393,4 +404,118 @@
   --lh-small: 16px;
   --fs-chat: 14px;
   --lh-chat: 21px;
+}
+
+/*
+ * Skins (founder, Nov 30, 2026; `account_preferences.skin`, Settings › Preferences › Skins; DESIGN "Skins"). A skin is a
+ * token set and nothing else: the app stamps data-skin on the root element of the signed-in product only (never the
+ * landing page, a project's public page or a person's public page), and these values replace the :root ones. Classic
+ * is the :root block above (no attribute). Layout tokens (sidebar, bars, rows, controls, the rem base) never change.
+ *
+ * Pastel: a light lavender-white canvas, white panels, soft lilac raised surfaces, deep plum-gray text and a periwinkle
+ * accent; status, ratings and departments keep their hues, deepened until they read as text on every surface. Contrast
+ * (tokens.test.ts): text-1 >= 10.9 : 1, text-2 >= 6.7, text-3 >= 5.1, accent >= 5.3, status and gold >= 4.5 on canvas,
+ * rail and surface-1…4, line-control >= 3 : 1. Rounder corners. The type families stay: a wider display face clipped
+ * titles at 390 px, and a skin never moves structure.
+ */
+:root[data-skin="pastel"] {
+  color-scheme: light !important; /* the root layout sets dark inline; native controls and scrollbars follow the skin */
+  --canvas: #f7f5fb;
+  --rail: #f0edf7;
+  --surface-1: #ffffff;
+  --surface-2: #f4f1fa;
+  --surface-3: #ece7f5;
+  --surface-4: #e3dcf0;
+  --ink: #efebf6;
+  --tint: #2a2540; /* hover and plate tints (bg-tint/4): plum on light, where Classic uses white on dark */
+
+  --line-faint: rgba(42, 37, 64, 0.06);
+  --line: rgba(42, 37, 64, 0.1);
+  --line-strong: rgba(42, 37, 64, 0.16);
+  --line-control: rgba(42, 37, 64, 0.56);
+  --line-control-hover: rgba(42, 37, 64, 0.68);
+  --edge-hi: rgba(255, 255, 255, 0.9);
+  --edge-gradient: linear-gradient(145deg, rgba(255, 255, 255, 0.9) 0%, rgba(42, 37, 64, 0.06) 40%, rgba(42, 37, 64, 0.08) 100%);
+  --top-light: rgba(255, 255, 255, 0.4);
+  --rim-light: rgba(255, 255, 255, 0.7);
+  --well: rgba(42, 37, 64, 0.035);
+  --well-inset: inset 0 1px 2px rgba(42, 37, 64, 0.08);
+
+  --text-1: #2a2540;
+  --text-2: #4c4563;
+  --text-3: #5d5673;
+  --text-4: #a7a1b8;
+  --reading: #332e49;
+  --accent: #4f43c4;
+
+  --status-good: #13633f;
+  --status-warn: #784700;
+  --status-bad: #9c2239;
+  --status-info: #2f47ad;
+  --rating-1: var(--status-bad);
+  --rating-2: #784700;
+  --rating-3: #346a24;
+  --rating-4: #13633f;
+  --kit-lift: #1e4a8f; /* the steel brand's deep stop: the lift reads as a line and a word on a light canvas */
+
+  --dept-1: #6f8ff0;
+  --dept-2: #45b886;
+  --dept-3: #e0a43a;
+  --dept-4: #e66a77;
+  --dept-5: #a084ec;
+  --dept-6: #3fb3a8;
+  --dept-7: #f08c62;
+  --dept-8: #d872bd;
+  --gold: #725508;
+  --gold-deep: #e6c46a;
+
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 15px;
+
+  --elev-0: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --elev-1: 0 1px 2px rgba(42, 37, 64, 0.06), 0 10px 24px -14px rgba(79, 67, 196, 0.18);
+  --elev-2: 0 2px 6px rgba(42, 37, 64, 0.08), 0 18px 40px -16px rgba(79, 67, 196, 0.26);
+  --elev-3: 0 4px 12px rgba(42, 37, 64, 0.1), 0 30px 70px -20px rgba(79, 67, 196, 0.32);
+  --ring: 0 0 0 2px rgba(79, 67, 196, 0.85), 0 0 0 5px rgba(79, 67, 196, 0.18);
+
+  --glow-good: 0 0 8px -1px rgba(19, 99, 63, 0.35);
+  --glow-warn: 0 0 8px -1px rgba(120, 71, 0, 0.35);
+  --glow-bad: 0 0 8px -1px rgba(156, 34, 57, 0.35);
+  --glow-info: 0 0 8px -1px rgba(47, 71, 173, 0.35);
+  --glow-accent: 0 0 8px -1px rgba(79, 67, 196, 0.35);
+  --glow-gold: 0 0 10px -1px rgba(230, 196, 106, 0.6);
+
+  --glass: rgba(255, 255, 255, 0.88);
+  --glass-ring: rgba(42, 37, 64, 0.1);
+  --glass-top: rgba(255, 255, 255, 0.8);
+  --backdrop: rgba(42, 37, 64, 0.28);
+
+  --slab-hi: #efeaff;
+  --slab-lo: #dcd4fa;
+  --slab-ink: #2a2540;
+  --slab-run: #4f43c4;
+  --pearl-hi: #ffffff;
+  --pearl-lo: #e6e1f0;
+
+}
+/* A business's brand ramp is written inline on its shell root (kitStyle) for a dark canvas; on Pastel its lift takes the
+   brand's own low stop, so a brand line or word keeps its contrast on the light canvas. Resolved on that element. */
+:root[data-skin="pastel"] [style*="--kit-lift"] {
+  --kit-lift: var(--kit-lo) !important;
+}
+/* The top bar is the business's brand slab, mixed with the canvas and read in light text: on Pastel it keeps Classic's
+   night values inside it, so its words and chips read the same whatever the brand. */
+:root[data-skin="pastel"] .kitbar-slab {
+  color-scheme: dark;
+  --canvas: #08090c;
+  --text-1: #edf0f4;
+  --text-2: #a9b3c1;
+  --text-3: #8a94a3;
+  --tint: #ffffff;
+  --accent: #7cc4ff;
+  --line: rgba(255, 255, 255, 0.075);
+  --line-strong: rgba(255, 255, 255, 0.13);
+  --ring: 0 0 0 2px rgba(124, 196, 255, 0.8), 0 0 0 5px rgba(124, 196, 255, 0.18);
 }

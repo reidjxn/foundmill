@@ -128,7 +128,7 @@ export function OnThisDayCard({ summary, forecastPoint, currency, onOpenJourney,
             <li key={c.id}>
               <button
                 type="button"
-                className="flex w-full items-center gap-2 rounded-chip px-1 py-0.5 text-left text-small hover:bg-white/6"
+                className="flex w-full items-center gap-2 rounded-chip px-1 py-0.5 text-left text-small hover:bg-tint/6"
                 onClick={() => onOpenJourney?.(c.id)}
                 data-conversion-id={c.id}
               >

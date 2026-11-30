@@ -53,6 +53,7 @@ import {
   type GuidanceSignalKind,
   type GuidanceSignalPayload,
 } from "./guidance-context";
+import { encodeSkinCookie, readSkinCookie, skinCookieString } from "./skin-cookie";
 import { encodeTextSizeCookie, readTextSizeCookie, textSizeCookieString } from "./text-size-cookie";
 
 export {
@@ -119,7 +120,7 @@ export const GUIDANCE_SIGNAL_MUTATION_KEY: readonly unknown[] = [["founder", "pr
 
 /** The guided layer's part of a full preferences answer (`founder.preferences.update` returns the formats too). */
 export function guidancePrefsOf(p: GuidancePrefs): GuidancePrefs {
-  return { guidance: p.guidance, textSize: p.textSize, explainersSeen: p.explainersSeen, toursDone: p.toursDone, checklistDismissedAt: p.checklistDismissedAt, anthropomorphicAgents: p.anthropomorphicAgents, agentStyle: p.agentStyle, builderView: p.builderView === true, keyboardShortcuts: p.keyboardShortcuts === true };
+  return { guidance: p.guidance, textSize: p.textSize, explainersSeen: p.explainersSeen, toursDone: p.toursDone, checklistDismissedAt: p.checklistDismissedAt, anthropomorphicAgents: p.anthropomorphicAgents, agentStyle: p.agentStyle, builderView: p.builderView === true, keyboardShortcuts: p.keyboardShortcuts === true, skin: p.skin };
 }
 
 /** What the account will hold once `patch` is saved: the optimistic answer, written before the API's. */
@@ -131,6 +132,7 @@ export function applyGuidancePatch(prev: GuidancePrefs, patch: GuidancePatch, no
   if (patch.agentStyle !== undefined) next.agentStyle = patch.agentStyle;
   if (patch.builderView !== undefined) next.builderView = patch.builderView;
   if (patch.keyboardShortcuts !== undefined) next.keyboardShortcuts = patch.keyboardShortcuts;
+  if (patch.skin !== undefined) next.skin = patch.skin;
   if (patch.reset) {
     next.explainersSeen = {};
     next.toursDone = {};
@@ -171,7 +173,7 @@ export function sameGuidancePrefs(a: GuidancePrefs | undefined, b: GuidancePrefs
     const keys = Object.keys(x);
     return keys.length === Object.keys(y).length && keys.every((k) => y[k] === x[k]);
   };
-  return a.guidance === b.guidance && a.textSize === b.textSize && a.anthropomorphicAgents === b.anthropomorphicAgents && (a.builderView === true) === (b.builderView === true) && (a.keyboardShortcuts === true) === (b.keyboardShortcuts === true) && agentStyleOf(a) === agentStyleOf(b) && a.checklistDismissedAt === b.checklistDismissedAt && sameMarks(a.explainersSeen, b.explainersSeen) && sameMarks(a.toursDone, b.toursDone);
+  return a.guidance === b.guidance && a.textSize === b.textSize && a.anthropomorphicAgents === b.anthropomorphicAgents && (a.builderView === true) === (b.builderView === true) && (a.keyboardShortcuts === true) === (b.keyboardShortcuts === true) && a.skin === b.skin && agentStyleOf(a) === agentStyleOf(b) && a.checklistDismissedAt === b.checklistDismissedAt && sameMarks(a.explainersSeen, b.explainersSeen) && sameMarks(a.toursDone, b.toursDone);
 }
 
 const DEFAULT_PREFS: GuidancePrefs = DEFAULT_GUIDANCE_PREFS;
@@ -222,6 +224,22 @@ export function GuidanceHost({ initial, signedIn: signedInProp, textSizeOwner = 
     if (readTextSizeCookie(document.cookie) === encodeTextSizeCookie(prefs.textSize, textSizeOwner)) return;
     document.cookie = textSizeCookieString(prefs.textSize, textSizeOwner, window.location.protocol === "https:");
   }, [signedIn, textSizeOwner, answered, prefs.textSize]);
+
+  // The skin (0179): the tokens read `data-skin` on the root (packages/dugout tokens.css); Classic removes it. Only
+  // inside this host, which wraps the signed-in layouts: leaving them (a public page reached by a link) takes it off,
+  // so a project's or a person's public page keeps its own look. Until the account answers, the head script's stamp stands.
+  useEffect(() => {
+    if (!answered) return;
+    const root = document.documentElement;
+    if (prefs.skin === "pastel") root.setAttribute("data-skin", "pastel");
+    else root.removeAttribute("data-skin");
+  }, [answered, prefs.skin]);
+  useEffect(() => () => document.documentElement.removeAttribute("data-skin"), []);
+  useEffect(() => {
+    if (!signedIn || !textSizeOwner || !answered) return;
+    if (readSkinCookie(document.cookie) === encodeSkinCookie(prefs.skin, textSizeOwner)) return;
+    document.cookie = skinCookieString(prefs.skin, textSizeOwner, window.location.protocol === "https:");
+  }, [signedIn, textSizeOwner, answered, prefs.skin]);
 
   // Two quick changes travel as two requests that may answer in either order: only the last one still pending writes
   // its answer, and the last to settle asks the account again, so the screen always ends on what was stored.

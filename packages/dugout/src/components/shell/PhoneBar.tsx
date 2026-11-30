@@ -117,7 +117,7 @@ export function PhoneMenu({ open, onOpenChange, items, activeId, businessName, o
                   onOpenChange(false);
                   onSearch();
                 }}
-                className="flex min-h-tap w-full items-center gap-3 px-gutter text-left text-secondary hover:bg-white/5 hover:text-primary focus-ring"
+                className="flex min-h-tap w-full items-center gap-3 px-gutter text-left text-secondary hover:bg-tint/5 hover:text-primary focus-ring"
                 data-testid="phone-menu-search"
               >
                 <Icon icon={Search} />
@@ -139,7 +139,7 @@ export function PhoneMenu({ open, onOpenChange, items, activeId, businessName, o
                     ) : null}
                   </>
                 );
-                const cls = cn("flex min-h-tap w-full items-center gap-3 px-gutter text-left hover:bg-white/5 hover:text-primary focus-ring", active ? "bg-white/8 text-primary" : "text-secondary");
+                const cls = cn("flex min-h-tap w-full items-center gap-3 px-gutter text-left hover:bg-tint/5 hover:text-primary focus-ring", active ? "bg-tint/8 text-primary" : "text-secondary");
                 const common = { "data-sidebar-item": item.id, "aria-current": active ? ("page" as const) : undefined, "aria-label": badge ? `${item.label}, ${item.badge} ${item.badge === 1 ? "item" : "items"}` : item.label, className: cls };
                 return (
                   <li key={item.id}>

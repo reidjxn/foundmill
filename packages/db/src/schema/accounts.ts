@@ -1,5 +1,5 @@
 /** 0002 — founder profiles, businesses, ideas (+ the businessId() helper every business-scoped table uses); 0022 — account preferences; 0025 — the business currency. */
-import { AGENT_STOP_REASONS, AGENT_STYLES, ARCHETYPES, AUTOPILOT_CADENCES, AUTOPILOT_PAUSE_REASONS, BUSINESS_MODES, DATA_REGIONS, DATE_FORMAT_PREFERENCES, DEVICE_PLATFORMS, FUNDING_SOURCES, GAME_MODES, GUIDANCE_MODES, MODEL_BILLING, PERSON_LOOKING_FOR, PLAN_TIERS, PUSH_PROVIDERS, TEXT_SIZES, TIME_FORMAT_PREFERENCES, VISIBILITY, type EmailNotificationPrefs, type NotificationPrefs } from "@foundmill/shared";
+import { AGENT_STOP_REASONS, AGENT_STYLES, ARCHETYPES, AUTOPILOT_CADENCES, AUTOPILOT_PAUSE_REASONS, BUSINESS_MODES, DATA_REGIONS, DATE_FORMAT_PREFERENCES, DEVICE_PLATFORMS, FUNDING_SOURCES, GAME_MODES, GUIDANCE_MODES, MODEL_BILLING, PERSON_LOOKING_FOR, PLAN_TIERS, PUSH_PROVIDERS, SKINS, TEXT_SIZES, TIME_FORMAT_PREFERENCES, VISIBILITY, type EmailNotificationPrefs, type NotificationPrefs } from "@foundmill/shared";
 import { ATTRIBUTION_VIA_KINDS } from "@foundmill/shared/via";
 import { sql } from "drizzle-orm";
 import { boolean, char, index, integer, jsonb, numeric, pgTable, pgView, text, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
@@ -102,7 +102,7 @@ export const PUBLIC_PERSON_PROFILE_COLUMNS = ["handle", "display_name", "headlin
  * beside DATE_FORMAT_PREFERENCES in @foundmill/shared (constants.ts) so the API's input schema, the design system and
  * this column cannot drift; they are re-exported here for the repos and the migrations that read the schema.
  */
-export { GUIDANCE_MODES, TEXT_SIZES } from "@foundmill/shared";
+export { GUIDANCE_MODES, SKINS, TEXT_SIZES } from "@foundmill/shared";
 export type { GuidanceMode, TextSize } from "@foundmill/shared";
 /** Screen or tour ids remembered as done (`{ "home": true }`); the value is always true, a key is removed by a reset. */
 export type SeenMap = Record<string, true>;
@@ -138,6 +138,8 @@ export const accountPreferences = pgTable("account_preferences", {
   builderView: boolean("builder_view").notNull().default(false),
   /** 0114 — the single-key shortcuts (R, G chords, J, K, 1–4, E); off by default, on for accounts that had guidance off (WP-04 T13). */
   keyboardShortcuts: boolean("keyboard_shortcuts").notNull().default(false),
+  /** 0179 — the skin the signed-in product is drawn in (Settings › Preferences › Skins); classic by default. */
+  skin: text("skin", { enum: SKINS }).notNull().default("classic"),
   /** 0082 — share this person's one-to-one calls with the project (default false: private to them). */
   shareOneToOneCalls: boolean("share_one_to_one_calls").notNull().default(false),
   /**

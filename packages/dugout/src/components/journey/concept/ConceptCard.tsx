@@ -114,7 +114,7 @@ export function ConceptCard({ concept, onAction, shortlisted, selected, onToggle
               aria-pressed={selected}
               aria-label={`Compare ${concept.name}`}
               onClick={() => onToggleSelect(concept.id)}
-              className={cn("pressable inline-flex size-control-sm shrink-0 items-center justify-center rounded-sm text-tertiary transition-colors hover:bg-white/6 hover:text-primary focus-visible:shadow-ring", selected && "bg-accent/12 text-accent")}
+              className={cn("pressable inline-flex size-control-sm shrink-0 items-center justify-center rounded-sm text-tertiary transition-colors hover:bg-tint/6 hover:text-primary focus-visible:shadow-ring", selected && "bg-accent/12 text-accent")}
             >
               <Icon icon={selected ? BookmarkCheck : Columns2} size="inline" />
             </button>

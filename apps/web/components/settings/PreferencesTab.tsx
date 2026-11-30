@@ -16,6 +16,9 @@
  * - Agents: the "Anthropomorphic agents" switch (a first name and an AI-generated picture for every agent, with the
  *   position always beside the name; off shows agents by role, exactly as before) and, while it is on, the Style radio
  *   cards (Humans, 3D cartoon humans, 2D cartoon humans and animals, Fantasy). Both save through the same host at once.
+ * - Skins (0179, founder Nov 30, 2026): directly below Agents, Classic (today's look) or Pastel, as radio cards with a
+ *   swatch each. A skin is a token set only (packages/dugout tokens.css); it applies at once through the GuidanceHost,
+ *   which stamps it on the root, and follows the person to every project and device. Public pages never wear it.
  * - Builder view (0073, founder 2026-11-08): one switch that shows how the platform runs the team (round numbers, tokens,
  *   live screens, test counts, the technical tabs and columns, ratings). Off by default; saves through the same host.
  * - Keyboard shortcuts (0114, WP-04 T13): one switch for the single-key shortcuts (J, K, R, the G chords, 1–4 in a
@@ -39,6 +42,8 @@ import {
   Label,
   ReassuranceLine,
   SegmentedControl,
+  SKIN_META,
+  SkinPicker,
   Switch,
   Term,
   TIME_FORMAT_LABELS,
@@ -48,6 +53,8 @@ import {
   type TextSize,
   useFormatters,
 } from "@foundmill/dugout";
+import { APP_NAME } from "@foundmill/config";
+import type { Skin } from "@foundmill/shared/constants";
 import type { AgentStyle } from "@foundmill/shared/personas";
 import { personStateLine } from "@foundmill/shared/person-profile";
 import { TEAM_CALL_WORDS } from "@foundmill/shared/team-call";
@@ -226,6 +233,34 @@ export function AnthropomorphicAgentsSection() {
         </div>
       </div>
       {on ? <AgentStylePicker value={style} onChange={chooseStyle} testIdPrefix="agent-style" /> : null}
+    </SettingsSection>
+  );
+}
+
+/** The toast after a skin is chosen. */
+export function skinSavedLine(skin: Skin): { title: string; description: string } {
+  return { title: `${SKIN_META[skin].label} skin`, description: `${APP_NAME} looks like this for you, in every project and on every device. Nothing else changes.` };
+}
+
+/** Skins (founder, Nov 30, 2026): how the signed-in product looks for this person. Saved at once, with a toast. */
+export function SkinsSection() {
+  const { prefs, save } = useGuidancePreferences();
+  const t = useSettingsToast();
+  const skin: Skin = prefs.skin ?? "classic";
+  const choose = (next: Skin) => {
+    if (next === skin) return;
+    void save({ skin: next }).then(
+      (saved) => {
+        const line = skinSavedLine(saved.skin ?? next);
+        t.saved(line.title, line.description);
+      },
+      (err: unknown) => t.failed(err, "Preference not saved"),
+    );
+  };
+  return (
+    <SettingsSection title="Skins" data-testid="skins-panel">
+      <Hint>How {APP_NAME} looks for you: colors, shadows and corners. Every screen keeps its place; your project&rsquo;s public page keeps its own brand colors.</Hint>
+      <SkinPicker value={skin} onChange={choose} />
     </SettingsSection>
   );
 }
@@ -412,6 +447,7 @@ export function PreferencesTab() {
       </SettingsSection>
       <GuidanceSection />
       <AnthropomorphicAgentsSection />
+      <SkinsSection />
       <BuilderViewSection />
       <KeyboardShortcutsSection />
       <EmailNotificationsSection />

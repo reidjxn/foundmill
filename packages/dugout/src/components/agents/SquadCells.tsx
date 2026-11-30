@@ -195,7 +195,7 @@ export function ToolIcons({ tools, max = 5, className }: ToolIconsProps) {
         const meta = TOOL_ICONS[t] ?? { icon: Wrench, label: t };
         return (
           <Tooltip key={t} content={t === "e2b" && sandbox ? `${meta.label}: ${sandbox.short}` : meta.label}>
-            <span className="inline-flex size-control-xs items-center justify-center rounded-sm bg-white/5 text-secondary ring-1 ring-inset ring-line" tabIndex={-1}>
+            <span className="inline-flex size-control-xs items-center justify-center rounded-sm bg-tint/5 text-secondary ring-1 ring-inset ring-line" tabIndex={-1}>
               <Icon icon={meta.icon} size={12} />
             </span>
           </Tooltip>

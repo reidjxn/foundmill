@@ -71,7 +71,7 @@ export function TrophyCabinet({ trophies, onOpen, onShare, onShowOnPage, onHideF
               >
                 {achieved ? <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-gold to-gold-deep" /> : null}
                 <div className="flex items-start justify-between gap-2">
-                  <span className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-full", achieved ? "bg-gold/15 text-gold shadow-glow-gold" : "bg-white/5 text-tertiary")}>
+                  <span className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-full", achieved ? "bg-gold/15 text-gold shadow-glow-gold" : "bg-tint/5 text-tertiary")}>
                     <Icon icon={achieved ? Trophy : Lock} size="lg" />
                   </span>
                   <span className="inline-flex items-center gap-1.5">

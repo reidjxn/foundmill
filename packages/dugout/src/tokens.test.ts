@@ -64,6 +64,50 @@ describe("daylight: the landing page's light zone meets the same floor (DESIGN Â
   });
 });
 
+describe("skins: Pastel is a token set that meets the same floor (founder, Nov 30, 2026; DESIGN Skins)", () => {
+  const pastel = declarations(rule(tokensCss, ':root[data-skin="pastel"]'));
+  const p = (name: string): string => {
+    const v = pastel.get(name) ?? tokens.get(name);
+    const ref = v && /^var\((--[a-z0-9-]+)\)$/.exec(v);
+    if (ref) return p(ref[1]!);
+    expect(v, `${name} resolves to a hex colour on Pastel`).toMatch(/^#[0-9a-f]{6}$/i);
+    return v!;
+  };
+  const surfaces = ["--canvas", "--rail", "--surface-1", "--surface-2", "--surface-3", "--surface-4", "--ink"];
+  it.each(["--text-1", "--text-2", "--text-3", "--reading", "--accent", "--status-good", "--status-warn", "--status-bad", "--status-info", "--gold", "--rating-3", "--kit-lift"])("%s reaches 4.5 : 1 on every Pastel surface", (text) => {
+    for (const s of surfaces) expect(contrastRatio(p(text), p(s)), `${text} on ${s}`).toBeGreaterThanOrEqual(4.5);
+  });
+  it("status words reach 4.5 : 1 on their own 12 % fill, and the four stay distinct hues", () => {
+    const statuses = ["--status-good", "--status-warn", "--status-bad", "--status-info"];
+    for (const status of statuses) {
+      for (const s of ["--surface-1", "--surface-2", "--surface-3", "--surface-4"]) expect(contrastRatio(p(status), blend(p(status), p(s), 0.12)), `${status} over ${s}`).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(new Set(statuses.map(p)).size).toBe(4);
+  });
+  it("keeps text-4 for disabled text only, and a control's edge at 3 : 1", () => {
+    expect(contrastRatio(p("--text-4"), p("--surface-1"))).toBeLessThan(4.5);
+    const edge = /^rgba\((\d+), (\d+), (\d+), ([0-9.]+)\)$/.exec(pastel.get("--line-control") ?? "");
+    expect(edge).not.toBeNull();
+    const ink = `#${[edge![1], edge![2], edge![3]].map((c) => Number(c).toString(16).padStart(2, "0")).join("")}`;
+    for (const s of ["--canvas", "--surface-1", "--surface-2", "--surface-3"]) expect(contrastRatio(blend(ink, p(s), Number(edge![4])), p(s)), `line-control on ${s}`).toBeGreaterThanOrEqual(3);
+  });
+  it("draws white words on the accent and a visible focus ring", () => {
+    expect(contrastRatio("#ffffff", p("--accent"))).toBeGreaterThanOrEqual(4.5);
+    expect(pastel.get("--ring")).toMatch(/^0 0 0 2px rgba\(79, 67, 196, 0\.85\)/);
+  });
+  it("is light: the canvas is bright and text is dark", () => {
+    expect(contrastRatio(p("--canvas"), "#000000")).toBeGreaterThan(18);
+    expect(contrastRatio(p("--text-1"), "#ffffff")).toBeGreaterThan(12);
+  });
+  it("changes no structure: no layout, control, row or rem-base token is overridden", () => {
+    const structural = /^--(sidebar|kitbar|tabbar|right-rail|inbox|panel-header|panel-padding|gutter|reading-measure|min-viewport|control|field|row|fs-root|target-size|tap-target|phone|page-wide|badge-size|icon-size)/;
+    expect([...pastel.keys()].filter((k) => structural.test(k))).toEqual([]);
+  });
+  it("keeps every radius below 16 px", () => {
+    for (const r of ["--r-xs", "--r-sm", "--r-md", "--r-lg"]) expect(Number.parseFloat(pastel.get(r) ?? "0"), r).toBeLessThan(16);
+  });
+});
+
 describe("text ramp: WCAG AA is the floor (DIRECTION #1)", () => {
   const surfaces = ["--canvas", "--rail", "--surface-1", "--surface-2", "--surface-3", "--surface-4", "--ink"];
   it.each(["--text-1", "--text-2", "--text-3", "--reading"])("%s reaches 4.5 : 1 on every surface", (text) => {

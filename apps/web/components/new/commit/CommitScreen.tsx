@@ -970,7 +970,7 @@ function ModeCardOption({ id, value, label, tagline, details, example, selected,
   return (
     <div
       className={cn(
-        "relative flex h-full items-start gap-2.5 rounded-md bg-white/2 p-3 ring-1 ring-line transition-[box-shadow,background-color] duration-hover ease-out hover:bg-white/4 hover:ring-line-strong",
+        "relative flex h-full items-start gap-2.5 rounded-md bg-tint/2 p-3 ring-1 ring-line transition-[box-shadow,background-color] duration-hover ease-out hover:bg-tint/4 hover:ring-line-strong",
         selected && "bg-accent/6 ring-accent/60 hover:ring-accent/70",
       )}
       data-option={value}

@@ -386,7 +386,7 @@ export function FormationBoard({ channels, onToggle, onOpenChannel, onPause, kit
               const inner = i === 0 ? 0.2 : FIT_RINGS[i - 1]!.t;
               const y = HUB.y - RY * ((inner + ring.t) / 2);
               return (
-                <span key={ring.band} aria-hidden className="t-label pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-chip bg-ink/70 px-1 text-white/45" style={{ left: "50%", top: pct(y, BOARD_H) }}>
+                <span key={ring.band} aria-hidden className="t-label pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-chip bg-ink/70 px-1 text-tint/45" style={{ left: "50%", top: pct(y, BOARD_H) }}>
                   {ring.band}
                 </span>
               );
@@ -403,11 +403,11 @@ export function FormationBoard({ channels, onToggle, onOpenChannel, onPause, kit
                     <span className="t-label" style={{ color: mix(FAMILY_ACCENT[g.line], 70, "var(--white)") }}>
                       {LINE_LABELS[g.line]}
                     </span>
-                    <span className="text-small tabular-nums text-white/55">
+                    <span className="text-small tabular-nums text-tint/55">
                       {g.channels.length} of {total}
                     </span>
                   </span>
-                  <span className="truncate text-small text-white/40">{LINE_HINTS[g.line]}</span>
+                  <span className="truncate text-small text-tint/40">{LINE_HINTS[g.line]}</span>
                 </div>
               );
             })}
@@ -459,7 +459,7 @@ export function FormationBoard({ channels, onToggle, onOpenChannel, onPause, kit
               </div>
             </div>
             {walkedOn && running === 0 ? (
-              <p className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-small text-white/60" style={{ top: pct(HUB.y + 120, BOARD_H) }}>
+              <p className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-small text-tint/60" style={{ top: pct(HUB.y + 120, BOARD_H) }}>
                 Drag a channel here to start it.
               </p>
             ) : null}
