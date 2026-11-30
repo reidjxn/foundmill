@@ -36,15 +36,16 @@ Tests cover:
 - a founder's own address seen before it was typed (runs);
 - a phone number first seen in untrusted content (refused).
 
-## Judgment calls
+## Decisions
 - **Contact is not set on every outward step.** Browser steps run with no approval in every mode (founder, Nov 23, 2026). Marking outward steps as contact would make augmented mode ask again (`augmented-ask-external`). So contact is set only when a check fails, and a deny beats any ask.
 - **The check is on the address in the arguments.** In a browser flow the address arrives in the `fill` that types it, not in the click on Send. Checking every write step's arguments catches it where it enters the page.
 - **The policies are unchanged.** `10-recipients.cedar` and its test of a tool that contacts nobody stay as they are. The fix is only in what the gateway tells the policies.
-- **Known gaps, left for later:**
-  - A press on Send carries only a ref, so an address that is already on the page (a contact saved in the founder's CRM) is not checked.
-  - The contents of an uploaded file are not scanned.
-  - An option picked by name is not resolved to its address.
-
-  Closing these means reading the stored snapshot's form and its nearby text in `stepHints`.
 - **Suppression is broad.** A suppressed address typed into a field that sends nothing (a note that the person unsubscribed) is refused too. This was accepted as fail-closed.
 - **No new daily cap.** The browser has its own rate limits (`BROWSER_RATE_LIMITS`). The per-project mail cap applies to Foundmill's own sending, not to a third-party site, and this change does not add a cap.
+
+## Not done
+- A press on Send carries only a ref, so an address that is already on the page (a contact saved in the founder's CRM) is not checked.
+- The contents of an uploaded file are not scanned.
+- An option picked by name is not resolved to its address.
+
+Closing these means reading the stored snapshot's form and its nearby text in `stepHints`.
