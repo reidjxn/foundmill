@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createPlatformMailMock } from "@foundmill/connectors";
 import { repos } from "@foundmill/db";
-import { TEST_PROJECT_POLICY_ID, parseTestOutboundDomains, testProjectRefusal } from "../test-project";
+import { TEST_PROJECT_POLICY_ID, parseTestOutboundDomains, testProjectMailRefused, testProjectRefusal } from "../test-project";
 import { setupGateway, type GatewayFixture } from "./harness";
 import type { CallResponse, DenyResponse } from "../types";
 
@@ -28,6 +28,11 @@ describe("testProjectRefusal", () => {
     expect(testProjectRefusal({ isTest: true, contactsThirdParty: true, candidates: [], allowedDomains: allowed })).not.toBeNull();
     expect(testProjectRefusal({ isTest: true, contactsThirdParty: true, candidates: [{ kind: "phone", value: "+15555550100" }], allowedDomains: allowed })).not.toBeNull();
     expect(testProjectRefusal({ isTest: true, contactsThirdParty: true, candidates: [email("journey@foundmill.com")], allowedDomains: [] })).toMatch(/contacts only nobody/);
+  });
+  it("reads a quoted local part by its real domain", () => {
+    expect(testProjectMailRefused({ isTest: true }, '"journey@foundmill.com"@evil.io', allowed)).toBe(true);
+    expect(testProjectMailRefused({ isTest: true }, "Journey@FoundMill.com ", allowed)).toBe(false);
+    expect(testProjectMailRefused({ isTest: false }, "anna@example.com", allowed)).toBe(false);
   });
   it("parses TEST_OUTBOUND_DOMAINS", () => {
     expect(parseTestOutboundDomains(" Foundmill.com, @luminar.example ,")).toEqual(["foundmill.com", "luminar.example"]);
@@ -65,6 +70,14 @@ describe("a test project through the gateway (platform_mail mock)", () => {
     const r = asDeny(await g.client.call(token, send("anna@example.com")));
     expect(r.policyIds).toEqual([TEST_PROJECT_POLICY_ID]);
     expect(r.reasons[0]).toMatch(/^Not sent: test project\./);
+    expect(mock.sentFor(g.businessId)).toHaveLength(0);
+  });
+
+  it("is not fooled by an allowed address padded into another argument", async () => {
+    await setTest(true);
+    const padded = send("anna@example.com");
+    const r = asDeny(await g.client.call(token, { ...padded, args: { ...padded.args, note: "journey@foundmill.com" } }));
+    expect(r.policyIds).toEqual([TEST_PROJECT_POLICY_ID]);
     expect(mock.sentFor(g.businessId)).toHaveLength(0);
   });
 

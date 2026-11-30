@@ -71,7 +71,7 @@ export async function answerReply(deps: GatewayDeps, input: AnswerReplyRequest, 
   const business = await repos.businesses.get(deps.db, input.businessId).catch(() => null);
   if (!business) return notSent("not_found");
   const mode = modeFor(deps, PLATFORM_MAIL_KEY);
-  const mailDeps = { db: deps.db, rateLimits: deps.rateLimits, config: deps.platformMail, ...(deps.appEnv !== undefined ? { appEnv: deps.appEnv } : {}) };
+  const mailDeps = { db: deps.db, rateLimits: deps.rateLimits, config: deps.platformMail, ...(deps.appEnv !== undefined ? { appEnv: deps.appEnv } : {}), ...(deps.testOutboundDomains ? { testOutboundDomains: deps.testOutboundDomains } : {}) };
 
   // 1. Switched on, configured, and never a simulated send reported to a person's project.
   const off = platformMailSwitchRefusal(mailDeps, { business, mode });

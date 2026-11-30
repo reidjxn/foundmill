@@ -19,6 +19,11 @@ export function parseTestOutboundDomains(raw: string | undefined | null): readon
 
 const domainOf = (email: string): string => email.slice(email.lastIndexOf("@") + 1).toLowerCase();
 
+/** True when a test project's mail to this one address must not go (the public page's own mail: confirmations, bookings, updates, answers). */
+export function testProjectMailRefused(business: { isTest?: boolean }, email: string, allowedDomains: readonly string[] | undefined): boolean {
+  return testProjectRefusal({ isTest: business.isTest === true, contactsThirdParty: true, candidates: [{ kind: "email", value: email.trim().toLowerCase() }], allowedDomains: allowedDomains ?? [] }) !== null;
+}
+
 /** The refusal's reason, or null when the call may go on to policy as for any project. */
 export function testProjectRefusal(input: { isTest: boolean; contactsThirdParty: boolean; candidates: readonly RecipientCandidate[]; allowedDomains: readonly string[] }): string | null {
   if (!input.isTest || !input.contactsThirdParty) return null;

@@ -471,7 +471,12 @@ export async function executeToolCall(deps: GatewayDeps, session: SessionToken, 
     // 5. Cedar input.
     const policyInput = await buildPolicyInput(deps, session, req, loaded, args);
     // A test project (0177) contacts only addresses we own, before Cedar and before anyone is asked (src/test-project.ts).
-    const testRefusal = testProjectRefusal({ isTest: loaded.business.isTest, contactsThirdParty: policyInput.tool.contactsThirdParty ?? false, candidates: candidatesFromArgs(args, req.context.recipient), allowedDomains: deps.testOutboundDomains ?? [] });
+    // Only a mail-sending tool's typed recipient fields count (an address padded into another argument proves nothing),
+    // so every other tool that contacts someone is refused; the tool's static hints count too, since a hosted-browser
+    // step's class can clear them.
+    const contactsThirdParty = (connector.policyHints[tool.name]?.contactsThirdParty ?? false) || (policyInput.tool.contactsThirdParty ?? false);
+    const typedRecipients = isMailSendTool(connector.key, tool.name) ? mailRecipientEmails(args).map((value) => ({ kind: "email" as const, value })) : [];
+    const testRefusal = testProjectRefusal({ isTest: loaded.business.isTest, contactsThirdParty, candidates: typedRecipients, allowedDomains: deps.testOutboundDomains ?? [] });
     if (testRefusal) {
       const reasons = [testRefusal];
       const audit = await appendAudit(deps, session, req, { outcome: "deny", reasons, policyIds: [TEST_PROJECT_POLICY_ID] });
@@ -1012,7 +1017,7 @@ async function allow(deps: GatewayDeps, session: SessionToken, req: CallRequestP
   // A project's Foundmill sending address: its own guards, after Cedar and before the vendor (platform-mail.ts).
   let platformMail: PreparedPlatformMail | null = null;
   if (connector.key === PLATFORM_MAIL_KEY) {
-    const decision = await preparePlatformMail({ db: deps.db, rateLimits: deps.rateLimits, config: deps.platformMail, ...(deps.appEnv !== undefined ? { appEnv: deps.appEnv } : {}) }, { business: loaded.business, args: guarded.args, mode, now: now().getTime(), agentId: session.agentId, log });
+    const decision = await preparePlatformMail({ db: deps.db, rateLimits: deps.rateLimits, config: deps.platformMail, ...(deps.appEnv !== undefined ? { appEnv: deps.appEnv } : {}), ...(deps.testOutboundDomains ? { testOutboundDomains: deps.testOutboundDomains } : {}) }, { business: loaded.business, args: guarded.args, mode, now: now().getTime(), agentId: session.agentId, log });
     if (!decision.ok) {
       const reasons = [decision.reason];
       const audit = await appendAudit(deps, session, req, { outcome: "deny", reasons, policyIds: [decision.policyId] });

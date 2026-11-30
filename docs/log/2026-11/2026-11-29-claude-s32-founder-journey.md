@@ -25,6 +25,13 @@ A sample allows simulated results and is skipped by founder email, so it would p
 ### The gateway guard is strict
 A test project's outward call must name recipients, and every one must be an email at an allowed domain. A post that names nobody, a phone number or a link is refused. Unset `TEST_OUTBOUND_DOMAINS` means it contacts nobody. The guard runs before Cedar and before anyone is asked, so no approval note is written for it.
 
+### Security review (Nov 30, 2026): two holes closed before merge
+The first guard read every address-shaped string in a call's arguments, so one allowed address padded into an unused argument let a call through to strangers. It now reads only a mail tool's typed recipient fields (`mailRecipientEmails`), and refuses every other tool that contacts someone.
+
+A hosted-browser step's class can clear `contactsThirdParty`, so the guard also reads the tool's static hints, which refuses every outward browser step from a test project. The public page's own mail (follow confirmations, bookings, follower updates, answers) now follows the same domains, through `preparePlatformMail` and the two routes that do not use it.
+
+Left as they are: an owner's own Supabase token could change `is_test` through the table-level update grant, as it could `is_demo` today (the Data API is off on production). The founder-executed route is not checked (only the founder's own press reaches it). Remote tools that publish without contacting anyone are not refused (the test account connects none).
+
 ### The round of work runs only on production
 The local e2e stack is one process on PGlite, with no Temporal, orchestrator or gateway. There, Continue writes one note and says the team cannot run. The spec accepts that locally and requires a started round on production. Running the orchestrator locally would need shared Postgres and Temporal, which is out of this change's scope.
 
