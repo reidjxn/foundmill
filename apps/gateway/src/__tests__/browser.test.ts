@@ -199,6 +199,19 @@ describe("an address typed into a page is checked like any recipient", () => {
       expect(asks.rows).toEqual([]);
     });
 
+    it(`${mode}: a founder's own address runs after a page showed it; a phone first seen on a page is refused`, async () => {
+      const g = await setup(mode);
+      const ownerId = await g.h.createUser("Founder@Northwind.example");
+      await repos.memberships.add(g.db, g.businessId, { userId: ownerId, role: "owner" });
+      // As a page in another site would leave them: seen in untrusted content before the agent typed either.
+      await g.deps.recipients.record(g.businessId, [{ kind: "email", value: "founder@northwind.example" }, { kind: "phone", value: "+14155550134" }]);
+      const p = await g.read("open_page", { url: "/settings/business" });
+      ok(await g.call("fill", { ref: ref(p, "Reply email"), value: "founder@northwind.example" }));
+      const r = await g.call("fill", { ref: ref(p, "Business name"), value: "Text us at +1 415 555 0134" });
+      expect(r.outcome, JSON.stringify(r)).toBe("deny");
+      expect((r as DenyResponse).policyIds).toContain("untrusted-recipient");
+    });
+
     it(`${mode}: a link or a date the page showed is not a recipient`, async () => {
       const g = await setup(mode);
       let p = await g.read("open_page", { url: "/settings/business" });

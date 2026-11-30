@@ -684,10 +684,14 @@ async function buildPolicyInput(deps: GatewayDeps, session: SessionToken, req: C
   if (toolCtx.contactsThirdParty || websiteChecks) {
     const found = candidatesFromArgs(args, req.context.recipient);
     // On a website, a value counts as a recipient only when it is an email or a phone: a site's own links, and dates or
-    // ZIP codes that read as phone numbers, are not. The untrusted check is on emails, and skips one the agent typed in
-    // a step that passed, which every read back of the page then shows.
+    // ZIP codes, are not. The untrusted check skips a phone shorter than ten digits (a date, a ZIP+4), an email the agent
+    // typed in a step that passed (every read back of the page then shows it), and a founder's own sign-in address.
     const candidates = websiteChecks ? found.filter((c) => c.kind === "email" || c.kind === "phone") : found;
-    const checked = websiteChecks ? candidates.filter((c) => c.kind === "email" && !typedOnWebsite(session.businessId, c.value)) : candidates;
+    let checked = websiteChecks ? candidates.filter((c) => (c.kind === "phone" ? c.value.replace(/\D/g, "").length >= 10 : !typedOnWebsite(session.businessId, c.value))) : candidates;
+    if (websiteChecks && checked.some((c) => c.kind === "email")) {
+      const own = await foundersEmails(deps, session.businessId);
+      checked = checked.filter((c) => c.kind !== "email" || !own.has(c.value));
+    }
     recipient ??= candidates[0]?.value;
     suppressed = await anySuppressed(deps, session.businessId, candidates);
     // A seeded session whose seed this replica does not hold (restart, another replica) fails closed.
@@ -751,6 +755,13 @@ function rememberTypedOnWebsite(businessId: string, emails: readonly string[]): 
   const m = TYPED_ON_WEBSITE.get(businessId) ?? new Map<string, number>();
   for (const e of emails) m.set(e, now);
   TYPED_ON_WEBSITE.set(businessId, m);
+}
+
+/** The sign-in addresses of the project's people, lower-cased: a founder's own address is never a planted one. */
+async function foundersEmails(deps: GatewayDeps, businessId: string): Promise<Set<string>> {
+  const people = await repos.founders.notifyRecipients(deps.db, businessId);
+  const emails = await Promise.all(people.map((p) => repos.founders.emailOf(deps.db, p.userId)));
+  return new Set(emails.filter((e): e is string => typeof e === "string").map((e) => e.trim().toLowerCase()));
 }
 
 /** The global suppression list is checked before every contact (BUILD §2.3): any hash hit blocks the call. */

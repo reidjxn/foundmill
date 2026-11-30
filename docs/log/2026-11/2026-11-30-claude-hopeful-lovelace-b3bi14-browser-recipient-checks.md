@@ -26,7 +26,15 @@ A second review found that the first version denied ordinary steps. Every page r
 - **The untrusted check:** it applies to emails only.
 - **Addresses the agent typed:** an email the agent typed in a step that passed is remembered for 12 hours, in-process. The register keeps what it saw for 12 hours too. On another replica it is forgotten, and the next fill of it is refused (fails closed).
 
-Tests cover a fill, then a read back, then the same fill again, and a link or a date the page showed.
+A third pass added two more cases:
+- **The founders' own sign-in addresses** (owners and admins) are never treated as planted. They are looked up only when a website step types an email.
+- **Phone numbers** with ten or more digits are checked against untrusted content again. This matters on a texting site the founder adds as a website. A date or a ZIP+4 has fewer digits, so it is not checked.
+
+Tests cover:
+- a fill, a read back, then the same fill again;
+- a link or a date the page showed;
+- a founder's own address seen before it was typed (runs);
+- a phone number first seen in untrusted content (refused).
 
 ## Judgment calls
 - **Contact is not set on every outward step.** Browser steps run with no approval in every mode (founder, Nov 23, 2026). Marking outward steps as contact would make augmented mode ask again (`augmented-ask-external`). So contact is set only when a check fails, and a deny beats any ask.
