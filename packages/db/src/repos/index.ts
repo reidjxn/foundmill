@@ -85,6 +85,7 @@ import { showcaseRepo } from "./showcase";
 import { adultsRepo } from "./adults";
 import { founderCancelLinksRepo, founderDeparturesRepo } from "./founder-departures";
 import { metricsRepo } from "./metrics";
+import { operatorMonitorRepo } from "./operator-monitor";
 import { taskReportsRepo } from "./task-reports";
 import { reportsRepo } from "./reports";
 import { sitesRepo } from "./sites";
@@ -189,6 +190,7 @@ export const repos = {
   founderDepartures: founderDeparturesRepo,
   founderCancelLinks: founderCancelLinksRepo,
   metrics: metricsRepo,
+  operatorMonitor: operatorMonitorRepo,
   taskReports: taskReportsRepo,
   reports: reportsRepo,
   sites: sitesRepo,
@@ -254,6 +256,7 @@ export * from "./social";
 export * from "./adults";
 export * from "./tasks";
 export * from "./training";
+export { NEAR_CAP_SHARE, PLATFORM_BILLING_DETAIL, SESSION_PROBLEM_KINDS, sessionProblemKind, type OperatorMonitor, type SessionProblem, type SessionProblemKind } from "./operator-monitor";
 export { boundMetricSql, FUNNEL_METRICS, METRIC_QUERIES, metricsRepo, metricWindowEnd, REAL_OUTCOME_PREDICATE, type FunnelMetric, type MetricFacts, type MetricQuery, type NorthStarWeek } from "./metrics";
 export * from "./usage";
 export * from "./workspaces";

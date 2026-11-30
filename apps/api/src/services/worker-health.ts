@@ -47,7 +47,7 @@ export interface WorkerMonitor {
   stop(): void;
 }
 
-export function monitorWorker(deps: { temporal: Pick<TemporalService, "taskQueues">; log: Pick<ApiLogger, "error" | "info">; taskQueue: string }, options: { intervalMs?: number; repeatMs?: number; now?: () => number; onAlert?: (verdict: WorkerVerdict) => void } = {}): WorkerMonitor {
+export function monitorWorker(deps: { temporal: Pick<TemporalService, "taskQueues">; log: Pick<ApiLogger, "error" | "info">; taskQueue: string }, options: { intervalMs?: number; repeatMs?: number; now?: () => number; onAlert?: (since: number, verdict: WorkerVerdict) => void } = {}): WorkerMonitor {
   const intervalMs = options.intervalMs ?? 60_000;
   const repeatMs = options.repeatMs ?? 15 * 60_000;
   const now = options.now ?? Date.now;
@@ -62,7 +62,7 @@ export function monitorWorker(deps: { temporal: Pick<TemporalService, "taskQueue
         unhealthySince ??= t;
         lastAlert = t;
         deps.log.error({ reasons: verdict.reasons, queues: verdict.queues, since: new Date(unhealthySince).toISOString() }, "orchestrator is not working through its task queues: activities wait with no worker taking them (check the orchestrator's /health and logs)");
-        options.onAlert?.(verdict);
+        options.onAlert?.(unhealthySince, verdict);
       }
     } else if (unhealthySince !== null) {
       deps.log.info({ queues: verdict.queues, unhealthyForMs: now() - unhealthySince }, "orchestrator task queues are served again");

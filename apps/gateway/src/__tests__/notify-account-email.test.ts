@@ -192,6 +192,31 @@ describe("the waitlist's email (gateway)", () => {
     });
   });
 
+  describe("an alert to the operator (Launch S31: operator_alert)", () => {
+    const alert = (userId: string, data: Record<string, unknown>) => ({ kind: "operator_alert", userId, data });
+
+    it("goes to the operator's own address with the monitor's link, once an hour per kind; the api's only", async () => {
+      const email = `operator${++n}@example.com`;
+      const userId = await g.h.createUser(email);
+      await g.rateLimits.unclaim?.("pn:op-alert:platform_spend");
+      expect((await ask(alert(userId, { alert: "platform_spend", usd: 61.5, thresholdUsd: 50 }), "api")).body).toMatchObject({ sent: true, simulated: true });
+      const [mail] = sentTo(email);
+      expect(mail!.subject).toBe("Platform model spend today passed $50.00");
+      expect(mail!.text).toContain("Platform model spend today (UTC) is $61.50");
+      expect(mail!.text).toContain("Estimate");
+      expect(mail!.text).toContain("http://localhost:3000/operator/monitor");
+      // Once an hour per kind; another kind still goes.
+      expect((await ask(alert(userId, { alert: "platform_spend", usd: 70, thresholdUsd: 50 }), "api")).body.reason).toBe("already_sent");
+      await g.rateLimits.unclaim?.("pn:op-alert:model_billing");
+      expect((await ask(alert(userId, { alert: "model_billing", count: 3 }), "api")).body.sent).toBe(true);
+      expect(sentTo(email)).toHaveLength(2);
+      expect(sentTo(email)[1]!.text).toContain("refused to bill 3 calls on the platform's key");
+      expect((await ask(alert(userId, { alert: "worker_queues", minutes: 15 }), "orchestrator")).status).toBe(403);
+      expect((await ask(alert(userId, { alert: "worker_queues", note: "free text" }), "api")).status).toBe(400);
+      expect(logged.join("\n")).not.toContain(email);
+    });
+  });
+
   it("is never simulated on staging", async () => {
     const e = await entry();
     g.deps.appEnv = "staging";

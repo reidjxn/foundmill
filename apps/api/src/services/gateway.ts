@@ -15,7 +15,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { type SiteCheck, ELEVENLABS_SPEECH_TIMEOUT_MS, ELEVENLABS_TRANSCRIPTION_TIMEOUT_MS, OPENAI_IMAGES_GENERATION_TIMEOUT_MS } from "@foundmill/connectors";
-import { AppError, type AgentStyle, type EmailNotificationKind, type IntegrationStatus, type NotificationKind, type OwnDomainRecord, type ReplyNotSent, type SpeechAccentKey, type TeamCallAudioMime } from "@foundmill/shared";
+import { AppError, type AgentStyle, type EmailNotificationKind, type IntegrationStatus, type NotificationKind, type OperatorAlertFacts, type OperatorAlertKind, type OwnDomainRecord, type ReplyNotSent, type SpeechAccentKey, type TeamCallAudioMime } from "@foundmill/shared";
 import { SignJWT } from "jose";
 
 export const TOKEN_ISSUER = "foundmill-gateway";
@@ -310,7 +310,10 @@ export type GatewayAddressEmailRequest = { kind: "invitation"; data: { invitatio
  * T3): the link a person asked for from a small screen. The gateway reads the address from the account and checks the
  * path again (`isContinuePath`).
  */
-export type GatewayAccountEmailRequest = { kind: "continue_link"; userId: string; data: { path: string } };
+export type GatewayAccountEmailRequest =
+  | { kind: "continue_link"; userId: string; data: { path: string } }
+  /** To the operator about the platform (Launch S31; services/operator-alerts.ts): numbers only. */
+  | { kind: "operator_alert"; userId: string; data: { alert: OperatorAlertKind } & OperatorAlertFacts };
 
 /** Sent (on the mock: simulated), or not, with the gateway's reason and a plain sentence; never an error for "not sent". */
 export type GatewayNotifyEmailResult = { sent: true; simulated: boolean; eventId: string | null; /** A founder notice: whether the email that went carried a one-click cancel. */ offersCancel?: boolean } | { sent: false; reason: string; message: string };

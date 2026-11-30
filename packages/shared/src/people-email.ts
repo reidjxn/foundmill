@@ -10,6 +10,7 @@
 import { NOTIFY_NO_REPLY_LINE, withoutLinks, type NotifyEmailText } from "./notify-email";
 import { FORMER_PROJECT_CARD, FOUNDER_NOTICE_MORE, rolePhrase } from "./founder-notices";
 import { INVITATION_ROLE_SENTENCE, invitationRolePhrase, type InvitationRole } from "./people";
+import type { OperatorAlertKind } from "./constants";
 
 const oneLine = (value: string, max: number): string => {
   const v = withoutLinks(value).replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim();
@@ -253,5 +254,50 @@ export function founderNoticeMoreEmail(f: { appName: string; recipientName: stri
         ? { button: { label: `Open ${project}`, href: f.link } }
         : {}),
     footer: `You get this because you are, or until recently were, a founder of ${project} on ${f.appName}. Emails about who runs a project and whether it is deleted always reach its founders, whatever your email settings say.`,
+  });
+}
+
+/** The numbers an operator alert carries (each kind its own; the api's alert check measures them). */
+export interface OperatorAlertFacts {
+  /** `model_billing`: refusals counted since the last check (sessions and the api's own calls). */
+  count?: number;
+  /** `platform_spend`: today's platform-key spend and the threshold, in US dollars. */
+  usd?: number;
+  thresholdUsd?: number;
+  /** `worker_queues`: how long the queues have been stuck. */
+  minutes?: number;
+}
+
+const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+/**
+ * To the operator, about the platform (Launch S31; `ACCOUNT_EMAIL_KINDS` `operator_alert`). `link` is the monitor
+ * (`APP_URL/operator/monitor`). Sent at most once an hour per kind; the footer says so.
+ */
+export function operatorAlertEmail(f: { appName: string; alert: OperatorAlertKind; facts: OperatorAlertFacts; link: string; offLink: string }): NotifyEmailText {
+  const { count = 0, usd: spent = 0, thresholdUsd = 0, minutes = 0 } = f.facts;
+  const words: Record<OperatorAlertKind, { subject: string; paragraphs: string[] }> = {
+    model_billing: {
+      subject: `Anthropic refused to bill the platform key on ${f.appName}`,
+      paragraphs: [
+        `Anthropic refused to bill ${count === 1 ? "a call" : `${count.toLocaleString("en-US")} calls`} on the platform's key ("credit balance is too low" or a spend limit). Every agent and note on platform credits fails until it is fixed. Projects on their own key are not affected.`,
+        "Add credit or raise the spend limit in the Anthropic Console. The next call that is billed clears it.",
+      ],
+    },
+    platform_spend: {
+      subject: `Platform model spend today passed ${usd(thresholdUsd)}`,
+      paragraphs: [`Platform model spend today (UTC) is ${usd(spent)}, above your alert of ${usd(thresholdUsd)} (PLATFORM_SPEND_ALERT_USD). This is an Estimate from our own metering, not Anthropic's bill.`, "The monitor shows the projects spending most this week."],
+    },
+    worker_queues: {
+      subject: `Agents are not running on ${f.appName}`,
+      paragraphs: [`The orchestrator has not worked through its task queues for ${minutes.toLocaleString("en-US")} minutes: work waits with no worker taking it, so agents and rounds of work do not run.`, "Check the orchestrator's /health and logs, and restart it if it is stuck."],
+    },
+  };
+  const w = words[f.alert];
+  return render(w.subject, {
+    paragraphs: w.paragraphs,
+    button: { label: "Open the monitor", href: f.link },
+    footer: `You get this because you are ${f.appName}'s operator. At most one of each kind an hour.`,
+    footerLinks: [{ label: accountEmailOffLinkLabel(f.appName), href: f.offLink }],
   });
 }

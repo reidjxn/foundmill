@@ -41,6 +41,7 @@ import {
   Money,
   NOTIFICATION_KINDS,
   EMAIL_NOTIFICATION_KINDS,
+  OPERATOR_ALERT_KINDS,
   FOUNDER_NOTICES,
   INVITATION_ROLES,
   SHOWCASE_REQUEST_STATES,
@@ -2008,6 +2009,30 @@ const updateSent = declareEvent("update.sent", z.object({ updateId: Id, sent: z.
 });
 
 // ---------------------------------------------------------------------------------------------------
+// An alert to the operator (Launch S31)
+// ---------------------------------------------------------------------------------------------------
+
+const operatorAlertSent = declareEvent(
+  "operator.alert_sent",
+  z.object({
+    /** What it was about (`OPERATOR_ALERT_KINDS`). */
+    alert: z.enum(OPERATOR_ALERT_KINDS),
+    /** True when the mock ran: nothing left Foundmill. */
+    simulated: z.boolean(),
+    /** The numbers the email carried (each kind its own). */
+    count: Count.optional(),
+    usd: z.number().min(0).optional(),
+    thresholdUsd: z.number().min(0).optional(),
+    minutes: Count.optional(),
+  }),
+  {
+    doc: "Foundmill emailed its operator about the platform (Launch S31): a billing refusal on the platform key, platform model spend over PLATFORM_SPEND_ALERT_USD, or stuck orchestrator queues. Written by the api's alert check on the house project after the gateway sent it; at most one of each kind an hour. Never the address. Not an outcome; never narrated.",
+    consumers: ["metrics"],
+    narratable: false,
+  },
+);
+
+// ---------------------------------------------------------------------------------------------------
 // Email from Foundmill to a person (packages 1.5 and 5.1)
 // ---------------------------------------------------------------------------------------------------
 
@@ -2524,6 +2549,7 @@ export const EVENTS = {
   "update.drafted": updateDrafted,
   "update.sent": updateSent,
   "notify.email_sent": notifyEmailSent,
+  "operator.alert_sent": operatorAlertSent,
   "founder.session_started": founderSessionStarted,
   "profile.published": profilePublished,
   "profile.unpublished": profileUnpublished,
