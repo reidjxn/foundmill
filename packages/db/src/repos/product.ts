@@ -490,6 +490,8 @@ export const productRepo = {
           isNull(roadmapItems.archivedAt),
           sql`${roadmapItems.status} not in ('done', 'shipped', 'dropped')`,
           sql`not exists (select 1 from tasks t where t.business_id = ${roadmapItems.businessId} and t.roadmap_item_id = ${roadmapItems.id} and t.archived_at is null)`,
+          // The app is built in Lovable (0177, the founder's build choice): its roadmap is not the engineering team's work.
+          sql`not exists (select 1 from businesses b where b.id = ${roadmapItems.businessId} and b.app_builder = 'lovable')`,
         ),
       )
       .orderBy(sql`case ${roadmapItems.horizon} when 'now' then 0 when 'next' then 1 else 2 end`, asc(roadmapItems.position), asc(roadmapItems.createdAt))

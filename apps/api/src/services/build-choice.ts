@@ -105,7 +105,12 @@ export async function decideBuildChoiceNote(ctx: BusinessContext, item: InboxIte
   if (!isAdminRole(ctx.role)) throw new ForbiddenError("Owners, cofounders and admins choose how the project gets built.");
 
   const summary = option === lovable ? LOVABLE_STARTING : "Chosen: the engineering agents build it from your plan.";
-  const answered = await ctx.rls((tx) => answerNote(tx, ctx, item.id, option, input.freeText, item.fromAgentId, summary, { params: { build_choice: option }, result: { buildChoice: option === lovable ? "lovable" : "ours" } }));
+  const answered = await ctx.rls(async (tx) => {
+    const note = await answerNote(tx, ctx, item.id, option, input.freeText, item.fromAgentId, summary, { params: { build_choice: option }, result: { buildChoice: option === lovable ? "lovable" : "ours" } });
+    // Who builds the app (0177): with Lovable, the engineering agents plan none of its roadmap; the page stays theirs.
+    if (note) await repos.businesses.setAppBuilder(tx, ctx.businessId, option === lovable ? "lovable" : null);
+    return note;
+  });
   if (!answered) throw new ConflictError("This note was answered a moment ago.", { itemId: item.id, code: "already_decided" });
   let followUp: InboxItem | null = null;
   if (option === lovable) {

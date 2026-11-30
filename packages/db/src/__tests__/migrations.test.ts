@@ -171,6 +171,7 @@ describe("journal", () => {
       "0174_site_terms_checks",
       "0175_page_visit_days",
       "0176_site_visits",
+      "0177_app_builder",
     ]);
     // strictly increasing `when` so drizzle applies them in order
     const whens = ours.map((m) => m.when);

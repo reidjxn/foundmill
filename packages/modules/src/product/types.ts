@@ -145,6 +145,8 @@ export interface RoadmapRow extends RoadmapItemRow {
 export interface RoadmapResponse extends Omit<RoadmapListResponse, "items" | "dependencies"> {
   items: RoadmapRow[];
   dependencies: { fromItem?: string; toItem?: string; fromId?: string; toId?: string }[];
+  /** 0177: "lovable" when the founder chose Build it with Lovable; null when the engineering agents build the app. */
+  appBuilder?: "lovable" | null;
 }
 export type { RoadmapHorizon };
 

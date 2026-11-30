@@ -2,6 +2,7 @@
  * `loadBrief`: the ~4,000-token business brief rebuilt each cycle (BUILD §9.7) and prompt-cached for every agent call.
  * Facts come from the repositories; nothing is invented and every non-real number carries its label.
  */
+import { APP_IN_LOVABLE_SECTION } from "@foundmill/agents";
 import { CREDITS_CURRENCY } from "@foundmill/config";
 import { concurrencyAllowance, creditsState, loadProductStage, modelBudgetState, periodOf, repos } from "@foundmill/db";
 import { founderBriefSection, pageUrl, ventureNoun, type ProductStage, type TaskStatus } from "@foundmill/shared";
@@ -245,6 +246,8 @@ export function createBriefActivities(deps: OrchestratorDeps) {
       sections.push(`## Open tasks (${candidates.total})\n${fit(taskLines, 1400).join("\n") || "- none"}`);
       if (inFlight.items.length) sections.push(`## In flight (${inFlight.items.length}${inFlight.nextCursor ? "+" : ""})\n${fit(inFlight.items.map((t) => `- [${t.status}] ${t.title} (${t.kind}, id ${t.id})`), 300).join("\n")}`);
       if (untaskedRoadmap.length) sections.push(`## Roadmap without tasks (${untaskedRoadmap.length})\n${fit(untaskedRoadmap.map((r) => `- [${r.horizon}] ${r.title} (roadmap item ${r.id}): planned by the team in the coming rounds of work, Now items first; nobody starts it before then`), 300).join("\n")}`);
+      // The founder's build choice (0177, Nov 25, 2026): the app is built in Lovable, so the team plans none of it.
+      if (business.appBuilder === "lovable") sections.push(APP_IN_LOVABLE_SECTION);
       // The first days (founder, 2026-10-18): the product comes first, distribution when the founder starts it.
       sections.push(`## Product stage\n${product.stage}: ${PRODUCT_STAGE_SENTENCES[product.stage]}`);
       sections.push(`## Governance\n${agentsStopped ? "The team is stopped (Stop all agents, a revoked key or used-up credits): no work starts until an owner or admin resumes it. " : ""}Approvals waiting: ${pendingApprovals}. Inbox items blocking Continue: ${blockingInboxItems}. Concurrency limit: ${maxAgents} agents (plan ${business.planTier}: ${concurrency.limit} at once, ${concurrency.running} already running). Model budget remaining this period: ${budgetRemainingMinor === null ? "the founder's own Anthropic key (no credits)" : formatMinor(budgetRemainingMinor, CREDITS_CURRENCY) + " of credits (Estimate)"}. Rate-limit capacity: ${capacity}.`);
@@ -300,3 +303,4 @@ export function foldDuplicates(tasks: readonly BriefTask[]): { task: BriefTask; 
   }
   return [...byKey.values()];
 }
+

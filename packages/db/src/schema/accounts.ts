@@ -286,6 +286,8 @@ export const businesses = pgTable(
      * reads "Waiting for the product". Businesses committed before sign-offs existed carry their commit time.
      */
     distributionStartedAt: tstz("distribution_started_at"),
+    /** 0177 — who builds the project's app: 'lovable' after Build it with Lovable; null, the team's engineering agents. */
+    appBuilder: text("app_builder", { enum: ["lovable"] }),
     /**
      * 0103 — "Foundmill may ask to feature this project" (showcase videos). Null until the founders choose; null reads as
      * packages/config `SHOWCASE_MAY_ASK_DEFAULT` (`showcaseMayAsk`). Written by the api only.
