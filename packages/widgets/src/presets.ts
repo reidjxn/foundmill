@@ -2,7 +2,7 @@
  * Dashboard presets (BUILD §11.2 "presets: Founder's view default, Builder, Seller, Investor update"), built from the
  * one preset table in @foundmill/config that apps/api also stores layouts from, so a preview here is what New, a
  * preset choice and Reset save. Heights follow the WidgetGrid formula (8 px rows + 16 px gutters, see layout.ts): the
- * Ribbon's 300 px plus its panel header is 15 rows, department cards 12, the status strip 6, and every other widget at
+ * Ribbon's 300 px plus its panel header is 15 rows, department cards 12, the status strip 10, and every other widget at
  * least its registry default height (sized to its content), so no preset draws a footer over a widget's content.
  * Custom metrics use catalog ids only (apps/api services/metrics.ts METRICS, listed by `dashboard.customMetric.list`).
  */

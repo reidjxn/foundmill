@@ -26,6 +26,9 @@ supersedes: []
 - Storybook: a Skin toolbar switch (decorator), plus `Foundation/SkinPicker` stories and a sampler in each skin.
 - Playwright `e2e/skins.spec.ts`: choose Pastel, see the attribute and the changed `--canvas`, reload and keep it, open another project and keep it, and check that a public page has neither.
 - docs/DESIGN.md §7a holds the skins contract and the Pastel palette, and §2's "Dark only" line now names it as the second exception.
+- Two layout fixes on Home, in both skins (coordinating session):
+  - Journey: the trend chip ("91% vs prior week") overlapped the New signups row by 13 px. The left column's own "Revenue" key row is gone; the legend above the plot already keys the line, so the chip now clears the row by 6 px, and so does the hovered day's line.
+  - Status: the strip's tiles need 163 px and the widget gave them 86, so the captions were cut off. The widget is now 10 rows by default and at least 10 (`status_strip` defaultSize, and `PRESET_ROWS.strip` in packages/config); a saved layout lower than that is raised when it loads.
 - `PRIVACY_UPDATED` moves to Nov 30, 2026, because the cookie list gained `fm_skin` (coordinating session).
 
 ## Decisions

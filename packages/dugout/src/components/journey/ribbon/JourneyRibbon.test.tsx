@@ -52,7 +52,8 @@ describe("JourneyRibbon", () => {
     expect(container.querySelector("[data-revenue-line]")).toBeTruthy();
     for (const kind of ["signups", "payments", "hours"]) expect(container.querySelector(`[data-track='${kind}']`)?.children.length).toBeGreaterThan(0);
     const labels = container.querySelector("[data-ribbon-labels]")!;
-    for (const name of ["Revenue", "New signups", "Paying customers", "Hours of team work"]) expect(labels.textContent).toContain(name);
+    // The revenue figure is keyed by the legend above the plot (asserted below); its caption says what the figure is.
+    for (const name of ["per day, 7-day average", "New signups", "Paying customers", "Hours of team work"]) expect(labels.textContent).toContain(name);
     // No "agent hours" anywhere a founder reads or hears (UX plan §8.2: the team's hours, in plain words).
     expect(labels.textContent).not.toMatch(/agent hours/i);
     expect(root.getAttribute("aria-label")).toMatch(/\d+ hours of team work/);

@@ -664,13 +664,9 @@ const RibbonSurface = forwardRef<JourneyRibbonHandle, SurfaceProps>(function Rib
         <div className="absolute inset-x-0 truncate px-panel-pad t-data" style={{ top: layout.chapterTop + 6 }} data-readout-when>
           {readout.when}
         </div>
+        {/* No separate "Revenue" key here: the legend above the plot keys the line and its value, so
+            the trend chip clears the signups row below it (it overlapped it by 13 px at Home's height). */}
         <div className="absolute inset-x-0 flex flex-col items-start gap-1 px-panel-pad" style={{ top: layout.chapterBottom + 10 }}>
-          <div className="flex items-center gap-1.5 text-small text-secondary">
-            <svg width={12} height={10} aria-hidden>
-              <line x1={0} x2={12} y1={5} y2={5} stroke={REVENUE} strokeWidth={2} strokeLinecap="round" />
-            </svg>
-            Revenue
-          </div>
           <FitText className="t-figure-hero -ml-0.5 text-primary" text={readout.revenue} minPx={26} truncate={false} tooltip={false} data-readout="revenue">
             <Figure value={readout.revenue} />
           </FitText>

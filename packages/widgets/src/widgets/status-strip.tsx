@@ -199,7 +199,8 @@ export const statusStripWidget = registerWidget<StatusStripSettings>({
   description: "Cash, runway, revenue, customers this week and team health.",
   icon: "gauge",
   surfaces: ["home", "department"],
-  defaultSize: { w: 12, h: 6, minW: 6, minH: 5, maxH: 8 },
+  // 10 rows (224 px): the tiles' two-line captions and sparklines fit whole; a saved layout lower than that is raised.
+  defaultSize: { w: 12, h: 10, minW: 6, minH: 10, maxH: 12 },
   settingsSchema: StatusStripSettings,
   defaultSettings: StatusStripSettings.parse({}),
   single: true,
