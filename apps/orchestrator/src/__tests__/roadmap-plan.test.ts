@@ -4,6 +4,7 @@
  * the planner orders but never gates (free agent slots are filled in code), and a session that finishes mid-cycle
  * hands the tasks it unblocked to the same cycle (`followUpStarts`). Mock models on PGlite.
  */
+import { APP_IN_LOVABLE_SECTION } from "@foundmill/agents";
 import { LIMITS } from "@foundmill/config";
 import { repos, stopBusinessAgents, resumeBusinessAgents } from "@foundmill/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -237,6 +238,22 @@ describe("planCycle: the planner orders, it never gates", () => {
     } finally {
       t.deps.models.complete = complete;
     }
+  });
+
+  it("while Lovable builds the app (0177), the brief lists none of the roadmap and tells the Chief of Staff what the team builds", async () => {
+    await nowItem("Homework dashboard");
+    expect((await brief()).untaskedRoadmap?.length).toBeGreaterThan(0);
+    await repos.businesses.setAppBuilder(t.db, B(), "lovable");
+    try {
+      const b = await brief();
+      expect(b.untaskedRoadmap ?? []).toEqual([]);
+      expect(b.text).toContain(APP_IN_LOVABLE_SECTION);
+    } finally {
+      await repos.businesses.setAppBuilder(t.db, B(), null);
+    }
+    const back = await brief();
+    expect(back.untaskedRoadmap?.length).toBeGreaterThan(0);
+    expect(back.text).not.toContain(APP_IN_LOVABLE_SECTION);
   });
 
   it("the idle note says the team plans the roadmap, never that the founder builds a task graph", async () => {

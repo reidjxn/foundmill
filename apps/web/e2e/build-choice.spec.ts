@@ -83,4 +83,17 @@ test.describe("build it ourselves or with Lovable", () => {
     await page.goto(`${B}/settings/integrations?oauth_connector=lovable_mcp&oauth_error=invalid_scope`);
     await expect(settingsScreen(page).getByTestId("lovable-way-in")).toContainText("Lovable did not allow the access we asked for", { timeout: LONG });
   });
+
+  test("while Lovable builds the app, Product › Roadmap says so, and one press of Build it ourselves gives the roadmap back (0177)", async ({ page }) => {
+    const { inboxItemId } = await call<{ inboxItemId: string }>(api, "dev.seedBuildChoice", { businessId: LEDGERLY_BUSINESS_ID, ideaText: "A web app where tutors log in and track each student's homework on a dashboard." });
+    await call(api, "inbox.decide", { businessId: LEDGERLY_BUSINESS_ID, itemId: inboxItemId, chosenOption: "build_with_lovable" });
+    await signIn(page);
+    await page.goto(`${L}/d/product/roadmap`);
+    const panel = page.getByTestId("app-in-lovable");
+    await expect(panel).toContainText("You chose to build the app with Lovable, so the engineering agents plan none of these items.", { timeout: LONG });
+    await expect(panel).toContainText("They still build your project's page, its booking and payments.");
+    await panel.getByTestId("build-ourselves").click();
+    await expect(page.getByTestId("app-in-lovable")).toHaveCount(0, { timeout: LONG });
+    expect((await query<{ appBuilder: string | null }>(api, "product.roadmap.list", { businessId: LEDGERLY_BUSINESS_ID })).appBuilder).toBeNull();
+  });
 });

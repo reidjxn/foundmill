@@ -35,6 +35,8 @@ export const CreateBusinessInput = z.object({
   createdBy: Id.nullable().optional(),
   /** A seeded demo business (0044): kept off the network for everyone outside it. The demo seed sets it; nothing else does. */
   isDemo: z.boolean().default(false),
+  /** A test project (0178): the api sets it at Take charge for an account in TEST_USER_IDS; nothing else does. */
+  isTest: z.boolean().default(false),
 });
 export type CreateBusinessInput = z.input<typeof CreateBusinessInput>;
 
@@ -214,6 +216,7 @@ export const businessesRepo = {
       currency: v.currency,
       createdBy: v.createdBy ?? null,
       isDemo: v.isDemo,
+      isTest: v.isTest,
     });
     return {
       id,
@@ -242,6 +245,7 @@ export const businessesRepo = {
       agentsStoppedReason: null,
       timeZone: null,
       isDemo: v.isDemo,
+      isTest: v.isTest,
       paymentPowers: [],
       autopilotEnabled: false,
       autopilotCadence: "every_4h",
@@ -255,6 +259,7 @@ export const businessesRepo = {
       autopilotOwnMaxCyclesPerDay: null,
       autopilotOwnSpendCeilingMinor: null,
       distributionStartedAt: null,
+      appBuilder: null,
       showcaseMayAsk: null,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -390,6 +395,15 @@ export const businessesRepo = {
       .returning();
     if (rows[0]) return { changed: true, business: rows[0] };
     return { changed: false, business: await businessesRepo.get(db, businessId) };
+  },
+
+  /**
+   * Who builds the project's app (0177; the Chief of Staff's build choice, Nov 25, 2026): 'lovable', or null for the team's
+   * own engineering agents. With 'lovable' the roadmap's items are not planned as engineering work.
+   */
+  async setAppBuilder(db: Executor, businessId: string, appBuilder: "lovable" | null): Promise<Business> {
+    const v = parseInput(z.enum(["lovable"]).nullable(), appBuilder, "app builder");
+    return one(await db.update(businesses).set({ appBuilder: v }).where(and(eq(businesses.id, businessId), notArchived)).returning(), "business", businessId);
   },
 
   /** Whether distribution has started (0062): no channel engine starts before it. */

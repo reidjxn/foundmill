@@ -6,12 +6,12 @@
  * plans the first build and starts the next cycle; distribution (engines, the channel-scoring task, the Board's
  * question) waits for an explicit Start distribution, from the Board or the Ready to start selling? note.
  */
-import { CHANNEL_SCORING_TASK } from "@foundmill/agents";
+import { BUILD_CHOICE_NOTE, CHANNEL_SCORING_TASK } from "@foundmill/agents";
 import { repos, signoffDecisionBlock } from "@foundmill/db";
 import { DIGEST_SUBJECT, PLAN_READY_NOTE } from "@foundmill/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runFoundationsLocally } from "../services/foundations";
-import { REVISION_TASK_PRIORITY, buildingStartsBody } from "../services/signoff";
+import { LOVABLE_BUILDS_THE_APP, REVISION_TASK_PRIORITY, buildingStartsBody } from "../services/signoff";
 import { createApiHarness, fakeTemporalClient, type ApiHarness } from "./harness";
 
 let hz: ApiHarness;
@@ -219,6 +219,26 @@ describe("one plan note, one approval (WP-04 T5; founder, 2026-11-16 D3)", () =>
     expect((await p.caller.inbox.get({ businessId: p.businessId, itemId: notes[0]!.id })).signoff).toMatchObject({ kind: "spec", status: "pending", plan: true });
   });
 
+  it("with Build it with Lovable pressed first, approving the plan plans none of the app's roadmap and says Lovable builds it (0177)", async () => {
+    const p = await freshBusiness("plan-lovable@test.local", "Plan Lovable Books");
+    const choice = (await p.caller.inbox.list({ businessId: p.businessId, limit: 100 })).items.find((i) => (i.decision as { key?: string } | null)?.key?.startsWith(BUILD_CHOICE_NOTE.keyPrefix));
+    expect(choice, "the Chief of Staff's build choice").toBeTruthy();
+    await p.caller.inbox.decide({ businessId: p.businessId, itemId: choice!.id, chosenOption: BUILD_CHOICE_NOTE.options.lovable });
+    expect((await repos.businesses.get(hz.db, p.businessId)).appBuilder).toBe("lovable");
+    const [note] = await planNotes(p.caller, p.businessId);
+    await p.caller.inbox.decide({ businessId: p.businessId, itemId: note!.id, chosenOption: "approve" });
+    const roadmapIds = new Set((await repos.product.listRoadmap(hz.db, p.businessId)).map((i) => i.id));
+    const tasks = (await repos.tasks.list(hz.db, p.businessId, { limit: 200 })).items;
+    expect(tasks.filter((t) => t.roadmapItemId && roadmapIds.has(t.roadmapItemId))).toEqual([]);
+    const all = [...(await p.caller.inbox.list({ businessId: p.businessId, limit: 100 })).items, ...(await p.caller.inbox.list({ businessId: p.businessId, tab: "archive", limit: 100 })).items].filter((i) => /^Building starts: /.test(i.subject));
+    expect(all).toHaveLength(1);
+    expect(all[0]!.bodyMd).toContain(LOVABLE_BUILDS_THE_APP);
+    // One press switches back: the roadmap is the engineering agents' again from the next round of work.
+    await expect(p.caller.product.roadmap.buildOurselves({ businessId: p.businessId })).resolves.toEqual({ appBuilder: null });
+    expect((await p.caller.product.roadmap.list({ businessId: p.businessId })).appBuilder).toBeNull();
+    expect((await repos.product.untaskedRoadmap(hz.db, p.businessId)).length).toBeGreaterThan(0);
+  });
+
   it("Approve approves both rounds at once, publishes the specification, snapshots the roadmap and starts building once; a second Approve is refused", async () => {
     const p = await freshBusiness("plan-approve@test.local", "Plan Approve Books");
     const [note] = await planNotes(p.caller, p.businessId);
@@ -371,6 +391,12 @@ describe("distribution waits for an explicit start", () => {
 });
 
 describe("buildingStartsBody (WP-02 T5)", () => {
+  it("while Lovable builds the app, says so and what the team builds, never 'Nothing was planned yet' (0177)", () => {
+    const body = buildingStartsBody({ plannedTaskIds: [], planned: [], failed: [], cycle: { started: true, mode: "local", workflowId: null, reason: null }, importItemId: null, inLovable: true }, "github");
+    expect(body).toContain(LOVABLE_BUILDS_THE_APP);
+    expect(body).not.toContain("Nothing was planned yet");
+  });
+
   const build = { plannedTaskIds: ["t1"], planned: ["Landing page"], failed: [], cycle: { started: false, mode: null, workflowId: null, reason: null }, importItemId: null } as unknown as Parameters<typeof buildingStartsBody>[0];
   it("names a round of work, and says the code stays in the project only when there is no repository", () => {
     expect(buildingStartsBody(build, "none")).toContain("Press Continue to start the first round of work. The code is kept in your project; nothing goes live from it until a repository is connected.");

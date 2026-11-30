@@ -253,6 +253,11 @@ export const businesses = pgTable(
      */
     isDemo: boolean("is_demo").notNull().default(false),
     /**
+     * 0178 — a test project (the production journey test): behaves as a real one but is left out of every count of real
+     * projects, and the gateway sends nothing from it outside TEST_OUTBOUND_DOMAINS. Set at Take charge by the api only.
+     */
+    isTest: boolean("is_test").notNull().default(false),
+    /**
      * 0055 — Autopilot: the business starts its own cycles (`autopilot` workflow, id `autopilot:<businessId>`). Off by
      * default. `autopilotPausedReason` is set when a guard rail paused it (stop, credits, idle cycles) and cleared only
      * when an owner or admin turns it on again; `autopilotChangedAt` is when it was last turned on (the idle streak
@@ -286,6 +291,8 @@ export const businesses = pgTable(
      * reads "Waiting for the product". Businesses committed before sign-offs existed carry their commit time.
      */
     distributionStartedAt: tstz("distribution_started_at"),
+    /** 0177 — who builds the project's app: 'lovable' after Build it with Lovable; null, the team's engineering agents. */
+    appBuilder: text("app_builder", { enum: ["lovable"] }),
     /**
      * 0103 — "Foundmill may ask to feature this project" (showcase videos). Null until the founders choose; null reads as
      * packages/config `SHOWCASE_MAY_ASK_DEFAULT` (`showcaseMayAsk`). Written by the api only.

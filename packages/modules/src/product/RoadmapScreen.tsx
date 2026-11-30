@@ -5,7 +5,7 @@
  * Sub-views `board` and `timeline` come from the tab's caret dropdown; `?item=<id>` opens an item.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarRange, Columns3, Map as MapIcon, Plus } from "lucide-react";
+import { CalendarRange, Columns3, Hammer, Map as MapIcon, Plus } from "lucide-react";
 import { Button, Panel, StatusPill, Term, cn } from "@foundmill/dugout";
 import type { RoadmapHorizon } from "@foundmill/shared";
 import { emptyWhy } from "@foundmill/shared/empty-why";
@@ -22,6 +22,9 @@ import { ItemDialog } from "./roadmap/ItemDialog";
 import { Timeline } from "./roadmap/Timeline";
 import { Fact, InlineError, Screen, useAction } from "./shared";
 import type { RoadmapResponse, RoadmapRow, SpecGetResponse } from "./types";
+
+/** What the roadmap is while Lovable builds the app (0177; founder, Nov 25, 2026), and the one press that switches back. */
+export const APP_IN_LOVABLE_LINE = "You chose to build the app with Lovable, so the engineering agents plan none of these items. They still build your project's page, its booking and payments. Press Build it ourselves to have them plan and build the app from the next round of work.";
 
 export const ROADMAP_SUB_VIEWS = [
   { slug: "board", title: "Board" },
@@ -104,6 +107,22 @@ export function RoadmapScreen({ businessId, subView }: ModuleScreenProps) {
     <Screen name="product/roadmap">
       <FoundationsBanner foundations={foundations} detail={{ roadmap: true }} />
       <SignoffBanner kind="roadmap" signoffs={signoffs} canWrite={canWrite} onDecided={() => roadmap.refetch()} />
+      {roadmap.data?.appBuilder === "lovable" ? (
+        <Panel
+          title="Your app is built in Lovable"
+          span={12}
+          data-testid="app-in-lovable"
+          actions={
+            canWrite ? (
+              <Button size="sm" variant="default" icon={Hammer} loading={action.pending === "build-ourselves"} onClick={() => void action.run("product.roadmap.buildOurselves", {}, { key: "build-ourselves", then: () => roadmap.refetch() })} data-testid="build-ourselves">
+                Build it ourselves
+              </Button>
+            ) : undefined
+          }
+        >
+          <p className="text-body text-secondary">{APP_IN_LOVABLE_LINE}</p>
+        </Panel>
+      ) : null}
       <Panel
         title={<Term id="roadmap">Roadmap</Term>}
         menu={pinMenu}

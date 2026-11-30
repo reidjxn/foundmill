@@ -149,6 +149,8 @@ export interface BuildStart {
   cycle: { started: boolean; mode: "temporal" | "local" | null; workflowId: string | null; reason: string | null };
   /** Door B: the import's first decisions, posted when the build starts. */
   importItemId: string | null;
+  /** The founder chose Build it with Lovable (0177): the app's roadmap was not planned as engineering work. */
+  inLovable?: boolean;
 }
 
 export interface SignoffResult {
@@ -381,13 +383,17 @@ export function changesRequestedBody(voiceName: string, words: { the: string; ta
   return `${quoted} ${now} You can also edit it yourself on the ${words.tab} tab and approve it there.`;
 }
 
+export const LOVABLE_BUILDS_THE_APP = "Your app is built in Lovable, as you chose, so the engineering agents plan none of it; they build your project's page, its booking and payments. To have them build the app instead, press Build it ourselves on Product › Roadmap.";
+
 export function buildingStartsBody(build: BuildStart, destination: BuildDestination = "github"): string {
-  const planned = build.planned.length ? `The Planner turned ${build.planned.map((t) => `“${t}”`).join(" and ")} into ${build.plannedTaskIds.length} task${build.plannedTaskIds.length === 1 ? "" : "s"} on Product › Work list.` : "Nothing was planned yet: open Product › Work list and build a task graph for the first roadmap item.";
+  // The app is built in Lovable (0177): say what the team builds instead of "Nothing was planned yet".
+  const lovable = build.inLovable ? `${LOVABLE_BUILDS_THE_APP} ` : "";
+  const planned = build.inLovable && !build.planned.length ? "" : build.planned.length ? `The Planner turned ${build.planned.map((t) => `“${t}”`).join(" and ")} into ${build.plannedTaskIds.length} task${build.plannedTaskIds.length === 1 ? "" : "s"} on Product › Work list.` : "Nothing was planned yet: open Product › Work list and build a task graph for the first roadmap item.";
   const failed = build.failed.length ? ` ${build.failed.map((f) => `“${f.title}” could not be planned (${f.reason}); plan it from Product › Work list.`).join(" ")}` : "";
   const cycle = build.cycle.started ? "The first round of work is under way." : `Press Continue to start the first round of work${build.cycle.reason ? `: ${build.cycle.reason}` : "."}`;
   // No repository to push to (WP-02 T5): the code stays in the project and nothing goes live from it.
   const kept = destination === "none" ? " The code is kept in your project; nothing goes live from it until a repository is connected." : "";
-  return `Signed off: the specification and the roadmap. ${planned}${failed} ${cycle}${kept} Distribution waits until you start it from Customers › Board.`;
+  return `Signed off: the specification and the roadmap. ${lovable}${planned}${failed} ${cycle}${kept} Distribution waits until you start it from Customers › Board.`.replace(/ {2,}/g, " ");
 }
 
 /**
@@ -407,7 +413,11 @@ export async function startBuilding(ctx: BusinessContext): Promise<BuildStart> {
   // A project whose code lands on its Foundmill site starts with an offer page, whatever its archetype (WP-07 T9).
   const onSite = sitesEnabled(ctx.env) && !ctx.business.isDemo && (await repos.integrations.codeRepository(ctx.db, ctx.businessId)) === null;
   const firstBuild = onSite ? SITE_FIRST_BUILD : (seed?.firstBuild ?? null);
-  const requests = items.length ? items.map((i) => ({ title: i.title, input: { roadmapItemId: i.id } })) : firstBuild ? [{ title: firstBuild.title, input: { goal: `${firstBuild.title}: ${firstBuild.goal}\n\nAcceptance:\n${firstBuild.acceptance.map((a) => `- ${a}`).join("\n")}`, ...(development ? { departmentId: development.id } : {}) } }] : [];
+  const buildRequest = (b: NonNullable<typeof firstBuild>) => ({ title: b.title, input: { goal: `${b.title}: ${b.goal}\n\nAcceptance:\n${b.acceptance.map((a) => `- ${a}`).join("\n")}`, ...(development ? { departmentId: development.id } : {}) } });
+  // The app is built in Lovable (0177, the founder's build choice): the roadmap is not planned as engineering work, and
+  // only the project's own page (the site's first build) is, when the code lands on the project's Foundmill site.
+  const inLovable = ctx.business.appBuilder === "lovable";
+  const requests = inLovable ? (onSite ? [buildRequest(SITE_FIRST_BUILD)] : []) : items.length ? items.map((i) => ({ title: i.title, input: { roadmapItemId: i.id } })) : firstBuild ? [buildRequest(firstBuild)] : [];
   for (const r of requests) {
     try {
       const result = await planTaskGraph(ctx, r.input);
@@ -456,7 +466,7 @@ export async function startBuilding(ctx: BusinessContext): Promise<BuildStart> {
     await emit(tx, ctx, { type: "inbox.item_created", idempotencyKey: key, actor: { kind: "agent", id: chief.id }, payload: { inboxItemId: item.id, type: "decision", fromAgentId: chief.id, subject: item.subject, blocksContinue: true, sourceEventIds: [], cost: null } });
     return item.id;
   });
-  return { plannedTaskIds, planned, failed, cycle, importItemId };
+  return { plannedTaskIds, planned, failed, cycle, importItemId, ...(inLovable ? { inLovable } : {}) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

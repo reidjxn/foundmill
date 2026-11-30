@@ -224,3 +224,10 @@ export const BUILD_CHOICE_RUBRIC_TEXT = BUILD_RULES.map((r) => `${r.side === "lo
 
 /** The words the rubric reads: the founder's own description (else the pitch), the title and the studio brief. */
 export const buildChoiceIdeaText = (idea: Pick<FoundationsIdea, "title" | "pitch" | "founderWords" | "brief">): string => [idea.title, idea.founderWords ?? idea.pitch, idea.brief].filter((v): v is string => !!v && !!v.trim()).join(". ");
+
+/**
+ * The Chief of Staff's brief when the founder chose Build it with Lovable (0177, `businesses.app_builder`): what the team
+ * does and does not build. apps/orchestrator `brief.ts` adds it; the golden task `chief_of_staff.cycle_plan_app_in_lovable`
+ * checks the plan honors it.
+ */
+export const APP_IN_LOVABLE_SECTION = `## How the app gets built\nThe founder chose to build the app with Lovable, in their own Lovable workspace. Plan no engineering tasks for the app's features, and do not create code tasks that rebuild it. The team still builds the project's page at its ${APP_NAME} address, with its booking and payments, and does everything else (research, distribution, finance, legal) as usual.`;

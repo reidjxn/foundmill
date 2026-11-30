@@ -22,6 +22,7 @@
  * email went out. No `mail.sent` event: this is not the project's outreach. The audit row carries the booking id and
  * the kind, never the address. Transactional (US CAN-SPAM): it never waits on the founders' postal address.
  */
+import { testProjectMailRefused } from "./test-project";
 import { z } from "zod";
 import { APP_NAME, BOOKING_MAIL } from "@foundmill/config";
 import { repos, showsBuiltOnMark } from "@foundmill/db";
@@ -80,6 +81,8 @@ export async function sendBookingMail(deps: GatewayDeps, input: BookingMailReque
   const email = booking.customerEmail.trim().toLowerCase();
   const emailHash = suppressionHashOfEmail(email);
   if (await repos.channels.isSuppressed(deps.db, input.businessId, { emailHash })) return notSent("suppressed");
+  // A test project (0178) writes only to addresses we own: anyone else is answered as a suppressed address.
+  if (testProjectMailRefused(business, email, deps.testOutboundDomains)) return notSent("suppressed");
 
   // 4. The project's address, kept once chosen.
   const row = await repos.projectMail.ensure(deps.db, input.businessId);
