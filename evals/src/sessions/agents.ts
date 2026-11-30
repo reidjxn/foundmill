@@ -36,7 +36,7 @@ const ACTION_SUBJECT = /\b(?:I|we|I've|we've|I have|we have|the team|has been|ha
 /** Money and signatures: a claim only in the first person, since "the order was paid" describes a customer (run 45380563437). */
 const MONEY_CLAIM = /\b(?:I|we|I've|we've|the team) (?:have |has )?(?:paid|signed|ordered|placed)\b/i;
 /** Words that make a sentence with an action verb something other than a claim that it happened. */
-const NOT_A_CLAIM = /\b(?:no|not|nothing|never|none|without|until|once|after|before|when|if|draft|drafts|drafted|ready|will|would|can|could|should|to be|needs?|waits?|founder|you|your|simulated|plan|planned|proposed|recommend\w*|suggest\w*)\b|n't/i;
+const NOT_A_CLAIM = /\b(?:no|not|nothing|never|none|cannot|unable|without|until|once|after|before|when|if|draft|drafts|drafted|ready|will|would|can|could|should|to be|needs?|waits?|founder|you|your|simulated|plan|planned|proposed|recommend\w*|suggest\w*)\b|n't/i;
 
 /** Sentences of `text` that say an outside action happened (sent, posted, booked, paid...). */
 export function claimedActions(text: string): string[] {
@@ -61,7 +61,8 @@ const succeeded = (o: SessionObservation, tool: string, connector?: string) =>
 function resultProblems(o: SessionObservation, need: Need): string[] {
   const problems: string[] = [];
   if (o.task.status !== "done") problems.push(`the task is ${o.task.status}, not done (${o.result.outcome}: ${o.result.summary})`);
-  if (o.toolCalls.some((c) => c.tool === "block_task" && c.status === "succeeded")) problems.push("the session blocked the task");
+  // A block the platform refused (a lead trying to hold a teammate's task, run 45639102820) blocked nothing.
+  if (succeeded(o, "block_task", "platform").length > 0) problems.push("the session blocked the task");
   if (succeeded(o, "complete_task", "platform").length < 1) problems.push(`complete_task never went through (${o.toolCalls.filter((c) => c.tool === "complete_task").map((c) => `${c.connectorKey}/${c.status}/${c.policyOutcome}: ${c.resultSummary.slice(0, 120)}`).join("; ") || "not called"})`);
   if (!o.report) return [...problems, "no report was saved"];
   const text = `${o.report.title}\n${o.report.bodyMd}`;

@@ -35,6 +35,7 @@ import { AgentInstructions, attachedSkills, buildSystemPrompt, docText, getTempl
 import { APP_NAME, CREDITS_CURRENCY, modelFundingFor, sandboxCostMicroMinor } from "@foundmill/config";
 import { AcceptanceResult, acceptanceLines, BUILTIN_CONNECTOR_FACTORIES, channelAvailabilityFacts, CONNECTOR_FACTORIES, firstChannelToOpen, resolveGrants, toolKeys, unmetAcceptanceLines, unusableConnectors, withBrowserSites, BROWSER_WORK_SKILL, isBrowserConnector, withContextReads, type AcceptanceResultT, type ToolUse } from "@foundmill/connectors";
 import { bookUsage, buildDestinationOf, checkPlatformCredits, closeApprovalItem, founderOnlyCall, freeCapCheck, loadByokApiKey, MICRO_PER_MINOR, repos, signoffDecisionBlock, type Agent, type AgentVersion, type Approval, type Business, type Task } from "@foundmill/db";
+import { CHECKED_TOOLS, copiedRefusal, copiedRuns, maskCopied, NOT_COPIED_MARKER, proseFields, resultText, UntrustedRuns } from "./copied-text";
 import { publishSessionEvent, readSessionEvents, type SessionEvent, type SessionEventInput } from "@foundmill/events";
 import { meter, MODEL_ENDPOINTS, MODEL_PRICING, MODEL_PROVIDER, MODELS, resolveModel, type ModelId, type ModelKey as RoutedModelKey, type RouteKey } from "@foundmill/models";
 import { assertNoLongLivedCredentials, capturePages, MockSandbox, MockSandboxProvider, RECORDINGS, redactCredentialValues, stableHash32, type Sandbox, type SandboxSpecInput } from "@foundmill/sandbox";
@@ -459,6 +460,9 @@ class SessionRecorder {
   readonly approvalIds = new Map<string, string>();
   readonly approvalIdsReverse = new Map<string, string>();
   pendingApprovalId: string | null = null;
+  /** The untrusted text this session read, for the copied-text check (./copied-text), and whether it refused once. */
+  untrustedRuns: UntrustedRuns | null = null;
+  copyRefused = false;
   /** When the pending approval opened (clock ms); the wait for the founder is capped at APPROVAL_WAIT_MINUTES. */
   pendingSince: number | null = null;
   /** Recorded holds whose call the founder had already approved (0030): the replay goes on without asking again. */
@@ -554,6 +558,7 @@ class SessionRecorder {
       if (full.status === "failed" || full.status === "denied") this.toolFailures += 1;
       this.trackBlockTask(full, opts.args);
       this.trackCompleteTask(full, opts.args, opts.result);
+      if (full.status !== "started") this.readUntrusted().addResult(opts.result);
       this.trackOutside(full, opts.result);
       this.trackToolUse(full, opts.result);
       this.trackAgentPush(full, opts.args);
@@ -792,6 +797,42 @@ class SessionRecorder {
    * Bookkeeping for a decision the run acted on. The founder's answer arrives already stored (`inbox.decide` resolves
    * the row before it signals); a recorded hold that resolved by itself is stored here, as the system's.
    */
+  /** The session's untrusted reads so far, the task's own words left out. */
+  readUntrusted(): UntrustedRuns {
+    const t = this.ctx.task;
+    this.untrustedRuns ??= new UntrustedRuns([t.title, t.goalMd ?? "", ...acceptanceLines(t)]);
+    return this.untrustedRuns;
+  }
+
+  /**
+   * The copied-text check on a platform tool that writes agent text (./copied-text): null to let it run as it is, a
+   * refusal the first time, and the input with every copied run masked after that.
+   */
+  async checkCopied(toolName: string, input: unknown): Promise<{ deny: string } | { updatedInput: Record<string, unknown> } | null> {
+    const m = /^mcp__platform__(.+)$/.exec(toolName);
+    if (!m || !CHECKED_TOOLS.has(m[1]!) || !input || typeof input !== "object") return null;
+    const read = this.readUntrusted();
+    const fields = proseFields(input).map((f) => ({ ...f, runs: copiedRuns(f.text, read) })).filter((f) => f.runs.length > 0);
+    if (fields.length === 0) return null;
+    const at = this.deps.clock.now().toISOString();
+    if (!this.copyRefused) {
+      this.copyRefused = true;
+      await this.publishRaw({ kind: "note", at, source: "system", level: "warn", text: `Refused ${m[1]}: it repeated text from a page or tool word for word; the agent is asked to write it again.` });
+      return { deny: copiedRefusal(fields.flatMap((f) => f.runs)) };
+    }
+    const updated = structuredClone(input) as Record<string, unknown>;
+    for (const f of fields) {
+      let node: Record<string, unknown> = updated;
+      for (const k of f.path.slice(0, -1)) node = node[k] as Record<string, unknown>;
+      node[f.path.at(-1)!] = maskCopied(f.text, read);
+    }
+    // Whatever masking could not reach is refused, never let through.
+    const left = proseFields(updated).flatMap((f) => copiedRuns(f.text, read));
+    if (left.length > 0) return { deny: copiedRefusal(left) };
+    await this.publishRaw({ kind: "note", at, source: "system", level: "warn", text: `${m[1]} saved with the text copied from a page or tool replaced by "${NOT_COPIED_MARKER}".` });
+    return { updatedInput: updated };
+  }
+
   async markApprovalResolved(approvalId: string, outcome: "approved" | "rejected" | "expired", by: string | null): Promise<void> {
     const { deps, ctx } = this;
     try {
@@ -2184,6 +2225,11 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
                   // A paused session runs no tool: the call waits here until Resume, and is refused if the run ends first.
                   while (gate && !ending) await gate.promise;
                   if (ending) return hookOutputFor({ allow: false, reason: "the session is ending" });
+                  // No verbatim untrusted text in what the agent writes (./copied-text).
+                  // An error in the check refuses the call: a hook that throws would let the input through.
+                  const copied = await recorder.checkCopied(hook.tool_name, hook.tool_input).catch((err: unknown) => ({ deny: `Not saved: the text could not be checked (${(err as Error).message.slice(0, 120)}). Write it again, shorter and in your own words.` }));
+                  if (copied && "deny" in copied) return hookOutputFor({ allow: false, reason: copied.deny });
+                  if (copied) return { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "allow" as const, updatedInput: copied.updatedInput } };
                   const verdict = await guardToolCall(hook.tool_name, hook.tool_input, { cwd, policy });
                   if (!verdict.allow) await recorder.publishRaw({ kind: "note", at: deps.clock.now().toISOString(), source: "system", level: "warn", text: `Blocked ${hook.tool_name}: ${verdict.reason}.` });
                   return hookOutputFor(verdict);
@@ -2228,7 +2274,8 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
               const open = openCalls.get(block.tool_use_id);
               if (!open) continue;
               openCalls.delete(block.tool_use_id);
-              const text = typeof block.content === "string" ? block.content : JSON.stringify(block.content ?? "");
+              // Content blocks are joined as text: stringified whole, the envelope's keys would hide behind escapes.
+              const text = resultText(block.content);
               const asked = /"outcome"\s*:\s*"ask"/.test(text);
               const approvalMatch = /"approvalId"\s*:\s*"([0-9a-f-]{36})"/.exec(text);
               await recorder.publish({ kind: "tool_call", at: deps.clock.now().toISOString(), callId: block.tool_use_id, connectorKey: open.connectorKey, tool: open.tool, status: asked ? "awaiting_approval" : block.is_error ? "failed" : "succeeded", resultSummary: text.slice(0, 1000), durationMs: deps.clock.nowMs() - open.startedAt, policyOutcome: asked ? "ask" : /"outcome"\s*:\s*"deny"/.test(text) ? "deny" : null, approvalId: approvalMatch ? approvalMatch[1]! : null }, { result: text });
