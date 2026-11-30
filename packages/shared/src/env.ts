@@ -357,6 +357,17 @@ const Env = z.object({
    * means nobody: the queue answers not found to everyone (docs/DEPLOY.md "Reports: who checks and how often").
    */
   OPERATOR_USER_IDS: z.string().optional(),
+  /**
+   * apps/api: the production journey test's account ids, comma-separated (docs/DEPLOY.md "The production journey"). A
+   * project one of them takes charge of is a test project (0178 `is_test`). Unset means none.
+   */
+  TEST_USER_IDS: z.string().optional(),
+  /**
+   * gateway: the email domains a test project (0178 `is_test`) may contact, comma-separated (e.g. `foundmill.com`).
+   * Anything else a test project's agent would email, invite or post to is refused as "not sent: test project". Unset
+   * means a test project contacts nobody.
+   */
+  TEST_OUTBOUND_DOMAINS: z.string().optional(),
   /** Seed data volume multiplier (1 = the full two years of history). */
   SEED_VOLUME_SCALE: z.coerce.number().positive().optional(),
   /**

@@ -35,6 +35,8 @@ export const CreateBusinessInput = z.object({
   createdBy: Id.nullable().optional(),
   /** A seeded demo business (0044): kept off the network for everyone outside it. The demo seed sets it; nothing else does. */
   isDemo: z.boolean().default(false),
+  /** A test project (0178): the api sets it at Take charge for an account in TEST_USER_IDS; nothing else does. */
+  isTest: z.boolean().default(false),
 });
 export type CreateBusinessInput = z.input<typeof CreateBusinessInput>;
 
@@ -214,6 +216,7 @@ export const businessesRepo = {
       currency: v.currency,
       createdBy: v.createdBy ?? null,
       isDemo: v.isDemo,
+      isTest: v.isTest,
     });
     return {
       id,
@@ -242,6 +245,7 @@ export const businessesRepo = {
       agentsStoppedReason: null,
       timeZone: null,
       isDemo: v.isDemo,
+      isTest: v.isTest,
       paymentPowers: [],
       autopilotEnabled: false,
       autopilotCadence: "every_4h",

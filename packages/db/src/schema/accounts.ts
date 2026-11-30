@@ -253,6 +253,11 @@ export const businesses = pgTable(
      */
     isDemo: boolean("is_demo").notNull().default(false),
     /**
+     * 0178 — a test project (the production journey test): behaves as a real one but is left out of every count of real
+     * projects, and the gateway sends nothing from it outside TEST_OUTBOUND_DOMAINS. Set at Take charge by the api only.
+     */
+    isTest: boolean("is_test").notNull().default(false),
+    /**
      * 0055 — Autopilot: the business starts its own cycles (`autopilot` workflow, id `autopilot:<businessId>`). Off by
      * default. `autopilotPausedReason` is set when a guard rail paused it (stop, credits, idle cycles) and cleared only
      * when an owner or admin turns it on again; `autopilotChangedAt` is when it was last turned on (the idle streak
