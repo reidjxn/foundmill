@@ -10,14 +10,16 @@ supersedes: []
 - Migration 0179 adds `account_preferences.skin` (`classic` or `pastel`, default `classic`, a check constraint). The table already has its own-row RLS policy, so a column needs no new policy. The RLS test gains a skin case: the owner reads and writes it, another account sees the defaults and cannot change it, and an unknown skin is refused by the repo and the table.
 - `SKINS` in packages/shared; the repo, the patch schema and `founder.preferences.guidance` carry `skin`.
 - packages/dugout tokens.css: `:root[data-skin="pastel"]` replaces color, line, text, status, rating, department, gold, glow, glass, slab, elevation, ring and radius tokens. No layout token changes. `tokens.test.ts` checks the contrast floor, distinct status hues, the 3 : 1 control edge, radii below 16 px and that no structural token is overridden.
-- A new color, `tint`, carries the light-on-dark alpha tints. 58 files moved from `bg-white/N`, `text-white/N` and `stroke-white/N` to `bg-tint/N`, `text-tint/N` and `stroke-tint/N`. On Classic `--tint` is white, so nothing changes there; on Pastel it is plum, so hovers and plates stay visible on light surfaces. The design system's CSS does the same for its solid plates, tracks and hovers (`background-color` mixes of `--white` now mix `--tint`); highlights and sheens in gradients keep `--white`.
+- A new color, `tint`, carries the light-on-dark alpha tints.
+  - 58 files moved from `bg-white/N`, `text-white/N` and `stroke-white/N` to `bg-tint/N`, `text-tint/N` and `stroke-tint/N`.
+  - On Classic `--tint` is white, so nothing changes there; on Pastel it is plum, so hovers and plates stay visible on light surfaces.
+  - The design system's CSS does the same for its solid plates, tracks and hovers: `background-color` mixes of `--white` now mix `--tint`. Highlights and sheens in gradients keep `--white`.
 - The top bar is the business's brand slab, mixed with the canvas and read in light text. On Pastel it keeps Classic's night values inside it (`.kitbar-slab`), so its words and chips keep their contrast on any brand.
 - `SkinPicker` (Foundation): two radio cards with a swatch each, read from fixed `--swatch-*` tokens. Settings › Preferences shows it as "Skins" right after "Agents". The choice saves at once through GuidanceHost with a toast.
 - Before first paint: the root layout's head script stamps `data-skin="pastel"` from the `fm_skin` cookie, on signed-in paths only. GuidanceHost writes the cookie (named for its owner, like `fm_text_size`), keeps the attribute in step with the account and removes it when the signed-in layout unmounts. Sign-out clears the cookie, and the Privacy Policy's cookie list names it.
 - Storybook: a Skin toolbar switch (decorator), plus `Foundation/SkinPicker` stories and a sampler in each skin.
 - Playwright `e2e/skins.spec.ts`: choose Pastel, see the attribute and the changed `--canvas`, reload and keep it, open another project and keep it, and check that a public page has neither.
 - docs/DESIGN.md §7a holds the skins contract and the Pastel palette, and §2's "Dark only" line now names it as the second exception.
-
 - `PRIVACY_UPDATED` moves to Nov 30, 2026, because the cookie list gained `fm_skin` (coordinating session).
 
 ## Decisions
