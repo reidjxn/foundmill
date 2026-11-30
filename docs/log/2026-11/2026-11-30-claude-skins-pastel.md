@@ -18,6 +18,8 @@ supersedes: []
 - Playwright `e2e/skins.spec.ts`: choose Pastel, see the attribute and the changed `--canvas`, reload and keep it, open another project and keep it, and check that a public page has neither.
 - docs/DESIGN.md §7a holds the skins contract and the Pastel palette, and §2's "Dark only" line now names it as the second exception.
 
+- `PRIVACY_UPDATED` moves to Nov 30, 2026, because the cookie list gained `fm_skin` (coordinating session).
+
 ## Decisions
 ### Stored with the person's preferences, not a new table
 - A skin is a per-person preference like the text size, so it is a column on `account_preferences` and travels on the same query, host, cookie and head-script path. A new table would have duplicated all of that.
@@ -38,6 +40,5 @@ supersedes: []
 - A skin must not change structure, so it was removed. Pastel changes color, depth and corners only.
 
 ## Not done
-- `PRIVACY_UPDATED` is unchanged. Adding a cookie name to the list may call for a new date, so the coordinator should confirm it.
 - Classic keeps `--white` in its highlight mixes (the panel edge gradient and sheen). On Pastel those read as soft white light, which is the intent.
 - Merging waits for the launch gate's last round. The pull request is a draft with auto-merge off.
