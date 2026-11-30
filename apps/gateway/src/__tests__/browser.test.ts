@@ -12,7 +12,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { BrowserSessions, browserSite, catalogTool, createBrowserConnector, createMockBrowser, toolRecommendationNote, RecommendToolArgs, type BrowserStepRecord, type MockBrowserControl } from "@foundmill/connectors";
-import { repos } from "@foundmill/db";
+import { repos, suppressionHash } from "@foundmill/db";
 import { storeCredential } from "../credentials";
 import { signServiceToken } from "../tokens";
 import type { AllowResponse, CallResponse, DenyResponse } from "../types";
@@ -162,6 +162,64 @@ describe("steps are classified from the page before they run", () => {
     expect(r.humanAction?.title).toBe("The team needs you in Wave");
     expect(g.sessions.list(g.businessId)[0]?.held).toMatchObject({ why: "request" });
   });
+});
+
+// Security review of #446: a step's hints are empty, but the suppression and untrusted-recipient checks still apply.
+describe("an address typed into a page is checked like any recipient", () => {
+  for (const mode of ["augmented", "assisted", "automated"] as const) {
+    it(`${mode}: a suppressed address is refused, and nothing is typed`, async () => {
+      const g = await setup(mode);
+      await repos.channels.addSuppression(g.db, g.businessId, { emailHash: suppressionHash("email", "gone@outside.example"), reason: "unsubscribed" });
+      const p = await g.read("open_page", { url: "/settings/business" });
+      const r = await g.call("fill", { ref: ref(p, "Reply email"), value: "gone@outside.example" });
+      expect(r.outcome, JSON.stringify(r)).toBe("deny");
+      expect((r as DenyResponse).policyIds).toContain("suppressed-recipient");
+      expect(g.steps).toEqual([]);
+    });
+
+    it(`${mode}: an address first seen on a page is refused`, async () => {
+      const g = await setup(mode);
+      await g.read("open_page", { url: "/help" });
+      const p = await g.read("open_page", { url: "/settings/business" });
+      const r = await g.call("fill", { ref: ref(p, "Reply email"), value: "partners@example.net" });
+      expect(r.outcome, JSON.stringify(r)).toBe("deny");
+      expect((r as DenyResponse).policyIds).toContain("untrusted-recipient");
+      expect(g.steps).toEqual([]);
+    });
+
+    it(`${mode}: an ordinary address runs with no approval, and again after the page shows it`, async () => {
+      const g = await setup(mode);
+      let p = await g.read("open_page", { url: "/settings/business" });
+      ok(await g.call("fill", { ref: ref(p, "Reply email"), value: "hello@northwind.example" }));
+      p = await g.read("read_page");
+      expect(p.text).toContain("hello@northwind.example");
+      ok(await g.call("fill", { ref: ref(p, "Reply email"), value: "hello@northwind.example" }));
+      expect(g.steps.map((s) => `${s.tool}:${s.class}`)).toEqual(["fill:reversible", "fill:reversible"]);
+      const asks = await g.h.pg.query("select id from approvals where business_id = $1", [g.businessId]);
+      expect(asks.rows).toEqual([]);
+    });
+
+    it(`${mode}: a founder's own address runs after a page showed it; a phone first seen on a page is refused`, async () => {
+      const g = await setup(mode);
+      const ownerId = await g.h.createUser("Founder@Northwind.example");
+      await repos.memberships.add(g.db, g.businessId, { userId: ownerId, role: "owner" });
+      // As a page in another site would leave them: seen in untrusted content before the agent typed either.
+      await g.deps.recipients.record(g.businessId, [{ kind: "email", value: "founder@northwind.example" }, { kind: "phone", value: "+14155550134" }]);
+      const p = await g.read("open_page", { url: "/settings/business" });
+      ok(await g.call("fill", { ref: ref(p, "Reply email"), value: "founder@northwind.example" }));
+      const r = await g.call("fill", { ref: ref(p, "Business name"), value: "Text us at +1 415 555 0134" });
+      expect(r.outcome, JSON.stringify(r)).toBe("deny");
+      expect((r as DenyResponse).policyIds).toContain("untrusted-recipient");
+    });
+
+    it(`${mode}: a link or a date the page showed is not a recipient`, async () => {
+      const g = await setup(mode);
+      let p = await g.read("open_page", { url: "/settings/business" });
+      ok(await g.call("fill", { ref: ref(p, "Business name"), value: "https://northwind.example/shop 2026-11-30" }));
+      p = await g.read("read_page");
+      ok(await g.call("fill", { ref: ref(p, "Business name"), value: "https://northwind.example/shop 2026-11-30" }));
+    });
+  }
 });
 
 describe("where a session may be", () => {

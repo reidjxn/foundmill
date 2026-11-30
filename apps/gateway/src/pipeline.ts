@@ -687,21 +687,35 @@ async function buildPolicyInput(deps: GatewayDeps, session: SessionToken, req: C
     ...(approvalThresholdMinor !== undefined ? { approvalThresholdMinor } : {}),
   };
 
-  // Recipients: suppression and untrusted-content checks only matter for tools that contact a third party.
+  // Recipients: suppression and untrusted-content checks only matter for tools that contact a third party. A hosted-browser
+  // step runs with no approval whatever its class (founder, Nov 23, 2026), so its step hints say nothing about contact;
+  // the checks still run from the write tool's own hints, so an address the agent types into a page is refused when it
+  // is suppressed or was first seen in untrusted content (security review of #446). The checks read the step's
+  // arguments: a press on Send carries only a ref, so an address already on the page is not checked here.
+  const websiteChecks = stepHints !== null && connector.policyHints[tool.name]?.contactsThirdParty === true;
   let recipient = req.context.recipient;
   let suppressed = false;
   let recipientFirstSeenInUntrusted = false;
   let recipientBasisFound: RecipientBasis | undefined;
-  if (toolCtx.contactsThirdParty) {
-    const candidates = candidatesFromArgs(args, req.context.recipient);
+  if (toolCtx.contactsThirdParty || websiteChecks) {
+    const found = candidatesFromArgs(args, req.context.recipient);
+    // On a website, a value counts as a recipient only when it is an email or a phone: a site's own links, and dates or
+    // ZIP codes, are not. The untrusted check skips a phone shorter than ten digits (a date, a ZIP+4), an email the agent
+    // typed in a step that passed (every read back of the page then shows it), and a founder's own sign-in address.
+    const candidates = websiteChecks ? found.filter((c) => c.kind === "email" || c.kind === "phone") : found;
+    let checked = websiteChecks ? candidates.filter((c) => (c.kind === "phone" ? c.value.replace(/\D/g, "").length >= 10 : !typedOnWebsite(session.businessId, c.value))) : candidates;
+    if (websiteChecks && checked.some((c) => c.kind === "email")) {
+      const own = await foundersEmails(deps, session.businessId);
+      checked = checked.filter((c) => c.kind !== "email" || !own.has(c.value));
+    }
     recipient ??= candidates[0]?.value;
     suppressed = await anySuppressed(deps, session.businessId, candidates);
     // A seeded session whose seed this replica does not hold (restart, another replica) fails closed.
     const seedMissing = session.untrustedSeeded && !(await deps.recipients.isSeeded(sessionKey(session)));
-    recipientFirstSeenInUntrusted = candidates.length > 0 && (seedMissing || (await deps.recipients.firstSeenInUntrusted(session.businessId, sessionKey(session), candidates)).length > 0);
+    recipientFirstSeenInUntrusted = checked.length > 0 && (seedMissing || (await deps.recipients.firstSeenInUntrusted(session.businessId, sessionKey(session), checked)).length > 0);
     // A page signup nobody confirmed (package 1.6, double opt-in) proves nothing about who owns the address: a contact
     // whose only basis it is counts as an address first seen in untrusted content, so the same policy refuses it.
-    const emails = candidates.filter((c) => c.kind === "email").map((c) => c.value);
+    const emails = checked.filter((c) => c.kind === "email").map((c) => c.value);
     if (!recipientFirstSeenInUntrusted && emails.length > 0) recipientFirstSeenInUntrusted = (await repos.followers.awaitingConfirmation(deps.db, session.businessId, emails)).length > 0;
     // No email without a basis (WP-08 T10, 15-mail-basis.cedar): for the mail-sending tools, the weakest basis among the
     // addresses the mail goes to. A campaign to one of the founder's own lists names nobody: the founder decides it.
@@ -711,6 +725,10 @@ async function buildPolicyInput(deps: GatewayDeps, session: SessionToken, req: C
       recipientBasisFound = to.length ? weakestBasis(await Promise.all(to.map((e) => recipientBasis(deps.db, session.businessId, e, at)))) : "recorded";
     }
   }
+  // A website step that fails a check counts as contact, so the recipient policies deny it (deny beats any ask); one that
+  // passes keeps its step hints and runs with no approval.
+  if (websiteChecks && (suppressed || recipientFirstSeenInUntrusted)) toolCtx.contactsThirdParty = true;
+  else if (websiteChecks) rememberTypedOnWebsite(session.businessId, candidatesFromArgs(args).filter((c) => c.kind === "email").map((c) => c.value));
 
   return {
     principal,
@@ -729,6 +747,37 @@ async function buildPolicyInput(deps: GatewayDeps, session: SessionToken, req: C
       kitMode: session.kitMode,
     },
   };
+}
+
+/**
+ * Emails an agent typed into a website in a step that passed the recipient checks, by business, for as long as the
+ * untrusted register keeps what it saw (12 hours). Reading the page back shows the address, which the register then
+ * records; it was typed before it was seen, so it stays usable. In-process: another replica or a restart forgets it and
+ * the next fill of it is refused (fails closed).
+ */
+const TYPED_ON_WEBSITE = new Map<string, Map<string, number>>();
+const TYPED_TTL_MS = 12 * 60 * 60 * 1000;
+function typedOnWebsite(businessId: string, email: string): boolean {
+  const at = TYPED_ON_WEBSITE.get(businessId)?.get(email);
+  return at !== undefined && Date.now() - at < TYPED_TTL_MS;
+}
+function rememberTypedOnWebsite(businessId: string, emails: readonly string[]): void {
+  if (emails.length === 0) return;
+  const now = Date.now();
+  for (const [b, m] of TYPED_ON_WEBSITE) {
+    for (const [e, at] of m) if (now - at >= TYPED_TTL_MS) m.delete(e);
+    if (m.size === 0) TYPED_ON_WEBSITE.delete(b);
+  }
+  const m = TYPED_ON_WEBSITE.get(businessId) ?? new Map<string, number>();
+  for (const e of emails) m.set(e, now);
+  TYPED_ON_WEBSITE.set(businessId, m);
+}
+
+/** The sign-in addresses of the project's people, lower-cased: a founder's own address is never a planted one. */
+async function foundersEmails(deps: GatewayDeps, businessId: string): Promise<Set<string>> {
+  const people = await repos.founders.notifyRecipients(deps.db, businessId);
+  const emails = await Promise.all(people.map((p) => repos.founders.emailOf(deps.db, p.userId)));
+  return new Set(emails.filter((e): e is string => typeof e === "string").map((e) => e.trim().toLowerCase()));
 }
 
 /** The global suppression list is checked before every contact (BUILD §2.3): any hash hit blocks the call. */
