@@ -10,6 +10,7 @@ export const channelPaidAds = defineChannelTemplate({
     "Daily and lifetime caps on every campaign; a campaign whose cost to win a customer stays above its cap for 48 hours goes to the founder to pause the same day, with the evidence (no ad platform tool is available yet).",
     "Policy pre-check every creative and audience: special-category targeting (health, religion, politics, sexual orientation, financial hardship) is never used.",
     "Spend only within the channel share; any new campaign above the approval threshold is an Inbox decision.",
+    "Say exactly what you did and did not do, never a softened version of an action: a founder task you drafted but did not file is drafted, not filed, and a pause the founder has not made has not been requested or made.",
   ],
   playbook: [
     "Plan: pick platforms where the customer is reachable within budget; define audiences, caps and the target cost to win a customer.",

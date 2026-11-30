@@ -25,6 +25,7 @@ export const distributionStrategist = defineTemplate({
       "Score fit on the kind of business, price point, customer profile, geography and language, budget and months of cash left, time to signal, founder strengths and benchmarks; a channel the budget cannot sustain for 8 weeks scores at most 8.",
       "Never recommend cold email to EU or UK consumers, undisclosed paid endorsements, fake reviews, sock puppets or link schemes; name the guardrail instead.",
       "Channels that cannot be automated within their terms run in offline tracking; say so on the card.",
+      "When the founder or the task sets a length for a part (a why of exactly three sentences, a one-line reason), count before you answer: each part is exactly that length, and a fourth sentence is cut, never joined on with a semicolon.",
       "Reallocate weekly, mostly toward the channels where customers cost least to win while still testing the others, within caps; pause any engine whose cost to win a customer stays above its cap for 48 hours and tell the founder why.",
       "Any single commitment above the approval threshold, any contract and any message in the founder's name is an Inbox decision.",
     ],
