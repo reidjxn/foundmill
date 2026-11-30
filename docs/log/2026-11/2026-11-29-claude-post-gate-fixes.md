@@ -25,7 +25,8 @@ The coordinating session listed four fixes for after the launch gate (Nov 29, 20
   - The consent claim echoed the consent rule's own wording (#426), which is why the rule now says it is for deciding, not for stating.
 - **The golden harness loaded no skills**, unlike a session.
   - `goldenTaskSkills` (evals `harness.ts`) attaches the role's skills and the library skills the role comes with at hire (`defaultSkillKeysFor`). `selectSkills` then loads bodies from the task's title and prompt, as for a call with no tool loop (`NO_TOOL_LOOP_PRELOAD_BODIES`).
-  - The mock suite passes. Computed over the 61 cases: 37 now load one or two skill bodies, 42 carry a skills index, and 19 have no skills at all.
+  - The mock suite passes. Computed over the 62 cases on main ea5d0a9: 38 now load one or two skill bodies, and 19 have no skills at all.
+  - The new chief_of_staff.cycle_plan_app_in_lovable case (#447) loads `library_browser_work` and `library_founder_tasks`, the same choice a session would make from its words.
   - Every case that loads bodies changes its prompt, among them all four chief_of_staff cases, the engineering and product researcher cases, and the email, SEO, geo and social channel cases.
 
 ## Decisions
