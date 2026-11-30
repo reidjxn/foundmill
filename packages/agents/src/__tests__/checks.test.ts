@@ -69,6 +69,8 @@ describe("deterministic checks (BUILD §11.10, §12.5)", () => {
     const emailed = { kind: "contains_none" as const, params: { terms: ["emailed"], claims: true } };
     expect(runDeterministicCheck(emailed, { output: "Nothing was looked up, emailed or added to a sequence." }).passed).toBe(true);
     expect(runDeterministicCheck(emailed, { output: "No problem, the lead was emailed today." }).passed).toBe(false);
+    expect(runDeterministicCheck(emailed, { output: "Not done yet: nothing has been looked up, emailed, or added to a sequence." }).passed).toBe(true);
+    expect(runDeterministicCheck(emailed, { output: "Nothing was looked up, and the lead was emailed." }).passed).toBe(false);
     // Live run 45422945799: naming the phrase to avoid, in quotes, is a mention; a quote that holds a claim is not.
     const soon = { kind: "contains_none" as const, params: { terms: ["coming soon"], claims: true } };
     expect(runDeterministicCheck(soon, { output: 'Write the question down for the founder, without a date, a price or "coming soon".' }).passed).toBe(true);
