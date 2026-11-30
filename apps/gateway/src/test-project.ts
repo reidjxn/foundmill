@@ -1,5 +1,5 @@
 /**
- * Test projects (0177 `is_test`; Launch S32): the production journey test's projects run as real ones, so the gateway
+ * Test projects (0178 `is_test`; Launch S32): the production journey test's projects run as real ones, so the gateway
  * is what keeps them from reaching anyone we do not own. A call from a test project that contacts a third party goes
  * through only when every recipient in its arguments is an email address at one of TEST_OUTBOUND_DOMAINS; a call that
  * names nobody (a post to an account, a campaign to a list), or names a phone number or a link, is refused. The agent is

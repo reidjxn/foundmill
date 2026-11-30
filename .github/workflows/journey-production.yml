@@ -1,7 +1,7 @@
 # The production journey (Launch S32): a new founder's whole first path on foundmill.com, as the test account, in one
 # Playwright spec (apps/web/e2e/founder-journey.spec.ts, apps/web/playwright.production.config.ts): sign in, shape an
 # idea, take charge, approve the plan, publish the page, one round of work, and the first real outcome (the page live,
-# read signed out). The project is a test project (0177 `is_test`: counted nowhere; the gateway sends nothing from it
+# read signed out). The project is a test project (0178 `is_test`: counted nowhere; the gateway sends nothing from it
 # outside TEST_OUTBOUND_DOMAINS) and is archived at the end.
 #
 # Only by hand, and only by the founder: they open https://foundmill.com/login, enter the test address, pass the bot

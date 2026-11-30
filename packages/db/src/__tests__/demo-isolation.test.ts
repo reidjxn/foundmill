@@ -16,7 +16,7 @@ import { AS_OF, buildMetricsFixture } from "./metrics-fixture";
 
 let withDemo: TestHarness;
 let without: TestHarness;
-/** The same fixture with the demo project turned into a test project (0177 `is_test`): real behavior, counted nowhere. */
+/** The same fixture with the demo project turned into a test project (0178 `is_test`): real behavior, counted nowhere. */
 let withTest: TestHarness;
 
 beforeAll(async () => {
@@ -70,7 +70,7 @@ describe("demo isolation", () => {
   }
 });
 
-describe("test projects (0177)", () => {
+describe("test projects (0178)", () => {
   // The honesty counts keep a test project in (a fabricated row there is a bug too), and the project totals count every row.
   const counted = (f: MetricFacts) => ({ ...stripDemoCounts(f), honesty: null });
 

@@ -242,7 +242,7 @@ export async function commitIdea(db: Db, temporal: TemporalService, userId: stri
       createdBy: userId,
       glossary: {},
       currency,
-      // The production journey test's account (TEST_USER_IDS): its project counts nowhere (0177).
+      // The production journey test's account (TEST_USER_IDS): its project counts nowhere (0178).
       isTest: parseOperatorIds(deps.env?.TEST_USER_IDS).has(userId.toLowerCase()),
     });
     const businessId = business.id;

@@ -9,7 +9,7 @@ supersedes: []
 - `apps/web/e2e/founder-journey.spec.ts`: one spec walks a new founder's first path on one project. It signs in, takes the idea as written, takes charge, and waits for the plan, page and build notes.
 - It then approves the plan, publishes the page, presses Continue once, opens `/p/<slug>` signed out at 390 px and reads "Your page went live" on Today. Before this, each step had its own spec on its own project.
 - The same spec runs on production with `JOURNEY_TARGET=production`. The run uses `apps/web/playwright.production.config.ts` and `.github/workflows/journey-production.yml`, which is hand-dispatched only and sits under the live-eval daily cap.
-- Migration 0177: `businesses.is_test`. The api sets it at Take charge for an account in `TEST_USER_IDS`. `real_businesses` and every count in `repos.metrics` leave it out, the north star included.
+- Migration 0178: `businesses.is_test`. The api sets it at Take charge for an account in `TEST_USER_IDS`. `real_businesses` and every count in `repos.metrics` leave it out, the north star included.
 - The gateway refuses any call from a test project that contacts a third party, unless every recipient is an email at `TEST_OUTBOUND_DOMAINS` (`apps/gateway/src/test-project.ts`, policy id `test-project`, "Not sent: test project").
 - docs/DEPLOY.md: "The production journey", the founder's setup and how to start each run. `.env.example` gains the two variables.
 

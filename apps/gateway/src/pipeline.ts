@@ -88,7 +88,7 @@ export interface GatewayDeps {
    * Unset (tests that do not exercise the rule): mock connectors answer for every business, as in development.
    */
   appEnv?: string;
-  /** TEST_OUTBOUND_DOMAINS: the only email domains a test project (0177 `is_test`) may contact. Unset: none. */
+  /** TEST_OUTBOUND_DOMAINS: the only email domains a test project (0178 `is_test`) may contact. Unset: none. */
   testOutboundDomains?: readonly string[];
   rateLimits: RateLimitStore;
   /** Recipients first seen in untrusted content, shared by every session of a business (Redis in staging and production). */
@@ -470,7 +470,7 @@ export async function executeToolCall(deps: GatewayDeps, session: SessionToken, 
   const decideAndRun = async (): Promise<ToolCallResult> => {
     // 5. Cedar input.
     const policyInput = await buildPolicyInput(deps, session, req, loaded, args);
-    // A test project (0177) contacts only addresses we own, before Cedar and before anyone is asked (src/test-project.ts).
+    // A test project (0178) contacts only addresses we own, before Cedar and before anyone is asked (src/test-project.ts).
     // Only a mail-sending tool's typed recipient fields count (an address padded into another argument proves nothing),
     // so every other tool that contacts someone is refused; the tool's static hints count too, since a hosted-browser
     // step's class can clear them.

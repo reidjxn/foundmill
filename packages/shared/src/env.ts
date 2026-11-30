@@ -359,11 +359,11 @@ const Env = z.object({
   OPERATOR_USER_IDS: z.string().optional(),
   /**
    * apps/api: the production journey test's account ids, comma-separated (docs/DEPLOY.md "The production journey"). A
-   * project one of them takes charge of is a test project (0177 `is_test`). Unset means none.
+   * project one of them takes charge of is a test project (0178 `is_test`). Unset means none.
    */
   TEST_USER_IDS: z.string().optional(),
   /**
-   * gateway: the email domains a test project (0177 `is_test`) may contact, comma-separated (e.g. `foundmill.com`).
+   * gateway: the email domains a test project (0178 `is_test`) may contact, comma-separated (e.g. `foundmill.com`).
    * Anything else a test project's agent would email, invite or post to is refused as "not sent: test project". Unset
    * means a test project contacts nobody.
    */

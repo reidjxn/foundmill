@@ -81,7 +81,7 @@ export async function sendBookingMail(deps: GatewayDeps, input: BookingMailReque
   const email = booking.customerEmail.trim().toLowerCase();
   const emailHash = suppressionHashOfEmail(email);
   if (await repos.channels.isSuppressed(deps.db, input.businessId, { emailHash })) return notSent("suppressed");
-  // A test project (0177) writes only to addresses we own: anyone else is answered as a suppressed address.
+  // A test project (0178) writes only to addresses we own: anyone else is answered as a suppressed address.
   if (testProjectMailRefused(business, email, deps.testOutboundDomains)) return notSent("suppressed");
 
   // 4. The project's address, kept once chosen.

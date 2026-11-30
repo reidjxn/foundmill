@@ -1,5 +1,5 @@
 /**
- * Test projects (0177 `is_test`; Launch S32): a test project's agent contacts only addresses at TEST_OUTBOUND_DOMAINS.
+ * Test projects (0178 `is_test`; Launch S32): a test project's agent contacts only addresses at TEST_OUTBOUND_DOMAINS.
  * Anything else that contacts a third party is refused before Cedar and before anyone is asked, with "Not sent: test
  * project", and nothing reaches the vendor. A project that is not a test project is unchanged.
  */

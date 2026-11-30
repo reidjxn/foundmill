@@ -1,7 +1,7 @@
 /**
  * The nightly numbers (WP-02 T10; A8-08, A8-06, FR-10): funnel, north star, retention, agent work and honesty, as
  * counts across projects, never ids or names. Every count is over projects with `is_demo = false` and `is_test = false`
- * (0177: the production journey test's projects; the honesty counts below keep them in, since a fabricated row there is a
+ * (0178: the production journey test's projects; the honesty counts below keep them in, since a fabricated row there is a
  * bug too); "outside" figures
  * (and the north star, as A8-08 wrote it) also leave out Foundmill's own house project. Read with the service role.
  *

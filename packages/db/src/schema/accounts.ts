@@ -253,7 +253,7 @@ export const businesses = pgTable(
      */
     isDemo: boolean("is_demo").notNull().default(false),
     /**
-     * 0177 — a test project (the production journey test): behaves as a real one but is left out of every count of real
+     * 0178 — a test project (the production journey test): behaves as a real one but is left out of every count of real
      * projects, and the gateway sends nothing from it outside TEST_OUTBOUND_DOMAINS. Set at Take charge by the api only.
      */
     isTest: boolean("is_test").notNull().default(false),

@@ -1,5 +1,5 @@
 /**
- * Test projects (0177; Launch S32): Take charge marks the project `is_test` only for an account in TEST_USER_IDS, the
+ * Test projects (0178; Launch S32): Take charge marks the project `is_test` only for an account in TEST_USER_IDS, the
  * production journey test's account. Everyone else's project is a real one, and nothing a founder sends can set it.
  */
 import { repos } from "@foundmill/db";

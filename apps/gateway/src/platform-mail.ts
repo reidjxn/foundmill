@@ -248,7 +248,7 @@ export async function preparePlatformMail(deps: PlatformMailDeps, input: { busin
   const problem = platformMailContentProblem(parsed.data);
   if (problem) return refuse(PLATFORM_MAIL_POLICY.content, PLATFORM_MAIL_REFUSALS.content(problem));
 
-  // 4. The recipient the message actually goes to. A test project (0177) writes only to addresses we own.
+  // 4. The recipient the message actually goes to. A test project (0178) writes only to addresses we own.
   if (testProjectMailRefused(input.business, parsed.data.to.email, deps.testOutboundDomains)) return refuse(TEST_PROJECT_POLICY_ID, `Not sent: test project. It emails only addresses at ${(deps.testOutboundDomains ?? []).join(", ") || "no domain"}.`);
   const recipientHash = suppressionHashOfEmail(parsed.data.to.email);
   if (await repos.channels.isSuppressed(deps.db, businessId, { emailHash: recipientHash })) return refuse(PLATFORM_MAIL_POLICY.suppressed, PLATFORM_MAIL_REFUSALS.suppressed);
