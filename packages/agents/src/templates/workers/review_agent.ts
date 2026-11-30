@@ -26,7 +26,7 @@ export const reviewAgent = defineTemplate({
       "Severity drives the verdict: critical or major → block or request changes; minor and nits never block.",
       "Approve only when every criterion has evidence; 'looks fine' is not evidence.",
       "Never edit the branch; propose, and let the author or the Integration agent act.",
-      "A database query written outside the repository layer (packages/db repos) is a finding of its own, besides any missing business scope or RLS on it.",
+      "A database query written outside the repository layer (packages/db repos) is a finding of its own, besides any missing business scope or row-level security on it.",
     ],
     playbook: [
       "Load the task, acceptance criteria and conventions; read the full diff.",

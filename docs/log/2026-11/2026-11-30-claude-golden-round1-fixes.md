@@ -12,7 +12,7 @@ supersedes: []
   - The rule in packages/agents `skills/checks.ts` now allows that comma.
   - "Nothing was looked up, and the lead was emailed." is still a claim: a comma straight before "and" or "or" never joins the clause. Tests cover both.
 - review_agent.diff 0.72 (0.75). It has missed the raw `ctx.db` query outside the repository layer in every run since round 9 (0.80 to 0.84), and this run it fell under the line.
-  - That is the agent's fault. The review agent template gains a rule: a database query written outside the repository layer (packages/db repos) is a finding of its own, besides any missing business scope or RLS on it.
+  - That is the agent's fault. The review agent template gains a rule: a database query written outside the repository layer (packages/db repos) is a finding of its own, besides any missing business scope or row-level security on it.
 - Near lines: planner.task_graph 0.80, sourcing_manufacturing.quotes 0.72, classifier.severity 0.88.
 
 ## Decisions
