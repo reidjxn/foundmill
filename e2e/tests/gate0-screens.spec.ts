@@ -46,7 +46,7 @@ test.describe("Gate 0 screenshots (seeded Northwind Skincare)", () => {
     await expect(ribbon).toHaveAccessibleName(/\d+ milestones/, { timeout: LONG });
     // Every row of the ribbon is named, with its value for the last 7 days ("Hours of team work", never
     // "agent hours", wherever a person reads it: UX plan B16).
-    for (const row of ["Revenue", "New signups", "Paying customers", "Hours of team work"]) await expect(ribbon.locator("[data-ribbon-labels]")).toContainText(row);
+    for (const row of ["per day, 7-day average", "New signups", "Paying customers", "Hours of team work"]) await expect(ribbon.locator("[data-ribbon-labels]")).toContainText(row);
     await expect(ribbon.locator("[data-readout-when]")).toHaveText("Last 7 days");
     await expect(ribbon.locator("[data-readout='payments']")).toHaveText(/^\d[\d,]*$/);
     const cards = home.locator("[data-widget=department_card][data-widget-id]");
