@@ -132,6 +132,8 @@ export const EVENT_WALLS = {
   "update.sent": { sections: ["distribution"] },
   // Foundmill emailed one of the business's people about a waiting note: ids only, like push.sent.
   "notify.email_sent": { sections: ["settings"] },
+  // Foundmill emailed its operator about the platform (Launch S31), recorded on the house project.
+  "operator.alert_sent": { sections: ["settings"] },
   // The return loop: one founder's own sessions and the emails sent to them. Metrics only; Settings readers alone.
   "founder.session_started": { sections: ["settings"] },
   // A milestone shown on the project's page or taken off it (0089): its id, key and public addresses.

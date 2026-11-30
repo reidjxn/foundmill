@@ -8,9 +8,12 @@
  * the same, so the procedure cannot be used to probe who exists. Limited per person per day in the shared store.
  *
  * operator.reports.* — the platform's review queue, for the accounts in `OPERATOR_USER_IDS` only (`operatorProcedure`).
+ * operator.monitor — the launch monitor (Launch S31, /operator/monitor): sign-ups, projects, the north star, session
+ * problems, platform spend (Estimate), and this api's view of the platform key and the spend alert. Operator only.
  */
 import { REPORT_RESOLUTIONS } from "@foundmill/shared/reports";
 import { repos } from "@foundmill/db";
+import { platformBillingRefusal } from "@foundmill/models";
 import { z } from "zod";
 import { fileReport, ReportInput } from "../services/reports";
 import { Id, operatorProcedure, protectedProcedure, publicProcedure, router } from "../trpc";
@@ -33,6 +36,11 @@ export const reportRouter = router({
 });
 
 export const operatorRouter = router({
+  monitor: operatorProcedure.query(async ({ ctx }) => ({
+    ...(await repos.operatorMonitor.snapshot(ctx.db)),
+    modelBilling: platformBillingRefusal(),
+    spendAlertUsd: ctx.env.PLATFORM_SPEND_ALERT_USD ?? null,
+  })),
   reports: router({
     /** Open reports, oldest first, each with when it is due, the names, the message as it reads now and the pattern. */
     list: operatorProcedure

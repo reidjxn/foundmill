@@ -368,6 +368,11 @@ const Env = z.object({
    * means a test project contacts nobody.
    */
   TEST_OUTBOUND_DOMAINS: z.string().optional(),
+  /**
+   * apps/api: today's platform model spend (UTC day, US dollars, an Estimate from our own metering) above which the
+   * operator is emailed, at most once an hour (Launch S31). Unset: no spend alert.
+   */
+  PLATFORM_SPEND_ALERT_USD: z.coerce.number().positive().optional(),
   /** Seed data volume multiplier (1 = the full two years of history). */
   SEED_VOLUME_SCALE: z.coerce.number().positive().optional(),
   /**

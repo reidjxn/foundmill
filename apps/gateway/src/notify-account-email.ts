@@ -16,6 +16,10 @@
  * is refused elsewhere (`simulated`), so a simulated send is never recorded as the email on staging or production; the
  * orchestrator sets `notified_at`. No audit row (there is no project) and no event. The address never reaches a log line.
  *
+ * `operator_alert` (Launch S31): the api's alert check, to the operator only, about the platform (a billing refusal on
+ * the platform key, spend over PLATFORM_SPEND_ALERT_USD, stuck worker queues). Numbers only in the request; once an hour
+ * per kind (`pn:op-alert:<kind>`) instead of once per row; no per-address count and no wait for the projects' room.
+ *
  * `continue_link` (WP-03 T3): the link a person asked for from a small screen, to open a desktop-only page on a
  * computer. Only the api asks, with the signed-in person's own id and a path; step 2 is instead `isContinuePath` again
  * (in the request's schema, so a bad path is refused before any count) and the link is `APP_URL + path`. No once-marker
@@ -37,6 +41,8 @@ import {
   PLATFORM_MAIL_SECRET_MIN_LENGTH,
   platformMailAddress,
   waitlistAdmittedEmail,
+  OPERATOR_ALERT_KINDS,
+  operatorAlertEmail,
   type AccountEmailKind,
   type NotifyEmailNotSent,
 } from "@foundmill/shared";
@@ -50,13 +56,28 @@ import { DAY_MS } from "./rate-limit";
 export const AccountEmailRequest = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("waitlist_admitted"), userId: z.guid(), data: z.strictObject({ waitlistEntryId: z.guid() }) }),
   z.strictObject({ kind: z.literal("continue_link"), userId: z.guid(), data: z.strictObject({ path: z.string().refine(isContinuePath) }) }),
+  z.strictObject({
+    kind: z.literal("operator_alert"),
+    userId: z.guid(),
+    data: z.strictObject({
+      alert: z.enum(OPERATOR_ALERT_KINDS),
+      count: z.number().int().min(0).max(1_000_000).optional(),
+      usd: z.number().min(0).max(10_000_000).optional(),
+      thresholdUsd: z.number().min(0).max(10_000_000).optional(),
+      minutes: z.number().int().min(0).max(100_000).optional(),
+    }),
+  }),
 ]);
 export type AccountEmailRequest = z.infer<typeof AccountEmailRequest>;
 
 export const isAccountEmailKind = (kind: unknown): kind is AccountEmailKind => typeof kind === "string" && (ACCOUNT_EMAIL_KINDS as readonly string[]).includes(kind);
 
 /** Who may ask for each kind: the orchestrator's sweep for the waitlist, the api (a person's press) for a link. */
-export const ACCOUNT_EMAIL_SERVICE: Readonly<Record<AccountEmailKind, string>> = { waitlist_admitted: "orchestrator", continue_link: "api" };
+export const ACCOUNT_EMAIL_SERVICE: Readonly<Record<AccountEmailKind, string>> = { waitlist_admitted: "orchestrator", continue_link: "api", operator_alert: "api" };
+
+/** An operator alert goes at most once an hour per kind, across every replica. */
+export const OPERATOR_ALERT_EVERY_MS = 60 * 60 * 1000;
+export const operatorAlertKey = (alert: string): string => `pn:op-alert:${alert}`;
 
 /** The day's count of links one person asked for (`continue_link`). */
 export const notifyAccountLinkDayKey = (userId: string): string => `pn:acct-link:${userId.toLowerCase()}:day`;
@@ -70,6 +91,8 @@ export async function sendAccountEmail(deps: GatewayDeps, input: AccountEmailReq
   const now = deps.now?.() ?? new Date();
   const config = deps.platformMail;
   const rowId = input.kind === "waitlist_admitted" ? input.data.waitlistEntryId : null;
+  // The api sends it only to its own OPERATOR_USER_IDS (the one operator); words carry numbers, never free text.
+  const alert = input.kind === "operator_alert" ? input.data : null;
   const notSent = (reason: NotifyEmailNotSent): NotifyEmailResponse => {
     deps.log.info({ kind: input.kind, rowId, reason }, "account email not sent");
     return { sent: false, reason, message: NOTIFY_EMAIL_REFUSALS[reason] };
@@ -100,11 +123,17 @@ export async function sendAccountEmail(deps: GatewayDeps, input: AccountEmailReq
   // The nil business: only platform-scope rows can match.
   if (await repos.channels.isSuppressed(deps.db, NIL_ID, { emailHash })) return notSent("suppressed");
   const offUrl = invitationsOffUrl(config.unsubscribeBase, invitationsOffToken(secret, emailHash), "joining");
-  const words = input.kind === "continue_link" ? continueLinkEmail({ appName: APP_NAME, link: `${appUrl}${input.data.path}`, offLink: offUrl }) : waitlistAdmittedEmail({ appName: APP_NAME, cardName, link: `${appUrl}/start`, offLink: offUrl });
+  const words =
+    input.kind === "continue_link"
+      ? continueLinkEmail({ appName: APP_NAME, link: `${appUrl}${input.data.path}`, offLink: offUrl })
+      : alert
+        ? operatorAlertEmail({ appName: APP_NAME, alert: alert.alert, facts: alert, link: `${appUrl}/operator/monitor`, offLink: offUrl })
+        : waitlistAdmittedEmail({ appName: APP_NAME, cardName, link: `${appUrl}/start`, offLink: offUrl });
 
   // 4. Once, then the counts, shared by every replica.
   const shared = () => devStack || deps.rateLimits.durable === true;
-  const itemKey = rowId ? notifyAccountItemKey(input.kind, rowId) : null;
+  const itemKey = rowId ? notifyAccountItemKey(input.kind, rowId) : alert ? operatorAlertKey(alert.alert) : null;
+  const itemTtl = alert ? OPERATOR_ALERT_EVERY_MS : NOTIFY_ITEM_MARKER_MS;
   let marked = false;
   const counted: string[] = [];
   const release = async () => {
@@ -117,14 +146,15 @@ export async function sendAccountEmail(deps: GatewayDeps, input: AccountEmailReq
   if (!deps.rateLimits.claim || !deps.rateLimits.count) {
     if (!devStack) return notSent("store");
   } else {
-    if (itemKey) marked = await deps.rateLimits.claim(itemKey, NOTIFY_ITEM_MARKER_MS, now.getTime());
+    if (itemKey) marked = await deps.rateLimits.claim(itemKey, itemTtl, now.getTime());
     if (!shared()) {
       await release();
       return notSent("store");
     }
     if (itemKey && !marked) return notSent("already_sent");
     const projectMail = await deps.rateLimits.count(PLATFORM_MAIL_CEILING_KEY, DAY_MS, now.getTime());
-    if (projectMail > config.ceiling * NOTIFY_PROJECT_MAIL_HEADROOM) {
+    // An alert matters most on a busy day: it never waits for the projects' room.
+    if (!alert && projectMail > config.ceiling * NOTIFY_PROJECT_MAIL_HEADROOM) {
       await release();
       return notSent("busy");
     }
@@ -134,7 +164,8 @@ export async function sendAccountEmail(deps: GatewayDeps, input: AccountEmailReq
     ...(input.kind === "continue_link" ? [[notifyAccountLinkDayKey(input.userId), NOTIFY_PER_PERSON_PER_DAY, "per_person"] as [string, number, NotifyEmailNotSent]] : []),
     // A continue link goes only to the account's own address and has its own per-person cap above, so it stays out of
     // the per-address count invitations and the waitlist email share: pressing it must not use up an invitation's room.
-    ...(input.kind === "continue_link" ? [] : [[notifyAddressDayKey(secret, email), NOTIFY_PER_PERSON_PER_DAY, "per_address"] as [string, number, NotifyEmailNotSent]]),
+    // An operator alert (Launch S31) stays out too: its own once-an-hour marker per kind is its limit.
+    ...(input.kind !== "waitlist_admitted" ? [] : [[notifyAddressDayKey(secret, email), NOTIFY_PER_PERSON_PER_DAY, "per_address"] as [string, number, NotifyEmailNotSent]]),
     [PLATFORM_NOTIFY_CEILING_KEY, ceiling, "ceiling"],
   ];
   for (const [key, cap, reason] of caps) {

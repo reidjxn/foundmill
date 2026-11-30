@@ -484,6 +484,7 @@ export const EVENT_TYPES = [
   "push.sent",
   "mail.sent",
   "notify.email_sent",
+  "operator.alert_sent",
   "team_call.started", "team_call.ended",
   "founder.session_started",
   "profile.published", "profile.unpublished",
@@ -681,7 +682,15 @@ export const ACCOUNT_SAFETY_EMAIL_KINDS = ["founder_notice"] as const;
  * no preference holds it and it never uses up the person's own three a day; it counts toward three a day per address
  * and Foundmill's daily ceiling, and an address suppressed platform-wide is never mailed.
  */
-export const ACCOUNT_EMAIL_KINDS = ["waitlist_admitted", "continue_link"] as const;
+export const ACCOUNT_EMAIL_KINDS = ["waitlist_admitted", "continue_link", "operator_alert"] as const;
+/**
+ * What an `operator_alert` email is about (Launch S31): the api's alert check sends it to the operator (OPERATOR_USER_IDS)
+ * at most once an hour per kind. `model_billing`: Anthropic refused to bill a call on the platform key; `platform_spend`:
+ * today's platform model spend passed PLATFORM_SPEND_ALERT_USD; `worker_queues`: the orchestrator's queues have been stuck
+ * for 15 minutes.
+ */
+export const OPERATOR_ALERT_KINDS = ["model_billing", "platform_spend", "worker_queues"] as const;
+export type OperatorAlertKind = (typeof OPERATOR_ALERT_KINDS)[number];
 export type AccountEmailKind = (typeof ACCOUNT_EMAIL_KINDS)[number];
 export type AccountSafetyEmailKind = (typeof ACCOUNT_SAFETY_EMAIL_KINDS)[number];
 /** What a founder notice is about: a founder's role went below a founder's, a founder was removed, deletion asked for or canceled. */

@@ -26,6 +26,7 @@ import type { ApiRedis } from "./services/redis";
 import { createPushNotifier, type PushNotifier } from "./services/push/notifier";
 import { superviseOutboxRelay, type RelaySupervisor } from "./services/relay";
 import { monitorWorker, type WorkerMonitor } from "./services/worker-health";
+import { onWorkerAlert, startOperatorAlerts } from "./services/operator-alerts";
 import { seedOnBoot } from "./services/seed-on-boot";
 import { startIdeaBoxSweep } from "./services/idea-box";
 import { startShowcaseSweep } from "./services/showcase";
@@ -163,6 +164,7 @@ export async function main(): Promise<void> {
   let teamCallSweep: { stop(): Promise<void> } | null = null;
   let notifyEmail: { stop(): Promise<void> } | null = null;
   let workerMonitor: WorkerMonitor | null = null;
+  let operatorAlerts: { stop(): void } | null = null;
   let warmer: PoolWarmer | null = null;
   let watchdog: PoolWatchdog | null = null;
   // Fetched now and refreshed in the background: no request waits for Supabase's signing keys.
@@ -200,6 +202,7 @@ export async function main(): Promise<void> {
       { name: "stop push notifier", run: () => pushNotifier?.stop() },
       { name: "stop notify email", run: () => notifyEmail?.stop() },
       { name: "stop worker monitor", run: () => workerMonitor?.stop() },
+      { name: "stop operator alerts", run: () => operatorAlerts?.stop() },
       { name: "close temporal", run: () => deps.temporal.close() },
       {
         name: "close redis",
@@ -269,7 +272,10 @@ export async function main(): Promise<void> {
   // hour; only with PLATFORM_MAIL_DOMAIN set, and NOTIFY_EMAIL=off turns it off. The gateway sends and counts.
   if (migrated && notifyEmailEnabled(env)) notifyEmail = startNotifyEmail(deps);
   // Every minute: is the orchestrator taking the work waiting on its task queues? An error line when it stops (SOAK-06).
-  workerMonitor = monitorWorker({ temporal: deps.temporal, log: deps.log, taskQueue: env.TEMPORAL_TASK_QUEUE });
+  // The operator's alerts (Launch S31): stuck queues after 15 minutes, a billing refusal on the platform key, spend over
+  // PLATFORM_SPEND_ALERT_USD; at most one email of each kind an hour.
+  workerMonitor = monitorWorker({ temporal: deps.temporal, log: deps.log, taskQueue: env.TEMPORAL_TASK_QUEUE }, { onAlert: onWorkerAlert(deps) });
+  operatorAlerts = startOperatorAlerts(deps);
   if (env.APP_ENV === "development") void deps.temporal.reachable().then((ok) => !ok && deps.log.warn({ address: env.TEMPORAL_ADDRESS }, "Temporal is unreachable: start it with `temporal server start-dev` (workflows will report queued: false until then)"));
 
   // Long-lived workflows (vacations, Automated mode) for rows that have none: started at boot and every few minutes.

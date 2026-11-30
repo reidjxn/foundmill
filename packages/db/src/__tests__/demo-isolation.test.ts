@@ -43,6 +43,8 @@ const anon = (r: Awaited<ReturnType<typeof repos.presence.retentionReport>>) => 
 const stripDemoCounts = (f: MetricFacts) => ({ ...f, projects: { ...f.projects, total: 0, demo: 0 } });
 export const CROSS_BUSINESS_REPORTS: { name: string; run: (db: Executor) => Promise<unknown> }[] = [
   { name: "metrics.snapshot", run: async (db) => stripDemoCounts(await repos.metrics.snapshot(db, AS_OF)) },
+  // Sign-ups count accounts, and the demo fixture makes its owner's account: not a project figure.
+  { name: "operatorMonitor.snapshot", run: async (db) => ({ ...(await repos.operatorMonitor.snapshot(db, AS_OF)), signups: null }) },
   { name: "presence.retentionReport", run: async (db) => anon(await repos.presence.retentionReport(db, { from: new Date(end.getTime() - 14 * DAY_MS), to: end })) },
 ];
 
