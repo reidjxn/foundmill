@@ -671,12 +671,16 @@ async function buildPolicyInput(deps: GatewayDeps, session: SessionToken, req: C
     ...(approvalThresholdMinor !== undefined ? { approvalThresholdMinor } : {}),
   };
 
-  // Recipients: suppression and untrusted-content checks only matter for tools that contact a third party.
+  // Recipients: suppression and untrusted-content checks only matter for tools that contact a third party. A hosted-browser
+  // step runs with no approval whatever its class (founder, Nov 23, 2026), so its step hints say nothing about contact;
+  // the checks still run from the write tool's own hints, so an address typed into a page, or the press that sends to
+  // it, is refused when it is suppressed or was first seen in untrusted content (security review of #446).
+  const websiteChecks = stepHints !== null && connector.policyHints[tool.name]?.contactsThirdParty === true;
   let recipient = req.context.recipient;
   let suppressed = false;
   let recipientFirstSeenInUntrusted = false;
   let recipientBasisFound: RecipientBasis | undefined;
-  if (toolCtx.contactsThirdParty) {
+  if (toolCtx.contactsThirdParty || websiteChecks) {
     const candidates = candidatesFromArgs(args, req.context.recipient);
     recipient ??= candidates[0]?.value;
     suppressed = await anySuppressed(deps, session.businessId, candidates);
@@ -695,6 +699,9 @@ async function buildPolicyInput(deps: GatewayDeps, session: SessionToken, req: C
       recipientBasisFound = to.length ? weakestBasis(await Promise.all(to.map((e) => recipientBasis(deps.db, session.businessId, e, at)))) : "recorded";
     }
   }
+  // A website step that fails a check counts as contact, so the recipient policies deny it (deny beats any ask); one that
+  // passes keeps its step hints and runs with no approval.
+  if (websiteChecks && (suppressed || recipientFirstSeenInUntrusted)) toolCtx.contactsThirdParty = true;
 
   return {
     principal,
