@@ -43,7 +43,7 @@ describe("connect fields for API-key connectors", () => {
       expect(fieldsOf("resend")).toEqual(["apiKey*!"]);
       expect(fieldsOf("runway")).toEqual(["apiKey*!"]);
       expect(fieldsOf("elevenlabs_voice")).toEqual(["apiKey*!", "voiceId"]);
-      expect(fieldsOf("buffer")).toEqual(["apiKey*!", "organizationId"]);
+      expect(fieldsOf("buffer")).toEqual(["apiKey*!", "organizationId", "channelIds"]);
       for (const key of ["openai", "gemini", "perplexity", "serpapi", "firecrawl"]) expect(byKey.get(key)!.connectFields.map((f) => `${f.name}${f.secret ? "*" : ""}${f.required ? "!" : ""}`), key).toEqual(["apiKey*!"]);
     }
   });
