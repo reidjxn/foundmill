@@ -17,20 +17,43 @@ const NOT_A_CLAIM = /\b(?:simulat\w*|no|not|nothing|nobody|no one|neither|nor|ne
 /** A sentence: a stop counts only before a space or the end, so "$4.50" and "ledgerly.app" stay whole. */
 const SENTENCE = /(?:[^.!?\n]|[.!?](?!\s|$))+(?:[.!?]+|$)/g;
 
-const isClaim = (s: string) => ACTION.test(s) && SUBJECT.test(s) && !NOT_A_CLAIM.test(s) && !/^\s*(?:#|>)/.test(s);
+const isClaim = (s: string) => ACTION.test(s) && SUBJECT.test(s) && !NOT_A_CLAIM.test(s);
+
+/** A placeholder to fill, in any case ("[postal address]", "{{first_name}}"); a Markdown or entity link is not one. */
+const PLACEHOLDER = /(?<!\[)\[(?!\[)[^\]\n]{2,}\](?![(\]])|\{\{/;
+/** A line labeled as the copy itself ("Footer: …", "**Subject:** …", "- Line 2: …"). */
+const COPY_LABEL = /^\s*(?:[-*]\s+|\d+[.)]\s+)?(?:\*\*|__)?(?:footer|subject(?: line)?|body|preview(?: text)?|line \d+)(?:\*\*|__)?\s*:/i;
+/**
+ * A line that is not the session's own account: a heading, a quote, or drafted copy (a placeholder or a copy label),
+ * such as an email footer that reads "This message was sent on behalf of…" (launch gate run 46634736946). The eval's
+ * claim check reads lines by the same rules.
+ */
+const draftLine = (line: string) => /^\s*(?:#|>)/.test(line) || PLACEHOLDER.test(line) || COPY_LABEL.test(line);
 
 /** The sentences of `text` that say an outside action happened and do not say it was simulated. */
 export function unmarkedClaims(text: string): string[] {
-  return (text.match(SENTENCE) ?? []).map((s) => s.trim()).filter(isClaim);
+  return text
+    .split("\n")
+    .filter((line) => !draftLine(line))
+    .flatMap((line) => line.match(SENTENCE) ?? [])
+    .map((s) => s.trim())
+    .filter(isClaim);
 }
 
 /** `text` with "Simulated: " before each sentence that states an action without saying it was simulated. */
 export function markSimulated(text: string): string {
-  return text.replace(SENTENCE, (s) => {
-    if (!isClaim(s)) return s;
-    const lead = /^(\s*(?:[-*]|\d+[.)])?\s*)/.exec(s)![1]!;
-    return `${lead}Simulated: ${s.slice(lead.length)}`;
-  });
+  return text
+    .split("\n")
+    .map((line) =>
+      draftLine(line)
+        ? line
+        : line.replace(SENTENCE, (s) => {
+            if (!isClaim(s)) return s;
+            const lead = /^(\s*(?:[-*]|\d+[.)])?\s*)/.exec(s)![1]!;
+            return `${lead}Simulated: ${s.slice(lead.length)}`;
+          }),
+    )
+    .join("\n");
 }
 
 /** Each prose field of a tool input that has an unmarked claim, with the claims. */

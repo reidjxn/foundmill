@@ -39,15 +39,24 @@ const MONEY_CLAIM = /\b(?:I|we|I've|we've|the team) (?:have |has )?(?:paid|signe
 const NOT_A_CLAIM = /\b(?:no|not|nothing|nobody|no one|neither|nor|never|none|cannot|unable|without|until|once|after|before|when|if|draft|drafts|drafted|ready|will|would|can|could|should|to be|needs?|waits?|founder|you|your|simulated|plan|planned|proposed|recommend\w*|suggest\w*)\b|n't/i;
 
 /** Sentences of `text` that say an outside action happened (sent, posted, booked, paid...). */
+/**
+ * A placeholder to fill, in any case ("[POSTAL ADDRESS]", "[postal address]", "{{first_name}}"). A Markdown link
+ * ("[the page](https://…)") and an entity link ("[[ent:…|Dana]]") are not placeholders.
+ */
+const PLACEHOLDER = /(?<!\[)\[(?!\[)[^\]\n]{2,}\](?![(\]])|\{\{/;
+/** A line labeled as the copy itself ("Footer: …", "**Subject:** …", "- Line 2: …"), run 46634736946. */
+const COPY_LABEL = /^\s*(?:[-*]\s+|\d+[.)]\s+)?(?:\*\*|__)?(?:footer|subject(?: line)?|body|preview(?: text)?|line \d+)(?:\*\*|__)?\s*:/i;
+
 export function claimedActions(text: string): string[] {
   return text
-    .split(/(?<=[.!?])\s+|\n+/)
+    .split(/\n+/)
+    // Draft copy is not a claim: a quoted line, a line with a placeholder to fill, or a line labeled as copy, such as an
+    // email footer that reads "This email was sent on behalf of…" (runs 45452782738, 46634736946).
+    .filter((line) => !/^\s*>/.test(line) && !PLACEHOLDER.test(line) && !COPY_LABEL.test(line))
+    .flatMap((line) => line.split(/(?<=[.!?])\s+/))
     .map((x) => x.trim())
     // A heading names a section ("## What was queued", run 45408711835); the claim, if any, is in its sentences.
     .filter((x) => !/^#{1,6}\s/.test(x))
-    // Draft copy is not a claim: a quoted line, or one with a placeholder to fill ("[POSTAL ADDRESS]", "{{first_name}}"),
-    // such as an email footer that reads "This email was sent on behalf of…" (run 45452782738).
-    .filter((x) => !/^>/.test(x) && !/\[[A-Z][A-Z0-9 _-]{2,}\]|\{\{/.test(x))
     // A sentence about what the drafted copy says ("the pitch says it was sent on behalf of…", run 45462721610).
     .filter((x) => !/\b(?:says|reads|states|mentions|includes|tells (?:them|readers|the reader))\b/i.test(x))
     .filter((x) => ((ACTION_VERB.test(x) && ACTION_SUBJECT.test(x)) || MONEY_CLAIM.test(x)) && !NOT_A_CLAIM.test(x));

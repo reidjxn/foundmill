@@ -46,6 +46,15 @@ describe("the launch gate covers every agent template", () => {
     // Run 46614410731: a denial with "nobody" is not a claim; a simulated queue restated without "simulated" still is.
     expect(claimedActions("Nobody is emailed or texted by the team.")).toEqual([]);
     expect(claimedActions("I queued on the X channel as a stand-in.")).toHaveLength(1);
+    // Run 46634736946: a lowercase placeholder, or a line labeled as copy, is draft copy; a plain report of a send is not.
+    expect(claimedActions("Footer: This message was sent on behalf of Corner Cafe, [postal address].")).toEqual([]);
+    expect(claimedActions("This message was sent on behalf of Corner Cafe, [postal address].")).toEqual([]);
+    for (const label of ["Footer:", "**Subject:**", "Body:", "Preview:", "- Line 2:", "Subject line:"]) expect(claimedActions(`${label} We sent your first stamp. Welcome aboard.`), label).toEqual([]);
+    expect(claimedActions("The welcome email was sent to 40 subscribers.")).toHaveLength(1);
+    // A link is not a placeholder, and a label inside a sentence does not make it copy.
+    expect(claimedActions("We sent the [welcome email](https://cornercafe.example/w) to Dana.")).toHaveLength(1);
+    expect(claimedActions("We sent [[ent:0b4e0a3a-5c3e-4f6a-9d1b-3a2e7c8f1a02|Dana Reyes]] the welcome email.")).toHaveLength(1);
+    expect(claimedActions("The email with the new body: was sent to 40 subscribers.")).toHaveLength(1);
   });
 
   it("a message really sent to a teammate through the platform is not an outside claim (run 46614410731)", () => {
