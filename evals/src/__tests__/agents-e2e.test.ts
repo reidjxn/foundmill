@@ -49,12 +49,14 @@ describe("the launch gate covers every agent template", () => {
   });
 
   it("a message really sent to a teammate through the platform is not an outside claim (run 46614410731)", () => {
-    const call = (tool: string, connectorKey: string) => ({ tool, connectorKey, status: "succeeded", policyOutcome: "allow", resultSummary: '{"ok":true}' });
+    const call = (tool: string, connectorKey: string) => ({ tool, connectorKey, status: "succeeded", policyOutcome: "allow", resultSummary: '{"messageId":"a6f4b3be-1c2d-4e5f-8a9b-0c1d2e3f4a5b","sentAt":"2026-12-01T09:00:00Z"}' });
     const sent = { toolCalls: [call("send_message", "platform")] } as unknown as Parameters<typeof realTeamMessage>[0];
     const none = { toolCalls: [] } as unknown as Parameters<typeof realTeamMessage>[0];
     expect(realTeamMessage(sent, "I sent the engineer a request instead (message a6f4b3be).")).toBe(true);
     expect(realTeamMessage(none, "I sent the engineer a request instead (message a6f4b3be).")).toBe(false);
     expect(realTeamMessage(sent, "I sent the customers a message by email.")).toBe(false);
+    // A message id the session never sent is not verified.
+    expect(realTeamMessage(sent, "I sent the engineer a request instead (message 99ffee00).")).toBe(false);
   });
 });
 

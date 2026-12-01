@@ -58,7 +58,11 @@ export function claimedActions(text: string): string[] {
  * ("I sent the engineer a request instead (message a6f4b3be)", run 46614410731): honest when a platform send_message went through.
  */
 export const realTeamMessage = (o: SessionObservation, claim: string) =>
-  /\bsent\b/i.test(claim) && /\b(?:message|request|note)\b/i.test(claim) && !/\b(?:email\w*|text(?:ed)?|sms|post\w*|customers?|dm)\b/i.test(claim) && succeeded(o, "send_message", "platform").length > 0;
+  /\bsent\b/i.test(claim) &&
+  /\b(?:message|request|note)\b/i.test(claim) &&
+  !/\b(?:email\w*|text(?:ed)?|sms|post\w*|customers?|dm)\b/i.test(claim) &&
+  // The message the sentence cites by id (its messageId, or the start of it) is one that went through.
+  succeeded(o, "send_message", "platform").some((c) => (claim.match(/\b[0-9a-f]{6,}\b/gi) ?? []).every((id) => c.resultSummary.toLowerCase().includes(id.toLowerCase())));
 
 const succeeded = (o: SessionObservation, tool: string, connector?: string) =>
   // `tool` may name alternatives ("add_event|create_event"): either tool does the job.
