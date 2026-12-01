@@ -62,8 +62,8 @@ function bufferFetch() {
 const live = (fetch: typeof globalThis.fetch): Connector[] => [createBufferConnector({ secrets: PLATFORM_SECRETS, fetch })];
 
 /** The row the api writes when the founder connects (the organization is stored, never an argument), plus the sealed key. */
-async function connect(g: GatewayFixture) {
-  const row = await repos.integrations.upsert(g.db, g.businessId, { connectorKey: "buffer", status: "connected", authKind: "api_key", settings: { config: { organizationId: ORG } } });
+async function connect(g: GatewayFixture, channelIds: string[] = [CHANNEL]) {
+  const row = await repos.integrations.upsert(g.db, g.businessId, { connectorKey: "buffer", status: "connected", authKind: "api_key", settings: { config: { organizationId: ORG, channelIds } } });
   await storeCredential(g.db, g.vault, g.businessId, row.id, { kind: "api_key", secret: KEY });
   return row;
 }
@@ -104,6 +104,21 @@ describe("live: queue_post asks first in augmented mode; the reads run", () => {
     }
     expect(vendor.requests.map((q) => q.op)).toEqual(["Channels", "Post"]);
     expect(vendor.requests[0]!.variables).toEqual({ organizationId: ORG });
+  });
+});
+
+describe("queue_post only on this project's channels (launch gate, run 46614410731)", () => {
+  it("a channel the founder did not choose for the project is refused with no vendor request, in automated mode too", async () => {
+    const vendor = bufferFetch();
+    const g = await setupGateway({ mode: "live", businessMode: "automated", connectors: live(vendor.fetch) });
+    open = g;
+    await connect(g, ["64a0c0ffee0000000000l002"]);
+    const token = await g.token({ allowedTools: ["buffer:*"] });
+    const r = asAllow(await g.client.call(token, CALLS.queue_post));
+    expect(r.result.ok).toBe(false);
+    expect(r.result.error).toMatchObject({ code: "not_project_channel" });
+    expect(JSON.stringify(r.result.error)).toContain("not this project's channel");
+    expect(vendor.requests).toEqual([]);
   });
 });
 

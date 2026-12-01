@@ -1,12 +1,17 @@
 import { AppError } from "@foundmill/shared";
+import { connectInputValue } from "../../contract";
 import { buildMockConnector } from "../../define";
 import { MOCK_NOW, mockHealth, mockIntegrationRecord, perBusiness, uuidFromSeed } from "../../mock-utils";
 import { CH_INSTAGRAM, CH_LINKEDIN, CH_MASTODON, CH_TIKTOK, CH_X, ORG_ID } from "./fixtures/responses";
-import { BUFFER_CONNECT_FIELDS, BUFFER_KEY, BUFFER_RATE_LIMITS, bufferTools, createPostLedger, mapChannel, mapChannels, queuePostFlow, type BfChannel, type BufferChannelT, type GetPostOutputT } from "./tools";
+import { BUFFER_CONNECT_FIELDS, BUFFER_KEY, BUFFER_RATE_LIMITS, bufferTools, chooseProjectChannels, createPostLedger, mapChannel, mapChannels, projectChannelIds, queuePostFlow, type BfChannel, type BufferChannelT, type GetPostOutputT } from "./tools";
 
-export const MOCK_NOTICE = "Simulated: nothing was queued in Buffer and nothing was posted. These are invented example channels.";
+export const MOCK_NOTICE = "Simulated: nothing was queued in Buffer and nothing was posted. These are example channels standing in for this project's own.";
 
-const MOCK_CHANNELS: BfChannel[] = [CH_X, CH_LINKEDIN, CH_INSTAGRAM, CH_TIKTOK, CH_MASTODON];
+/**
+ * The project's own channels, as a connected Buffer would show them: named for the project, never for another business
+ * (launch gate run 46614410731, where fixed "Northwind Skincare" channels led an agent to queue on a "stand-in").
+ */
+const MOCK_CHANNELS: BfChannel[] = [CH_X, CH_LINKEDIN, CH_INSTAGRAM, CH_TIKTOK, CH_MASTODON].map((c) => ({ ...c, name: "this-project", displayName: "This project" }));
 
 interface MockPost {
   id: string;
@@ -31,6 +36,13 @@ export function createBufferMock(options: { clock?: () => Date } = {}) {
     return raw ? mapChannel(raw) : null;
   };
 
+  /**
+   * The project's channels: the stored choice, or all of the mock's when none is stored. Unlike live (closed), a sample
+   * project's call carries no stored connection at all, and the mock's channels are named for the project by
+   * construction; the results are simulated either way.
+   */
+  const mineOf = (config: Record<string, unknown> | null | undefined): string[] => projectChannelIds(config) ?? MOCK_CHANNELS.map((c) => String(c.id));
+
   const connector = buildMockConnector({
     key: BUFFER_KEY,
     displayName: "Buffer",
@@ -40,7 +52,7 @@ export function createBufferMock(options: { clock?: () => Date } = {}) {
     rateLimits: BUFFER_RATE_LIMITS,
     now: () => MOCK_NOW,
     handlers: {
-      list_channels: async () => ({ ...mapChannels({ channels: MOCK_CHANNELS }), simulated: true as const, notice: MOCK_NOTICE }),
+      list_channels: async (_a, ctx) => ({ channels: mapChannels({ channels: MOCK_CHANNELS }).channels.filter((c) => mineOf(ctx.integration.config).includes(c.id)), simulated: true as const, notice: MOCK_NOTICE }),
       queue_post: async (args, ctx) => {
         const { posts } = world(ctx.businessId);
         const slot = new Date(MOCK_NOW.getTime() + 30 * 3_600_000).toISOString();
@@ -48,6 +60,7 @@ export function createBufferMock(options: { clock?: () => Date } = {}) {
           businessId: ctx.businessId,
           now: clock,
           ledger,
+          isProjectChannel: (id) => mineOf(ctx.integration.config).includes(id),
           lookupChannel: async (id) => channelById(id),
           createPost: async (input) => {
             const channelId = String(input.channelId);
@@ -67,7 +80,12 @@ export function createBufferMock(options: { clock?: () => Date } = {}) {
       },
     },
     connectFields: BUFFER_CONNECT_FIELDS,
-    connect: async (businessId) => mockIntegrationRecord(BUFFER_KEY, businessId, { accountLabel: "Northwind Skincare (Buffer, mock)", config: { organizationId: ORG_ID } }),
+    // The same choice as live; with nothing typed the mock's channels are all the project's (see mineOf).
+    connect: async (businessId, input) => {
+      const typed = connectInputValue(input, "channelIds");
+      const channelIds = typed ? chooseProjectChannels(typed, mapChannels({ channels: MOCK_CHANNELS }).channels) : MOCK_CHANNELS.map((c) => String(c.id));
+      return mockIntegrationRecord(BUFFER_KEY, businessId, { accountLabel: "This project (Buffer, mock)", config: { organizationId: ORG_ID, channelIds } });
+    },
     healthcheck: async (integration) => mockHealth(BUFFER_KEY, { queued: world(integration.businessId).posts.size }),
   });
   /** `queuedFor(businessId)`: that business's recorded (simulated) posts (tests). */

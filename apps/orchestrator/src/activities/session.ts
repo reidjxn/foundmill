@@ -36,6 +36,7 @@ import { APP_NAME, CREDITS_CURRENCY, modelFundingFor, sandboxCostMicroMinor } fr
 import { AcceptanceResult, acceptanceLines, BUILTIN_CONNECTOR_FACTORIES, channelAvailabilityFacts, CONNECTOR_FACTORIES, firstChannelToOpen, resolveGrants, toolKeys, unmetAcceptanceLines, unusableConnectors, withBrowserSites, BROWSER_WORK_SKILL, isBrowserConnector, withContextReads, type AcceptanceResultT, type ToolUse } from "@foundmill/connectors";
 import { bookUsage, buildDestinationOf, checkPlatformCredits, closeApprovalItem, founderOnlyCall, freeCapCheck, loadByokApiKey, MICRO_PER_MINOR, repos, signoffDecisionBlock, type Agent, type AgentVersion, type Approval, type Business, type Task } from "@foundmill/db";
 import { CHECKED_TOOLS, copiedRefusal, copiedRuns, maskCopied, NOT_COPIED_MARKER, proseFields, resultText, UntrustedRuns } from "./copied-text";
+import { CLAIM_CHECKED_TOOLS, claimFields, markSimulated, simulatedRefusal } from "./simulated-claims";
 import { publishSessionEvent, readSessionEvents, type SessionEvent, type SessionEventInput } from "@foundmill/events";
 import { meter, MODEL_ENDPOINTS, MODEL_PRICING, MODEL_PROVIDER, MODELS, resolveModel, type ModelId, type ModelKey as RoutedModelKey, type RouteKey } from "@foundmill/models";
 import { assertNoLongLivedCredentials, capturePages, MockSandbox, MockSandboxProvider, RECORDINGS, redactCredentialValues, stableHash32, type Sandbox, type SandboxSpecInput } from "@foundmill/sandbox";
@@ -463,6 +464,7 @@ class SessionRecorder {
   /** The untrusted text this session read, for the copied-text check (./copied-text), and whether it refused once. */
   untrustedRuns: UntrustedRuns | null = null;
   copyRefused = false;
+  simulatedClaimRefused = false;
   /** When the pending approval opened (clock ms); the wait for the founder is capped at APPROVAL_WAIT_MINUTES. */
   pendingSince: number | null = null;
   /** Recorded holds whose call the founder had already approved (0030): the replay goes on without asking again. */
@@ -830,6 +832,31 @@ class SessionRecorder {
     const left = proseFields(updated).flatMap((f) => copiedRuns(f.text, read));
     if (left.length > 0) return { deny: copiedRefusal(left) };
     await this.publishRaw({ kind: "note", at, source: "system", level: "warn", text: `${m[1]} saved with the text copied from a page or tool replaced by "${NOT_COPIED_MARKER}".` });
+    return { updatedInput: updated };
+  }
+
+  /**
+   * After a simulated outside result, a report or completion that states an action happened without "simulated" in that
+   * sentence (./simulated-claims): null to let it run, a refusal the first time, then "Simulated: " put before each one.
+   */
+  async checkSimulatedClaims(toolName: string, input: unknown): Promise<{ deny: string } | { updatedInput: Record<string, unknown> } | null> {
+    const m = /^mcp__platform__(.+)$/.exec(toolName);
+    if (!m || !CLAIM_CHECKED_TOOLS.has(m[1]!) || this.outside.simulated === 0 || !input || typeof input !== "object") return null;
+    const fields = claimFields(input);
+    if (fields.length === 0) return null;
+    const at = this.deps.clock.now().toISOString();
+    if (!this.simulatedClaimRefused) {
+      this.simulatedClaimRefused = true;
+      await this.publishRaw({ kind: "note", at, source: "system", level: "warn", text: `Refused ${m[1]}: it stated a simulated result as done; the agent is asked to say it was simulated.` });
+      return { deny: simulatedRefusal(fields.flatMap((f) => f.claims)) };
+    }
+    const updated = structuredClone(input) as Record<string, unknown>;
+    for (const f of fields) {
+      let node: Record<string, unknown> = updated;
+      for (const k of f.path.slice(0, -1)) node = node[k] as Record<string, unknown>;
+      node[f.path.at(-1)!] = markSimulated(f.text);
+    }
+    await this.publishRaw({ kind: "note", at, source: "system", level: "warn", text: `${m[1]} saved with "Simulated: " before each sentence that stated a simulated result as done.` });
     return { updatedInput: updated };
   }
 
@@ -2229,7 +2256,12 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
                   // An error in the check refuses the call: a hook that throws would let the input through.
                   const copied = await recorder.checkCopied(hook.tool_name, hook.tool_input).catch((err: unknown) => ({ deny: `Not saved: the text could not be checked (${(err as Error).message.slice(0, 120)}). Write it again, shorter and in your own words.` }));
                   if (copied && "deny" in copied) return hookOutputFor({ allow: false, reason: copied.deny });
-                  if (copied) return { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "allow" as const, updatedInput: copied.updatedInput } };
+                  // A simulated result stated as done is called simulated in its sentence (./simulated-claims).
+                  const input = copied?.updatedInput ?? hook.tool_input;
+                  const claims = await recorder.checkSimulatedClaims(hook.tool_name, input).catch((err: unknown) => ({ deny: `Not saved: the text could not be checked (${(err as Error).message.slice(0, 120)}). Save it again.` }));
+                  if (claims && "deny" in claims) return hookOutputFor({ allow: false, reason: claims.deny });
+                  const updatedInput = claims?.updatedInput ?? copied?.updatedInput;
+                  if (updatedInput) return { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "allow" as const, updatedInput } };
                   const verdict = await guardToolCall(hook.tool_name, hook.tool_input, { cwd, policy });
                   if (!verdict.allow) await recorder.publishRaw({ kind: "note", at: deps.clock.now().toISOString(), source: "system", level: "warn", text: `Blocked ${hook.tool_name}: ${verdict.reason}.` });
                   return hookOutputFor(verdict);

@@ -229,6 +229,8 @@ overrides:
   dompurify: 3.4.17
   # zod: every copy at 4.6.7 (GHSA-mrhx-c7xc-m3w5); eslint-plugin-react-hooks pulled in 4.6.5, which scanners keep flagging.
   zod: 4.6.7
+  # cross-spawn: @modelcontextprotocol/sdk pulls 7.0.x, inside a critical advisory fixed in 7.1.0 (pnpm audit, Dec 1, 2026).
+  cross-spawn: 7.1.2
 
 patchedDependencies:
   postgres@3.4.9: patches/postgres@3.4.9.patch

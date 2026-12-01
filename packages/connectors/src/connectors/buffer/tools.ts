@@ -16,7 +16,7 @@ import { z } from "zod";
 import { APP_NAME, HOUSE_BUSINESS_ID } from "@foundmill/config";
 import { AppError, PostDraft } from "@foundmill/shared";
 import { fitPostText, isPostUrl, postDraftFor, postNetworkLimit, postTextLength, postTextWithLink, POST_NETWORKS, type PostNetwork } from "@foundmill/shared/post-draft";
-import { VendorError, type ConnectField } from "../../contract";
+import { ConnectInputError, VendorError, type ConnectField } from "../../contract";
 import { defineTool } from "../../define";
 import { fact } from "../../facts";
 import { stableHash } from "../../mock-utils";
@@ -41,7 +41,49 @@ export const BUFFER_CONNECT_FIELDS: ConnectField[] = [
     placeholder: "Only if you have more than one",
     hint: "Leave this empty if your Buffer account has one organization. With several, enter the id of the one to use (when you connect without it, we list them for you).",
   },
+  {
+    name: "channelIds",
+    label: "This project's channels",
+    secret: false,
+    required: false,
+    placeholder: "Channel ids, or all",
+    hint: "The team posts only on these. Leave this empty if the organization has one channel. Otherwise enter the ids of this project's channels, separated by commas, or \"all\" if every channel in the organization is this project's (when you connect without it, we list them for you).",
+  },
 ];
+
+/**
+ * The channels the founder chose for this project when connecting (`integration.config.channelIds`), or null when the
+ * connection has none stored (connected before the rule): then nothing is listed or queued until Buffer is reconnected.
+ */
+export function projectChannelIds(config: Record<string, unknown> | null | undefined): string[] | null {
+  const ids = config?.channelIds;
+  if (!Array.isArray(ids)) return null;
+  return ids.filter((x): x is string => typeof x === "string" && CHANNEL_ID_RE.test(x));
+}
+
+/** A Buffer channel id as stored and typed: the same pattern as an id read back from Buffer. */
+export const CHANNEL_ID_RE = /^[A-Za-z0-9_-]{1,100}$/;
+
+/**
+ * The channels the founder chose at connect, from the `channelIds` field and the organization's channels: the named ones,
+ * each the organization's; "all"; or, with nothing typed, the organization's only channel. Several channels and nothing
+ * typed asks, with the list: storing another brand's channel is never a default (security review, Dec 1, 2026).
+ */
+export function chooseProjectChannels(typed: string | undefined, inOrg: readonly { id: string; name: string; displayName: string | null; service: string }[]): string[] {
+  const listed = () => inOrg.map((ch) => `${shownName(ch.displayName ?? ch.name)} on ${ch.service} (${ch.id})`).join("; ");
+  if (inOrg.length === 0) throw new ConnectInputError(BUFFER_KEY, "channelIds", "This Buffer organization has no channels yet. Connect a channel in Buffer, then connect again");
+  const named = (typed ?? "").split(/[\s,]+/).filter(Boolean);
+  if (named.length === 1 && named[0]!.toLowerCase() === "all") return inOrg.map((ch) => ch.id);
+  if (named.length === 0) {
+    if (inOrg.length === 1) return [inOrg[0]!.id];
+    throw new ConnectInputError(BUFFER_KEY, "channelIds", `This organization has several channels. Enter the ids of this project's channels, or "all": ${listed()}`);
+  }
+  if (named.some((id) => !inOrg.some((ch) => ch.id === id))) throw new ConnectInputError(BUFFER_KEY, "channelIds", `Each channel must be one of the organization's. Its channels: ${listed()}`);
+  return [...new Set(named)];
+}
+
+/** The refusal for a channel that is not one of the project's. */
+export const notProjectChannel = () => new AppError(CODES.notProjectChannel, "Nothing was queued: that is not this project's channel. Use a channel id from list_channels, or ask the founder to add the channel when connecting Buffer.", 403);
 
 /**
  * Our own caps, not Buffer's: Buffer's limits depend on the plan and are not documented as numbers (rate-limit guide,
@@ -67,6 +109,7 @@ export const networkOfService = (service: string): PostNetwork | null => SERVICE
 /* ---- Codes and sentences (our own words: a vendor message is never passed through) ---- */
 export const CODES = {
   channelNotFound: "channel_not_found",
+  notProjectChannel: "not_project_channel",
   networkNotSupported: "network_not_supported",
   needsVideo: "network_needs_video",
   imageRequired: "image_required",
@@ -478,6 +521,8 @@ export interface QueuePostDeps {
   businessId: string;
   now: () => Date;
   ledger: PostLedger;
+  /** Whether the channel is one of the project's (the founder's choice at connect). Checked before any vendor call. */
+  isProjectChannel(channelId: string): boolean;
   /** The channel, or null when the account has none with that id (or it is in another organization). */
   lookupChannel(channelId: string): Promise<BufferChannelT | null>;
   createPost(input: Record<string, unknown>): Promise<BfCreateResult | null | undefined>;
@@ -493,6 +538,7 @@ export async function queuePostFlow(args: QueuePostInputT, deps: QueuePostDeps):
   assertPublicLinks(args.draft);
   const dueAt = checkDueTime(args.when, deps.now());
   deps.ledger.assertCap(deps.businessId);
+  if (!deps.isProjectChannel(args.channelId)) throw notProjectChannel();
   const channel = await deps.lookupChannel(args.channelId);
   if (!channel) throw new AppError(CODES.channelNotFound, `${NOTHING}: this Buffer account has no channel with that id. Use an id from list_channels.`, 404);
   const prepared = preparePost(args, channel, dueAt);

@@ -19,7 +19,7 @@ import { resolveLiveOptions, type LiveConnectorOptions } from "../../platform";
 import { bufferMock } from "./mock";
 import {
   ACCOUNT_QUERY, BUFFER_CONNECT_FIELDS, BUFFER_KEY, BUFFER_BASE_URL, BUFFER_RATE_LIMITS, CHANNELS_QUERY, CHANNEL_QUERY, CODES, CREATE_POST_MUTATION, ORGANIZATION_ID_RE, POST_QUERY,
-  bufferTools, createPostLedger, mapChannel, mapChannels, mapPost, queuePostFlow, shownName,
+  bufferTools, chooseProjectChannels, createPostLedger, mapChannel, mapChannels, mapPost, projectChannelIds, queuePostFlow, shownName,
   type BfAccountData, type BfChannelData, type BfChannelsData, type BfCreateData, type BfOrganization, type BfPostData,
 } from "./tools";
 
@@ -42,6 +42,13 @@ export function createBufferConnector(options: LiveConnectorOptions = {}): Conne
     const o = integration.config?.organizationId;
     if (typeof o !== "string" || !ORGANIZATION_ID_RE.test(o)) throw new ConfigError(BUFFER_KEY, "a stored Buffer organization", "reconnect Buffer in Settings › Integrations");
     return o;
+  };
+
+  /** The project's channels as stored at connect. None stored (connected before the rule) is a setup fault: reconnect. */
+  const channelsOf = (integration: IntegrationRecord): Set<string> => {
+    const ids = projectChannelIds(integration.config);
+    if (!ids) throw new ConfigError(BUFFER_KEY, "a stored choice of this project's Buffer channels", "reconnect Buffer in Settings › Integrations to choose this project's channels");
+    return new Set(ids);
   };
 
   /**
@@ -99,8 +106,10 @@ export function createBufferConnector(options: LiveConnectorOptions = {}): Conne
         list_channels: async (_a, ctx) => {
           const secret = ctx.credential?.secret;
           if (!secret) throw missingKey();
+          const mine = channelsOf(ctx.integration);
           const data = await call<BfChannelsData>(secret, CHANNELS_QUERY, { organizationId: organizationOf(ctx.integration) });
-          const out = mapChannels(data);
+          // Only this project's channels are shown: another brand's channel in the same organization is not offered.
+          const out = { channels: mapChannels(data).channels.filter((c) => mine.has(c.id)) };
           ctx.log.info({ connector: BUFFER_KEY, tool: "list_channels", count: out.channels.length }, "buffer channels listed");
           return out;
         },
@@ -108,10 +117,12 @@ export function createBufferConnector(options: LiveConnectorOptions = {}): Conne
           const secret = ctx.credential?.secret;
           if (!secret) throw missingKey();
           const organizationId = organizationOf(ctx.integration);
+          const mine = channelsOf(ctx.integration);
           const out = await queuePostFlow(args, {
             businessId: ctx.businessId,
             now,
             ledger,
+            isProjectChannel: (id) => mine.has(id),
             lookupChannel: async (id) => {
               const data = await call<BfChannelData>(secret, CHANNEL_QUERY, { id });
               // A channel of another organization of the same key is not this project's.
@@ -126,8 +137,10 @@ export function createBufferConnector(options: LiveConnectorOptions = {}): Conne
         get_post: async ({ postId }, ctx) => {
           const secret = ctx.credential?.secret;
           if (!secret) throw missingKey();
+          const mine = channelsOf(ctx.integration);
           const post = mapPost((await call<BfPostData>(secret, POST_QUERY, { id: postId })).post);
-          if (!post) throw new VendorError(BUFFER_KEY, 404, "POST / → 404 (no post with that id)");
+          // Another channel's post (another brand in the same organization) reads as not found.
+          if (!post || !post.channelId || !mine.has(post.channelId)) throw new VendorError(BUFFER_KEY, 404, "POST / → 404 (no post with that id)");
           return post;
         },
       },
@@ -144,6 +157,9 @@ export function createBufferConnector(options: LiveConnectorOptions = {}): Conne
           const list = orgs.map((o) => `${o.name} (${o.id})`).join("; ");
           throw new ConnectInputError(BUFFER_KEY, "organizationId", wanted ? `Your Buffer account has no organization with that id. Yours: ${list}` : `Your Buffer account has more than one organization. Enter the id of the one to use: ${list}`);
         }
+        // This project's channels: the ones the founder named, each in the chosen organization, or else all of them.
+        const inOrg = mapChannels(await call<BfChannelsData>(apiKey, CHANNELS_QUERY, { organizationId: chosen.id })).channels;
+        const channelIds = chooseProjectChannels(connectInputValue(input, "channelIds"), inOrg);
         const createdAt = now().toISOString();
         return {
           id: uuid(),
@@ -153,7 +169,7 @@ export function createBufferConnector(options: LiveConnectorOptions = {}): Conne
           scopes: [],
           accountLabel: chosen.name,
           externalAccountId: chosen.id,
-          config: { organizationId: chosen.id },
+          config: { organizationId: chosen.id, channelIds },
           credentialRef: null,
           expiresAt: null,
           lastHealthAt: createdAt,
@@ -168,6 +184,7 @@ export function createBufferConnector(options: LiveConnectorOptions = {}): Conne
         try {
           const orgs = await organizations(secret);
           const stored = integration.config?.organizationId;
+          if (!projectChannelIds(integration.config)) return healthResult("degraded", startedAt, { now, message: "reconnect Buffer to choose this project's channels" });
           if (typeof stored === "string" && !orgs.some((o) => o.id === stored)) return healthResult("degraded", startedAt, { now, message: "the connected Buffer organization is no longer on this account" });
           return healthResult("connected", startedAt, { now, details: { organizations: orgs.length } });
         } catch (e) {

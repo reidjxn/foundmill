@@ -21,7 +21,9 @@ const IMAGE = { url: "https://northwindskincare.com/img/launch.jpg", alt: "The N
 const draft = (over: Record<string, unknown> = {}) => ({ text: "Our starter kit is live. Gentle skincare, made in small batches.", link: LINK, variants: {}, ...over });
 const queue = (channelId: string, over: Record<string, unknown> = {}, when: unknown = { mode: "queue" }) => ({ channelId, draft: draft(over), when });
 
-const liveIntegration = (config: Record<string, unknown> = { organizationId: ORG_ID }) => mockIntegrationRecord("buffer", TEST_BUSINESS_ID, { status: "connected", config });
+/** Connected before the project-channel rule had no `channelIds`; these tests connect with every fixture channel chosen. */
+const PROJECT_CHANNELS = [CH_X, CH_LINKEDIN, CH_INSTAGRAM, CH_TIKTOK, CH_MASTODON, CH_PAUSED, CH_DISCONNECTED].map((c) => c.id);
+const liveIntegration = (config: Record<string, unknown> = { organizationId: ORG_ID, channelIds: PROJECT_CHANNELS }) => mockIntegrationRecord("buffer", TEST_BUSINESS_ID, { status: "connected", config });
 
 describeConnectorContract("buffer (mock)", {
   connector: bufferMock,
@@ -50,7 +52,7 @@ describe("buffer: declarations", () => {
     expect(bufferMock.auth).toEqual({ kind: "api_key" });
     expect(bufferMock.displayName).toBe("Buffer");
     expect(bufferMock.rateLimits).toEqual({ perMinute: 5, perDay: 300 });
-    expect(bufferMock.connectFields?.map((f) => `${f.name}${f.secret ? "*" : ""}${f.required ? "!" : ""}`)).toEqual(["apiKey*!", "organizationId"]);
+    expect(bufferMock.connectFields?.map((f) => `${f.name}${f.secret ? "*" : ""}${f.required ? "!" : ""}`)).toEqual(["apiKey*!", "organizationId", "channelIds"]);
   });
   it("queue_post has no share-now, no organization, no channel list and no unknown fields in its arguments", () => {
     const schema = bufferMock.tools.find((t) => t.name === "queue_post")!.inputSchema as { properties: Record<string, unknown>; additionalProperties?: boolean };
@@ -73,6 +75,22 @@ describe("signedUrlParam", () => {
 
 describe("buffer mock", () => {
   const ctx = (m: ReturnType<typeof createBufferMock>, businessId = TEST_BUSINESS_ID) => makeToolContext(m, { businessId });
+
+  it("lists and queues only the stored choice when there is one, the same as live", async () => {
+    const m = createBufferMock();
+    const narrow = makeToolContext(m, { businessId: TEST_BUSINESS_ID, integration: mockIntegrationRecord("buffer", TEST_BUSINESS_ID, { config: { channelIds: [CH_X.id] } }) });
+    const listed = await m.callTool("list_channels", {}, narrow);
+    expect((listed.data as { content: { channels: { id: string }[] } }).content.channels.map((c) => c.id)).toEqual([CH_X.id]);
+    expect((await m.callTool("queue_post", queue(CH_LINKEDIN.id), narrow)).error?.code).toBe("not_project_channel");
+    expect(await m.connect("biz-1", { apiKey: "k", channelIds: CH_X.id })).toMatchObject({ config: { channelIds: [CH_X.id] } });
+  });
+
+  it("names its channels for the project, never for another business", async () => {
+    const m = createBufferMock();
+    const r = await m.callTool("list_channels", {}, ctx(m));
+    expect(JSON.stringify(r.data)).not.toContain("Northwind");
+    expect(JSON.stringify(r.data)).toContain("This project");
+  });
 
   it("lists the invented channels with their networks, and mastodon has none", async () => {
     const m = createBufferMock();
@@ -104,7 +122,7 @@ describe("buffer mock", () => {
     expect(await code(queue(CH_MASTODON.id))).toBe("network_not_supported");
     expect(await code(queue(CH_INSTAGRAM.id))).toBe("image_required");
     expect(await code(queue(CH_X.id, { image: { url: "https://cdn.example.com/a.jpg?X-Amz-Signature=abc", alt: "x" } }))).toBe("image_not_lasting");
-    expect(await code(queue("unknown_channel_1"))).toBe("channel_not_found");
+    expect(await code(queue("unknown_channel_1"))).toBe("not_project_channel");
     expect(await code(queue(CH_X.id, {}, { mode: "at", dueAt: "2020-01-01T00:00:00Z" }))).toBe("due_time_invalid");
     expect(m.queuedFor(TEST_BUSINESS_ID)).toHaveLength(0);
   });
@@ -177,6 +195,20 @@ describe("buffer live (canned, shaped as documented)", () => {
     expect(factsProblem(data.facts)).toBeNull();
     expect(data.facts.channels[0]).toEqual({ id: CH_X.id, service: "twitter", network: "x", name: "Northwind Skincare", queuePaused: false, disconnected: false });
     expect(data.facts.channels[3]).toMatchObject({ service: "mastodon", network: null });
+  });
+
+  it("lists and queues only this project's channels; a connection with none stored asks to reconnect (launch gate, run 46614410731)", async () => {
+    const seen: Seen[] = [];
+    const c = connectorWith({ Channels: () => jsonResponse(CHANNELS_OK), ...channelIs(CH_LINKEDIN), CreatePost: () => jsonResponse(CREATE_OK) }, seen);
+    const only = { integration: liveIntegration({ organizationId: ORG_ID, channelIds: [CH_X.id] }) };
+    const listed = await call(c, "list_channels", {}, only);
+    expect((listed.data as { content: { channels: { id: string }[] } }).content.channels.map((ch) => ch.id)).toEqual([CH_X.id]);
+    // Another channel of the same organization is refused before any vendor call.
+    const before = seen.length;
+    expect((await call(c, "queue_post", queue(CH_LINKEDIN.id), only)).error).toMatchObject({ code: "not_project_channel", status: 403, message: expect.stringContaining("not this project's channel") });
+    expect(seen.slice(before)).toEqual([]);
+    await expect(call(c, "queue_post", queue(CH_X.id), { integration: liveIntegration({ organizationId: ORG_ID }) })).rejects.toBeInstanceOf(ConfigError);
+    await expect(call(c, "list_channels", {}, { integration: liveIntegration({ organizationId: ORG_ID }) })).rejects.toBeInstanceOf(ConfigError);
   });
 
   it("a hostile channel name is not a fact", async () => {
@@ -404,6 +436,13 @@ describe("buffer live (canned, shaped as documented)", () => {
     expect(seen).toEqual([]);
   });
 
+  it("get_post: a post on a channel that is not the project's reads as not found", async () => {
+    const c = connectorWith({ Post: () => jsonResponse(POST_SENT) });
+    const r = await call(c, "get_post", { postId: POST_ID }, { integration: liveIntegration({ organizationId: ORG_ID, channelIds: [CH_LINKEDIN.id] }) });
+    expect(r.ok).toBe(false);
+    expect(JSON.stringify(r)).not.toContain("x.com");
+  });
+
   it("get_post: maps status and dates, reads an address only when it is a plain https one, and delivers typed facts", async () => {
     const seen: Seen[] = [];
     const c = connectorWith({ Post: () => jsonResponse(POST_SENT) }, seen);
@@ -456,21 +495,36 @@ describe("buffer live (canned, shaped as documented)", () => {
   describe("connect and health", () => {
     it("connects with the key alone when the account has one organization, storing its id; the key is only in credentialToStore", async () => {
       const seen: Seen[] = [];
-      const c = connectorWith({ Account: () => jsonResponse(ACCOUNT_ONE_ORG) }, seen);
-      const rec = (await c.connect("biz-1", { apiKey: KEY })) as Awaited<ReturnType<typeof c.connect>> & { credentialToStore?: unknown };
-      expect(seen).toHaveLength(1);
+      const c = connectorWith({ Account: () => jsonResponse(ACCOUNT_ONE_ORG), Channels: () => jsonResponse(CHANNELS_OK) }, seen);
+      const rec = (await c.connect("biz-1", { apiKey: KEY, channelIds: "all" })) as Awaited<ReturnType<typeof c.connect>> & { credentialToStore?: unknown };
+      expect(seen.map((x) => x.op)).toEqual(["Account", "Channels"]);
       expect(seen[0]!.query).toContain("account");
-      expect(rec).toMatchObject({ status: "connected", accountLabel: "Northwind Skincare", externalAccountId: ORG_ID, config: { organizationId: ORG_ID }, credentialToStore: { kind: "api_key", secret: KEY } });
+      expect(seen[1]!.variables).toEqual({ organizationId: ORG_ID });
+      // "all": every channel of the organization is the project's, by the founder's choice.
+      expect(rec).toMatchObject({ status: "connected", accountLabel: "Northwind Skincare", externalAccountId: ORG_ID, config: { organizationId: ORG_ID, channelIds: [CH_X.id, CH_LINKEDIN.id, CH_INSTAGRAM.id, CH_MASTODON.id] }, credentialToStore: { kind: "api_key", secret: KEY } });
       expect(JSON.stringify({ ...rec, credentialToStore: undefined })).not.toContain(KEY);
     });
 
     it("with several organizations a connect field picks one; without it the founder is told the choices", async () => {
-      const c = connectorWith({ Account: () => jsonResponse(ACCOUNT_TWO_ORGS) });
+      const c = connectorWith({ Account: () => jsonResponse(ACCOUNT_TWO_ORGS), Channels: () => jsonResponse(CHANNELS_OK) });
       await expect(c.connect("biz-1", { apiKey: KEY })).rejects.toMatchObject({ code: "connect_input_required", message: expect.stringContaining(OTHER_ORG_ID) });
       await expect(c.connect("biz-1", { apiKey: KEY })).rejects.toBeInstanceOf(ConnectInputError);
-      expect(await c.connect("biz-1", { apiKey: KEY, organizationId: OTHER_ORG_ID })).toMatchObject({ accountLabel: "Side project", config: { organizationId: OTHER_ORG_ID } });
+      expect(await c.connect("biz-1", { apiKey: KEY, organizationId: OTHER_ORG_ID, channelIds: "all" })).toMatchObject({ accountLabel: "Side project", config: { organizationId: OTHER_ORG_ID } });
       await expect(c.connect("biz-1", { apiKey: KEY, organizationId: "not-on-this-account-1" })).rejects.toMatchObject({ code: "connect_input_required" });
       await expect(c.connect("biz-1", { apiKey: KEY, organizationId: "x y" })).rejects.toBeInstanceOf(ConnectInputError);
+    });
+
+    it("stores only the channels the founder names for this project, each one of the organization's (launch gate, run 46614410731)", async () => {
+      const c = connectorWith({ Account: () => jsonResponse(ACCOUNT_ONE_ORG), Channels: () => jsonResponse(CHANNELS_OK) });
+      expect(await c.connect("biz-1", { apiKey: KEY, channelIds: `${CH_X.id}, ${CH_LINKEDIN.id}` })).toMatchObject({ config: { channelIds: [CH_X.id, CH_LINKEDIN.id] } });
+      await expect(c.connect("biz-1", { apiKey: KEY, channelIds: "64a0c0ffee0000000000zz99" })).rejects.toMatchObject({ code: "connect_input_required", message: expect.stringContaining(CH_X.id) });
+      // Several channels and nothing typed asks with the list: another brand's channel is never stored by default.
+      await expect(c.connect("biz-1", { apiKey: KEY })).rejects.toMatchObject({ code: "connect_input_required", message: expect.stringContaining(CH_LINKEDIN.id) });
+      // One channel and nothing typed is that channel; an organization with none cannot be connected yet.
+      const one = connectorWith({ Account: () => jsonResponse(ACCOUNT_ONE_ORG), Channels: () => jsonResponse({ data: { channels: [CH_X] } }) });
+      expect(await one.connect("biz-1", { apiKey: KEY })).toMatchObject({ config: { channelIds: [CH_X.id] } });
+      const none = connectorWith({ Account: () => jsonResponse(ACCOUNT_ONE_ORG), Channels: () => jsonResponse({ data: { channels: [] } }) });
+      await expect(none.connect("biz-1", { apiKey: KEY, channelIds: "all" })).rejects.toMatchObject({ code: "connect_input_required", message: expect.stringContaining("no channels yet") });
     });
 
     it("needs a key, refuses a wrong one, and an account with no organization", async () => {
@@ -483,7 +537,9 @@ describe("buffer live (canned, shaped as documented)", () => {
     it("health: connected, degraded when the organization is gone or the key is refused (key masked), disconnected without a key", async () => {
       const ok = connectorWith({ Account: () => jsonResponse(ACCOUNT_ONE_ORG) });
       expect(await ok.healthcheck(liveIntegration(), credential)).toMatchObject({ ok: true, status: "connected" });
-      expect(await ok.healthcheck(liveIntegration({ organizationId: OTHER_ORG_ID }), credential)).toMatchObject({ ok: false, status: "degraded" });
+      expect(await ok.healthcheck(liveIntegration({ organizationId: OTHER_ORG_ID, channelIds: PROJECT_CHANNELS }), credential)).toMatchObject({ ok: false, status: "degraded" });
+      // Connected before the project-channel rule: degraded, with the way out.
+      expect(await ok.healthcheck(liveIntegration({ organizationId: ORG_ID }), credential)).toMatchObject({ ok: false, status: "degraded", message: expect.stringContaining("reconnect Buffer") });
       expect(await ok.healthcheck(liveIntegration())).toMatchObject({ status: "disconnected" });
       const refused = connectorWith({ Account: () => jsonResponse(ERR_UNAUTHORIZED) });
       const h = await refused.healthcheck(liveIntegration(), credential);

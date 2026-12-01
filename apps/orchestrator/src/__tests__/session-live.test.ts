@@ -2624,6 +2624,31 @@ describe("honest outcomes: a task that is not code is done only when its agent r
       expect(verdicts[2]).toEqual({ continue: true });
     });
 
+    it("after a simulated result, a report stating it as done is refused once, then saved with \"Simulated: \" before it (Launch S28, run 46614410731)", async () => {
+      const { task, sessionId, input, acts: a, launch } = await linedTask("Queue Monday's post (simulated claim)");
+      const verdicts: unknown[] = [];
+      const call = (name: string, tool_input: unknown, id: string) => ({ hook_event_name: "PreToolUse", tool_name: name, tool_input, tool_use_id: id, session_id: "s", transcript_path: "", cwd: "" });
+      const claim = { taskId: task.id, title: "Monday's post", bodyMd: "## Result\n\nSimulated: the post was queued for Monday. Nothing was really sent.\n\n## Needs you\n\n- I queued on the X channel as a stand-in." };
+      script = async function* (c) {
+        yield { type: "system", subtype: "init", session_id: `sdk-${sessionId}` };
+        const hook = (c.options.hooks as { PreToolUse: { hooks: ((h: unknown) => Promise<unknown>)[] }[] }).PreToolUse[0]!.hooks[0]!;
+        // Before any simulated result, the same text runs as it is.
+        verdicts.push(await hook(call("mcp__platform__save_report", claim, "tu-r0")));
+        yield toolUse("tu-send", "mcp__platform_mail__send_mail", { to: "sales@greencup.example", subject: "Samples", text: "Could you send samples?" });
+        yield toolResult("tu-send", SIMULATED_SEND);
+        for (let i = 1; i < 3; i++) verdicts.push(await hook(call("mcp__platform__save_report", claim, `tu-r${i}`)));
+        yield resultOf(modelUsage(10, 5, 0.01));
+      };
+      await a.runAgentSession(input, launch);
+      expect(verdicts[0]).toEqual({ continue: true });
+      expect(verdicts[1]).toMatchObject({ hookSpecificOutput: { permissionDecision: "deny" } });
+      expect(JSON.stringify(verdicts[1])).toContain("I queued on the X channel as a stand-in.");
+      const marked = (verdicts[2] as { hookSpecificOutput: { permissionDecision: string; updatedInput: { bodyMd: string } } }).hookSpecificOutput;
+      expect(marked.permissionDecision).toBe("allow");
+      expect(marked.updatedInput.bodyMd).toContain("- Simulated: I queued on the X channel as a stand-in.");
+      expect(marked.updatedInput.bodyMd).toContain("Simulated: the post was queued for Monday. Nothing was really sent.");
+    });
+
     it("a complete_task the platform refused (a claim citing a heading the report lacks): its claims are not taken, and the saved report finishes the task (Launch S28, WP-05 T26)", async () => {
       const { task, sessionId, input, acts: a, launch } = await linedTask("Compare suppliers (refused claims)", staging());
       script = async function* () {
