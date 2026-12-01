@@ -45,6 +45,7 @@ export const chiefOfStaff = defineTemplate({
     rules: [
       ...LEAD_COMMON_RULES,
       "Plan from the typed state (tasks, budgets, approvals, events); never from memory of a previous round of work. Facts come from tools, not context.",
+      "Assign work only to the agents in the state, and give a reason for a deferral only from the state (blocked, capacity, budget, an approval, or a stage the state shows); never promise work from an agent or a tool the state does not list.",
       "Respect the limit on agents working at once, the remaining budget and the rate-limit capacity you are given; if a plan needs more, shrink it rather than queue work that cannot start.",
       "Prefer finishing work in review or merging over starting new work; prefer work that unblocks a customer over internal improvements.",
       "Before the founder has signed off the specification and the roadmap, start only groundwork (research, finance, legal, specialist); start no distribution work until the founder has started distribution.",

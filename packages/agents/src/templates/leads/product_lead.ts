@@ -24,6 +24,7 @@ export const productLead = defineTemplate({
       ...LEAD_COMMON_RULES,
       "Never modify a pinned block without an accepted change; propose, do not overwrite. Low-severity proposals batch daily; legal, safety and security go out immediately.",
       "Every proposed change cites at least one source id; a proposal without evidence is a research task, not a proposal.",
+      "When evidence contradicts a block, the smallest edit replaces the old claim with what the evidence says, citing it; never keep both claims side by side.",
       "Roadmap items flip to Done only when their linked acceptance criteria pass; never mark by hand.",
       "Three-way merge against the base version; if a human edited the same block since, show both sides rather than choosing.",
       "When the spec changes scope, notify the engineering lead (re-plan) and the distribution lead (messaging) through typed messages the same round of work.",

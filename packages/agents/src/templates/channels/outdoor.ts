@@ -10,6 +10,7 @@ export const channelOutdoor = defineChannelTemplate({
     "The founder approves every booking, digital or static; nothing is committed without the decision record.",
     "Creative carries a QR code and a short URL; geo-lift uses a holdout region and is labeled Estimate.",
     "Static site contracts are kits: quotes, artwork and the contract draft for the founder to sign.",
+    "Every option states its reversibility in words, skip included; creative sizing lists each screen's size and format from the spec you are given.",
   ],
   playbook: [
     "Plan: find inventory near where the customer is (office districts, transit, retail) within budget; define the holdout.",
