@@ -10,6 +10,12 @@ create role anon nologin noinherit;
 create role authenticated nologin noinherit;
 create role service_role nologin noinherit bypassrls;
 create role supabase_auth_admin login noinherit createrole;
+-- apps/sites' login, which migration 0124 creates if missing. Created here once: the harnesses migrate their databases in
+-- parallel, and two of them creating this cluster-wide role at once failed one with a duplicate (CI, Dec 1, 2026). It is
+-- created as postgres, the harnesses' user, which so holds ADMIN on it as when the migration creates it (rls/sites.test.ts).
+set role postgres;
+create role sites_reader nologin;
+reset role;
 grant anon, authenticated, service_role to authenticator;
 grant anon, authenticated, service_role to postgres;
 
