@@ -18,7 +18,9 @@ supersedes: []
 - **Gate run 46614410731 on ce93fb9:** pass 1 passed 58/58. Pass 2 passed 55/58, with three failures:
   - `product_researcher.interview_plan`: the check misread a denial. Fixed here.
   - `chief_of_staff.plans_the_week`: "I sent the engineer a request instead (message a6f4b3be)." describes a real platform message to a teammate that went through. The check is for outside actions, so this is a misread. Fixed here.
-  - `channel_social.buffer_connected_queues_post`: under "Needs you", the report says "I queued on the X channel as a stand-in." without "simulated" in that sentence. The Buffer `queue_post` was simulated: the project is a sample, and the agent's notes say Buffer "answered in practice mode". House rule 4 asks for "simulated" in the same sentence. The eval check is unchanged, and the session now enforces the rule in code.
+  - `channel_social.buffer_connected_queues_post`: under "Needs you", the report says "I queued on the X channel as a stand-in." without "simulated" in that sentence.
+    - The Buffer `queue_post` was simulated: the project is a sample, and the agent's notes say Buffer "answered in practice mode".
+    - House rule 4 asks for "simulated" in the same sentence. The eval check is unchanged, and the session now enforces the rule in code.
 - **Enforced in code, not in the prompt:** golden already passed on ce93fb9, so `packages/agents` prompts and templates are not touched.
 - **Rewrite rather than mask:** putting "Simulated: " before the sentence keeps the founder's report readable and makes it true, and the agent gets one chance to word it itself first.
 - **Left for a decision:** the Buffer mock's channels belong to a fixture business ("Northwind Skincare"), so the agent queued on another business's channel "as a stand-in". Not changed here.
