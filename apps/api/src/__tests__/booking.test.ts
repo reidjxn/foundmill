@@ -178,7 +178,13 @@ describe("double booking", () => {
 
   it("two visitors cannot both confirm overlapping times, buffers included", async () => {
     const p = await project({ service: { durationMin: 60, bufferAfterMin: 30 } });
-    const slots = await slotsOf(p);
+    // Four slots 30 minutes apart. Near the zone's midnight the list skips a start whose hour would cross the day's
+    // window (22:30, 23:00, then 00:00), so the first four offered are not always consecutive (run 46799604882).
+    const all = await slotsOf(p);
+    const at = (i: number, k: number) => Date.parse(all[i + k] ?? "") === Date.parse(all[i]!) + k * 30 * 60_000;
+    const i = all.findIndex((_, j) => at(j, 1) && at(j, 2) && at(j, 3));
+    expect(i).toBeGreaterThanOrEqual(0);
+    const slots = all.slice(i, i + 4);
     const first = await hold(p, slots[0]!);
     // 30 and 60 minutes later overlap the appointment; 90 minutes later is free again only after the buffer.
     expect(await refusal(hold(p, slots[1]!))).toBe("CONFLICT:booking_slot_gone");
