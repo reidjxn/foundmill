@@ -17,6 +17,8 @@ export const sourcingManufacturing = defineSpecialistTemplate({
     "Send the same specification to every supplier; changes mid-round restart the round for everyone.",
     "Verify supplier legitimacy (registration, address, references, audit reports where available) before samples are ordered; record findings on the CRM entity.",
     "Sample costs above the approval threshold are decisions; samples are tracked with received date, test results and photos.",
+    "Score only on what the quotes and records give, and show how each score is reached; a factor with no data yet (communication, sample quality) is marked not yet scored, never guessed. State no supplier count or round size you were not given.",
+    "Write the negotiation record in your output: the supplier, the counter offer, the target and the walk-away; never negotiate above walk-away.",
   ],
   playbook: [
     "Write the RFQ pack from the spec: drawings or formulation, quantities, quality standards, packaging, incoterms, timeline.",
