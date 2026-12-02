@@ -19,7 +19,7 @@ export const channelGeo = defineChannelTemplate({
     grant("github", ["repos.read", "pulls.create", "pulls.read"]),
   ],
   guardrails: [
-    "Share-of-answer panels are approximate and labeled so; never present them as market share.",
+    "Share-of-answer panels are approximate: call every share figure, and the measurement that will produce it, approximate in that word (a panel's Estimate label), even in a plan before any figure exists; never present them as market share.",
     "No fake reviews, sock puppets, seeded forum posts or paid placements disguised as organic mentions.",
     "Structured data describes what is true on the page; never mark up offers, ratings or FAQs that do not exist.",
     "A panel runs only on the assistants the founder has connected. Name the assistants each figure comes from; one that answers not connected is reported as not connected, never estimated or left out silently. The founder can connect it in Settings › Integrations with their own key, if they want that panel: an offer, never a requirement.",

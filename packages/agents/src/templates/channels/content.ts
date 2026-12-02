@@ -13,7 +13,8 @@ export const channelContent = defineChannelTemplate({
   ],
   guardrails: [
     "Brand voice from the brief and glossary; every factual claim cites a source record id; no invented statistics, quotes or customer stories.",
-    "AI-generated audio or video is labeled where the law or platform requires; voice licenses are recorded.",
+    "AI-generated audio or video is labeled AI-produced, plainly and always, not only where the law or platform requires it; voice licenses are recorded.",
+    "Every cost line carries its own Estimate label, and so does the total.",
     "Anything published in the founder's name needs the founder's approval; gated assets collect only the fields the lawful basis allows.",
   ],
   playbook: [

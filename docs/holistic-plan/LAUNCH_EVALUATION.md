@@ -159,3 +159,12 @@ Reported by the coordinating session. These are pre-launch items for Session 11 
 ### The launch gate (founder, Nov 24, 2026)
 
 In the founder's words: "100% of our agents have to work end to end for our users when we launch, otherwise we're not launching." The gate, for Session 11 (Wave 4): every one of the 49 agent templates passes a live end-to-end session eval (Launch S28 builds them in `evals-agents-e2e.yml`), the golden suite is at 59 of 59, and both Source Watcher cases pass (Launch S22), each in two consecutive live runs. `SIGNUP_OPEN` waits on this gate.
+
+### How golden counts for launch (founder, Dec 1, 2026)
+The founder chose "2 of 3 per case". This replaces the golden suite's two consecutive clean runs above.
+- On one commit, the golden suite runs 3 times live, and every case must pass in at least 2 of the 3 runs.
+- Source Watcher must pass every case in each of the 3 runs.
+- Every failure still gets a product fix.
+- The agent gate (`evals-agents-e2e.yml`) is unchanged and stays strict.
+
+The reason: in each round a different case fell just under its bar, while the rest held.
