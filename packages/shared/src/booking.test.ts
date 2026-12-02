@@ -26,6 +26,19 @@ describe("wall time to instant", () => {
 });
 
 describe("slots", () => {
+  it("near midnight, a start whose hour would cross the day's window is skipped, and a buffer ends where the next day begins (run 46799604882)", () => {
+    const ALWAYS = Object.fromEntries(["0", "1", "2", "3", "4", "5", "6"].map((d) => [d, [{ start: 0, end: 1440 }]])) as WeeklyHours;
+    const service = { ...HOUR, bufferAfterMin: 30 };
+    const now = utc("2026-12-02T03:03:00"); // 10:03 PM in New York
+    const at = (iso: string) => slotStarts({ service, hours: ALWAYS, timeZone: "America/New_York", busy: [], now, from: now, to: utc("2026-12-02T06:00:00") }).map((d) => d.toISOString()).includes(new Date(`${iso}Z`).toISOString());
+    // 10:30 PM and 11:00 PM; never 11:30 PM (the lesson would end after midnight); then 12:00 AM.
+    expect([at("2026-12-02T03:30:00"), at("2026-12-02T04:00:00"), at("2026-12-02T04:30:00"), at("2026-12-02T05:00:00")]).toEqual([true, true, false, true]);
+    // A 10:30 PM lesson holds until 12:00 AM with its buffer, so midnight is free and 11:00 PM is not.
+    const busy = [busyRangeOf(service, utc("2026-12-02T03:30:00"))];
+    const offered = slotStarts({ service, hours: ALWAYS, timeZone: "America/New_York", busy, now, from: now, to: utc("2026-12-02T06:00:00") }).map((d) => d.toISOString());
+    expect(offered).toEqual(["2026-12-02T05:00:00.000Z", "2026-12-02T05:30:00.000Z", "2026-12-02T06:00:00.000Z"]);
+  });
+
   it("offers the founder's hours as the founder's clock reads them, every 30 minutes, ending inside the hours", () => {
     const slots = slotStarts({ service: HOUR, hours: DEFAULT_WEEKLY_HOURS, timeZone: "America/Chicago", busy: [], now: utc("2026-11-23T00:00:00"), from: utc("2026-11-23T00:00:00"), to: utc("2026-11-24T05:59:00") });
     const shown = local(slots, "America/Chicago");
