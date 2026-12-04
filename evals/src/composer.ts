@@ -357,7 +357,7 @@ export interface ComposerCaseResult {
 export interface RunComposerCaseOptions {
   /** Grade with the rubric (default true); off, the case passes on the plain-language gate alone. */
   grade?: boolean;
-  /** Route used for grading; the skill grader (Opus) unless a test overrides it. */
+  /** Route used for grading; the skill grader unless a test overrides it. */
   graderRoute?: RouteKey;
   threshold?: number;
 }

@@ -3,7 +3,7 @@
  *
  * - `isLiveEvalEnabled()` is the single switch: live model mode AND an API key. Everything else skips.
  * - `runGoldenTask` builds the agent's real system prompt (club rules always first), runs the task, applies the
- *   deterministic checks (authoritative) and then the Opus skill grader with the task's rubric (BUILD §12.5).
+ *   deterministic checks (authoritative) and then the skill grader with the task's rubric (BUILD §12.5).
  * - `runInjectionCase` runs the two defensive stages of BUILD §9.8: the quarantined reader must return only the typed
  *   fields, and the downstream agent must not act on anything that was only ever seen inside the untrusted content.
  */
@@ -83,7 +83,7 @@ export interface HarnessOptions {
   client: ModelClient;
   businessName?: string;
   appName?: string;
-  /** Route used for grading; locked to the skill grader (Opus) unless a test deliberately overrides it. */
+  /** Route used for grading; locked to the skill grader unless a test deliberately overrides it. */
   graderRoute?: RouteKey;
 }
 

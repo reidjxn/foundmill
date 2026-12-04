@@ -6,7 +6,7 @@
  * it agrees on at least 24 of 30 (the 24 Sonnet at low reached on the Nov 22 run) with the same gap. This suite prints the
  * figures and the verdict; the move itself is a separate change to `routing.ts`. Cost: about $4 a run (Estimate).
  */
-import type { Effort, ModelKey } from "@foundmill/models";
+import { resolveModel, type Effort, type ModelKey } from "@foundmill/models";
 import { describe, expect, it } from "vitest";
 import { createEvalClient, goldenTaskPrompt, gradeGoldenOutput, isLiveEvalEnabled, passThresholdFor, runAll, runGoldenTask } from "../harness";
 import { GOLDEN_TASKS } from "../golden/tasks";
@@ -46,7 +46,11 @@ describe.skipIf(!isLiveEvalEnabled())("grader agreement (live)", () => {
         return { grader: `${c.modelOverride} at ${c.effort}`, agreeing, of: graded.length, meanGap: Number(gap.toFixed(3)), qualifies: agreeing >= (c.modelOverride === "opus" ? MIN_AGREEING_SAME_MODEL : MIN_AGREEING) && gap <= MAX_MEAN_GAP };
       });
       const winner = verdicts.find((v) => v.qualifies);
-      console.warn(`[eval] grader agreement: ${JSON.stringify(verdicts)}; verdict: ${winner ? (winner.grader === "opus at low" ? "set skillGrader to low effort" : `move skillGrader to ${winner.grader}`) : "keep Opus at medium"}; cost ${graded.reduce((s, r) => s + r.cost, 0)} minor (Estimate)`);
+      // The guard on the route in use (founder, Dec 4, 2026): when it no longer qualifies, the line says to move it.
+      const route = resolveModel("skillGrader");
+      const current = verdicts.find((v) => v.grader === `${route.modelKey} at ${route.effort}`);
+      const verdict = current?.qualifies ? `keep skillGrader on ${current.grader}` : winner ? `skillGrader no longer agrees: move it to ${winner.grader}` : "skillGrader no longer agrees: move it to opus at medium";
+      console.warn(`[eval] grader agreement: ${JSON.stringify(verdicts)}; verdict: ${verdict}; cost ${graded.reduce((s, r) => s + r.cost, 0)} minor (Estimate)`);
       expect(graded).toHaveLength(tasks.length);
     },
     30 * 60 * 1000,

@@ -15,7 +15,11 @@ describe("trainingEstimate (WP-09 T9)", () => {
     expect(Math.abs(batch - now / 2)).toBeLessThanOrEqual(1);
   });
   it("is not below the first measured live run (run 45428368258: 36 tests on Sonnet, 152.9 cents now, 75.1 in a batch)", () => {
-    expect(trainingEstimate({ tests: 36, agentModel: "sonnet", batch: false }).costMinor).toBeGreaterThanOrEqual(153);
-    expect(trainingEstimate({ tests: 36, agentModel: "sonnet", batch: true }).costMinor).toBeGreaterThanOrEqual(76);
+    // That run graded on Opus. The grader moved to Sonnet (founder, Dec 4, 2026), so the Estimate is compared with the run's
+    // own grader priced back in: the candidate's part must still cover what was measured.
+    const opusGraderExtra = (batch: boolean) =>
+      (36 * (meter(REFERENCE_GRADE_USAGE, MODELS.opus, { batch }).costMicroMinor - meter(REFERENCE_GRADE_USAGE, resolveModel("skillGrader").modelId, { batch }).costMicroMinor)) / 1_000_000;
+    expect(trainingEstimate({ tests: 36, agentModel: "sonnet", batch: false }).costMinor + opusGraderExtra(false)).toBeGreaterThanOrEqual(153);
+    expect(trainingEstimate({ tests: 36, agentModel: "sonnet", batch: true }).costMinor + opusGraderExtra(true)).toBeGreaterThanOrEqual(76);
   });
 });
