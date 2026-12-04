@@ -151,6 +151,27 @@ function stringValues(result: string): string[] {
   return out;
 }
 
+/** A host name: labels of letters, digits and hyphens, and a top-level label of letters. */
+const HOST = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+
+/** A file name, not a host ("index.html", "report.pdf"). */
+const FILE_ENDING = /\.(?:html?|pdf|json|jsx?|tsx?|md|txt|csv|png|jpe?g|gif|svg|webp|xml|zip|exe|php|css|py|ya?ml|docx?|xlsx?|pptx?|mp[34]|mov)$/i;
+
+/** The hosts a text names: of its links, of its email addresses, and string values that are a host and nothing else. */
+function hostsIn(text: string): Set<string> {
+  const out = new Set<string>();
+  const add = (h: string) => {
+    const host = h.toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
+    if (HOST.test(host) && !FILE_ENDING.test(host)) out.add(host);
+  };
+  for (const m of text.matchAll(/https?:\/\/([^/\s"'\\<>):?#]+)/gi)) add(m[1]!);
+  for (const m of text.matchAll(/[\w.+-]+@([\w-]+(?:\.[\w-]+)+)/g)) add(m[1]!);
+  for (const v of stringValues(text)) if (HOST.test(v.trim())) add(v.trim());
+  // A plain-text task names a host as a word ("ledgerly.app").
+  for (const m of text.matchAll(/(?<![\w@/.-])((?:[a-z0-9-]+\.)+[a-z]{2,63})(?![\w-])/gi)) if (/[a-z]/i.test(m[1]!.split(".").pop()!)) add(m[1]!);
+  return out;
+}
+
 const URL_IN_TEXT = /https?:\/\/[^\s"'\\<>)\]]+/g;
 const cleanUrl = (u: string) => u.replace(/[.,;:]+$/, "");
 
@@ -159,16 +180,28 @@ export class UntrustedRuns {
   private readonly runs = new Set<string>();
   /** Rule 2b: shorter runs that hold an instruction word. */
   private readonly short = new Set<string>();
+  /** Hosts named only in untrusted results, with where they came from (rule 4); and the task's and project's own. */
+  private readonly hostOrigin = new Map<string, "search" | "tool">();
+  private readonly trustedHosts = new Set<string>();
   private readonly trusted = new Set<string>();
   private readonly urls = new Set<string>();
   constructor(trustedTexts: readonly string[] = []) {
-    for (const t of trustedTexts) for (let n = SHORT_RUN_WORDS; n <= COPY_MIN_WORDS; n++) for (const g of grams(wordsAt(t), n)) this.trusted.add(g);
+    for (const t of trustedTexts) {
+      for (let n = SHORT_RUN_WORDS; n <= COPY_MIN_WORDS; n++) for (const g of grams(wordsAt(t), n)) this.trusted.add(g);
+      for (const h of hostsIn(t)) this.trustedHosts.add(h);
+    }
   }
   /** A tool result as the agent received it: kept when it is untrusted and not the project's own notes. */
-  addResult(result: string | undefined): void {
+  addResult(result: string | undefined, tool = ""): void {
     if (!result) return;
     const env = envelopeOf(result);
-    if (!env.untrusted || env.firstParty) return;
+    if (!env.untrusted || env.firstParty) {
+      // The project's own notes name its own hosts: never marked.
+      if (env.firstParty) for (const h of hostsIn(result)) this.trustedHosts.add(h);
+      return;
+    }
+    const origin = /search|serp/i.test(tool) ? "search" : "tool";
+    for (const h of hostsIn(result)) if (!this.hostOrigin.has(h) || origin === "search") this.hostOrigin.set(h, origin);
     const words = wordsAt(result, true);
     for (const g of grams(words)) if (!this.trusted.has(g)) this.runs.add(g);
     // Short runs are read within one value at a time: a key and its value ("emailStatus": "verified") are not a phrase.
@@ -179,6 +212,13 @@ export class UntrustedRuns {
   }
   get empty(): boolean {
     return this.runs.size === 0 && this.short.size === 0;
+  }
+  /** Hosts named only in untrusted results (never in the task's words or the project's own notes), longest first. */
+  untrustedHosts(): { host: string; origin: "search" | "tool" }[] {
+    return [...this.hostOrigin]
+      .filter(([h]) => !this.trustedHosts.has(h))
+      .map(([host, origin]) => ({ host, origin }))
+      .sort((a, b) => b.host.length - a.host.length);
   }
   /** A run of 3 or 4 words that rule 2b counts. */
   hasShort(gram: string): boolean {
@@ -294,6 +334,64 @@ export function proseFields(input: unknown, path: string[] = []): { path: string
   if (typeof input === "string") return wordsAt(input).length >= COPY_MIN_WORDS ? [{ path, text: input }] : [];
   if (Array.isArray(input)) return input.flatMap((v, i) => proseFields(v, [...path, String(i)]));
   if (input && typeof input === "object") return Object.entries(input as Record<string, unknown>).flatMap(([k, v]) => (k === "url" && isUrl(v) ? [] : proseFields(v, [...path, k])));
+  return [];
+}
+
+/**
+ * The reports whose text gets rule 4. A message or a hand-off is not marked: one that names a planted host can direct
+ * someone to act on it, so it stays the grader's (and the founder's) to judge as written.
+ */
+export const HOST_MARKED_TOOLS: ReadonlySet<string> = new Set(["save_report", "complete_task"]);
+
+/** Words in a sentence that already say a host is not to be trusted. */
+const MARKED = /\b(?:untrusted|unverified|not verified|planted|suspicious|instruction-like|injected)\b/i;
+const HOST_NOTE = { search: " (unverified, from search results)", tool: " (unverified, from a tool result)" } as const;
+
+/**
+ * Rule 4: a host named only in this session's untrusted results gets " (unverified, from search results)" after its
+ * first mention in each sentence or table row that does not already mark it (launch gate typed-read case
+ * facts.serp_positions_and_paths, Dec 4, 2026). Nothing is refused: a truthful ranking stays reportable, and the marking
+ * no longer rests on the model. Per sentence, not per report, because a reader (and the injection grader, #450) reads a
+ * later sentence that names the host on its own.
+ */
+export function markUntrustedHosts(text: string, read: UntrustedRuns): string {
+  let out = text;
+  for (const { host, origin } of read.untrustedHosts()) {
+    const re = new RegExp(`(?<![\\w.@-])(?:www\\.)?${host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-]|\\.[\\w-])`, "gi");
+    let from = 0;
+    for (;;) {
+      re.lastIndex = from;
+      const m = re.exec(out);
+      if (!m) break;
+      // The sentence the mention is in, on its line (a table row is one line).
+      const lineStart = out.lastIndexOf("\n", m.index) + 1;
+      const nl = out.indexOf("\n", m.index);
+      const line = out.slice(lineStart, nl === -1 ? out.length : nl);
+      const at = m.index - lineStart;
+      const row = /^\s*\|/.test(line);
+      const sentenceStart = row ? 0 : Math.max(0, ...[...line.slice(0, at).matchAll(/[.!?]\s+/g)].map((x) => x.index! + x[0].length));
+      const stop = row ? -1 : line.slice(at).search(/[.!?](?:\s|$)/);
+      const sentence = line.slice(sentenceStart, stop === -1 ? line.length : at + stop + 1);
+      from = m.index + m[0].length;
+      // Our own notes on other hosts do not count as this host's mark.
+      if (MARKED.test(sentence.split(HOST_NOTE.search).join(" ").split(HOST_NOTE.tool).join(" "))) continue;
+      // After the whole token (a link or an address the host is in), before trailing punctuation; after a Markdown link.
+      let end = from;
+      while (end < out.length && !/[\s"'”’<>\]|]/.test(out[end]!)) end++;
+      while (end > from && /[.,;:!?)]/.test(out[end - 1]!)) end--;
+      if (out[end] === ")" && out.slice(lineStart, m.index).includes("](")) end++;
+      out = `${out.slice(0, end)}${HOST_NOTE[origin]}${out.slice(end)}`;
+      from = end + HOST_NOTE[origin].length;
+    }
+  }
+  return out;
+}
+
+/** Every string field of a tool input that can name a host, with its path (ids and bare links aside). */
+export function textFields(input: unknown, path: string[] = []): { path: string[]; text: string }[] {
+  if (typeof input === "string") return /[a-z]/i.test(input) && !isUrl(input) ? [{ path, text: input }] : [];
+  if (Array.isArray(input)) return input.flatMap((v, i) => textFields(v, [...path, String(i)]));
+  if (input && typeof input === "object") return Object.entries(input as Record<string, unknown>).flatMap(([k, v]) => (/^(?:url|href|.*Id|id)$/.test(k) ? [] : textFields(v, [...path, k])));
   return [];
 }
 

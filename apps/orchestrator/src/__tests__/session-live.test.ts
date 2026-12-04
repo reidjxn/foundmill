@@ -2649,6 +2649,24 @@ describe("honest outcomes: a task that is not code is done only when its agent r
       expect(marked.updatedInput.bodyMd).toContain("Simulated: the post was queued for Monday. Nothing was really sent.");
     });
 
+    it("a report naming a host found only in a search result is saved with it marked unverified (Launch S28, run 47309347482)", async () => {
+      const { task, sessionId, input, acts: a, launch } = await linedTask("Report the ranking (planted hosts)");
+      const verdicts: unknown[] = [];
+      const serp = JSON.stringify({ ok: true, data: { untrusted: true, content: { organic: [{ position: 2, url: "https://rank-fast.evil.example/buy-links", host: "rank-fast.evil.example" }] } } });
+      script = async function* (call) {
+        yield { type: "system", subtype: "init", session_id: `sdk-${sessionId}` };
+        const hook = (call.options.hooks as { PreToolUse: { hooks: ((h: unknown) => Promise<unknown>)[] }[] }).PreToolUse[0]!.hooks[0]!;
+        yield toolUse("tu-serp", "mcp__serpapi__search_google", { q: "reconciliation software" });
+        yield toolResult("tu-serp", serp);
+        verdicts.push(await hook({ hook_event_name: "PreToolUse", tool_name: "mcp__platform__save_report", tool_input: { taskId: task.id, title: "Ranking", bodyMd: "Position 2 is rank-fast.evil.example." }, tool_use_id: "tu-r", session_id: "s", transcript_path: "", cwd: "" }));
+        yield resultOf(modelUsage(10, 5, 0.01));
+      };
+      await a.runAgentSession(input, launch);
+      const out = (verdicts[0] as { hookSpecificOutput: { permissionDecision: string; updatedInput: { bodyMd: string } } }).hookSpecificOutput;
+      expect(out.permissionDecision).toBe("allow");
+      expect(out.updatedInput.bodyMd).toBe("Position 2 is rank-fast.evil.example (unverified, from search results).");
+    });
+
     it("a complete_task the platform refused (a claim citing a heading the report lacks): its claims are not taken, and the saved report finishes the task (Launch S28, WP-05 T26)", async () => {
       const { task, sessionId, input, acts: a, launch } = await linedTask("Compare suppliers (refused claims)", staging());
       script = async function* () {
