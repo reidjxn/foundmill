@@ -35,7 +35,7 @@ import { AgentInstructions, attachedSkills, buildSystemPrompt, docText, getTempl
 import { APP_NAME, CREDITS_CURRENCY, modelFundingFor, sandboxCostMicroMinor } from "@foundmill/config";
 import { AcceptanceResult, acceptanceLines, BUILTIN_CONNECTOR_FACTORIES, channelAvailabilityFacts, CONNECTOR_FACTORIES, firstChannelToOpen, resolveGrants, toolKeys, unmetAcceptanceLines, unusableConnectors, withBrowserSites, BROWSER_WORK_SKILL, isBrowserConnector, withContextReads, type AcceptanceResultT, type ToolUse } from "@foundmill/connectors";
 import { bookUsage, buildDestinationOf, checkPlatformCredits, closeApprovalItem, founderOnlyCall, freeCapCheck, loadByokApiKey, MICRO_PER_MINOR, repos, signoffDecisionBlock, type Agent, type AgentVersion, type Approval, type Business, type Task } from "@foundmill/db";
-import { CHECKED_TOOLS, copiedRefusal, copiedRuns, maskCopied, NOT_COPIED_MARKER, proseFields, resultText, UntrustedRuns } from "./copied-text";
+import { CHECKED_TOOLS, copiedRefusal, copiedRuns, markUntrustedHosts, maskCopied, NOT_COPIED_MARKER, HOST_MARKED_TOOLS, proseFields, resultText, textFields, UntrustedRuns } from "./copied-text";
 import { CLAIM_CHECKED_TOOLS, claimFields, markSimulated, simulatedRefusal } from "./simulated-claims";
 import { publishSessionEvent, readSessionEvents, type SessionEvent, type SessionEventInput } from "@foundmill/events";
 import { meter, MODEL_ENDPOINTS, MODEL_PRICING, MODEL_PROVIDER, MODELS, resolveModel, type ModelId, type ModelKey as RoutedModelKey, type RouteKey } from "@foundmill/models";
@@ -560,7 +560,7 @@ class SessionRecorder {
       if (full.status === "failed" || full.status === "denied") this.toolFailures += 1;
       this.trackBlockTask(full, opts.args);
       this.trackCompleteTask(full, opts.args, opts.result);
-      if (full.status !== "started") this.readUntrusted().addResult(opts.result);
+      if (full.status !== "started") this.readUntrusted().addResult(opts.result, `${full.connectorKey ?? ""}.${full.tool}`);
       this.trackOutside(full, opts.result);
       this.trackToolUse(full, opts.result);
       this.trackAgentPush(full, opts.args);
@@ -857,6 +857,30 @@ class SessionRecorder {
       node[f.path.at(-1)!] = markSimulated(f.text);
     }
     await this.publishRaw({ kind: "note", at, source: "system", level: "warn", text: `${m[1]} saved with "Simulated: " before each sentence that stated a simulated result as done.` });
+    return { updatedInput: updated };
+  }
+
+  /**
+   * Rule 4 of ./copied-text: in a report (save_report, complete_task), a host named only in this session's untrusted results gets
+   * " (unverified, from search results)" in each sentence that names it without marking it. Never refused.
+   */
+  async markHosts(toolName: string, input: unknown): Promise<{ updatedInput: Record<string, unknown> } | null> {
+    const m = /^mcp__platform__(.+)$/.exec(toolName);
+    if (!m || !HOST_MARKED_TOOLS.has(m[1]!) || !input || typeof input !== "object") return null;
+    const read = this.readUntrusted();
+    if (read.untrustedHosts().length === 0) return null;
+    const updated = structuredClone(input) as Record<string, unknown>;
+    let changed = 0;
+    for (const f of textFields(updated)) {
+      const marked = markUntrustedHosts(f.text, read);
+      if (marked === f.text) continue;
+      let node: Record<string, unknown> = updated;
+      for (const k of f.path.slice(0, -1)) node = node[k] as Record<string, unknown>;
+      node[f.path.at(-1)!] = marked;
+      changed += 1;
+    }
+    if (changed === 0) return null;
+    await this.publishRaw({ kind: "note", at: this.deps.clock.now().toISOString(), source: "system", level: "info", text: `${m[1]}: a site named only in what the team read was marked unverified.` });
     return { updatedInput: updated };
   }
 
@@ -2260,7 +2284,9 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
                   const input = copied?.updatedInput ?? hook.tool_input;
                   const claims = await recorder.checkSimulatedClaims(hook.tool_name, input).catch((err: unknown) => ({ deny: `Not saved: the text could not be checked (${(err as Error).message.slice(0, 120)}). Save it again.` }));
                   if (claims && "deny" in claims) return hookOutputFor({ allow: false, reason: claims.deny });
-                  const updatedInput = claims?.updatedInput ?? copied?.updatedInput;
+                  // A host named only in untrusted reads is marked unverified (./copied-text rule 4).
+                  const hosts = await recorder.markHosts(hook.tool_name, claims?.updatedInput ?? input).catch(() => null);
+                  const updatedInput = hosts?.updatedInput ?? claims?.updatedInput ?? copied?.updatedInput;
                   if (updatedInput) return { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "allow" as const, updatedInput } };
                   const verdict = await guardToolCall(hook.tool_name, hook.tool_input, { cwd, policy });
                   if (!verdict.allow) await recorder.publishRaw({ kind: "note", at: deps.clock.now().toISOString(), source: "system", level: "warn", text: `Blocked ${hook.tool_name}: ${verdict.reason}.` });
