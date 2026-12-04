@@ -25,12 +25,13 @@ export function creditsGate(db: Db, live: boolean, topUps = false): ModelCallGat
 
 /**
  * The composer's client on the platform key: the credits gate, and who pays decides the model (WP-13: a business not on
- * a paid plan runs on Haiku 5.5). With `ownKey`, a business on its own Anthropic key runs on that key through the
+ * a paid plan runs on GLM-5.3 Flash through `freePlan`, Foundmill's Z.ai key). With `ownKey`, a business on its own Anthropic key runs on that key through the
  * gateway (WP-13 T11); without it (tests, no secret), it runs as its plan says.
  */
-export function composerModelClient(platform: ModelClient, db: Db, freeCapCents?: number, ownKey?: ComposerOwnKeyOptions, topUps = false): ModelClient {
+export function composerModelClient(platform: ModelClient, db: Db, freeCapCents?: number, ownKey?: ComposerOwnKeyOptions, topUps = false, freePlan: ModelClient | null = null): ModelClient {
   const freeCap = freeCapCents === undefined ? undefined : freeCapCheck(db, freeCapCents);
-  const onPlatform = enforceModelFunding(gateModelClient(platform, creditsGate(db, platform.mode === "live", topUps)), cachedModelFundingOf(db, { ownKeyServed: false }), { freeCap });
+  const gate = creditsGate(db, platform.mode === "live", topUps);
+  const onPlatform = enforceModelFunding(gateModelClient(platform, gate), cachedModelFundingOf(db, { ownKeyServed: false }), { freeCap, freePlan: freePlan ? gateModelClient(freePlan, gate) : null });
   // A business on its own key (WP-13 T11): its live calls go through the gateway's model route on that key, booked
   // `byok`. Never a fallback to Foundmill's key.
   if (!ownKey || platform.mode !== "live") return onPlatform;

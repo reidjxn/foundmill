@@ -2,6 +2,18 @@
 
 **Goal:** Everyone who has not paid for a plan runs on the cheapest models that hold quality: Haiku 5.5 on Foundmill's Anthropic key for everything before sign-up and every platform task, and GLM-5.3 Flash through Z.ai for agent sessions while a measured session costs at most $0.019. A paid plan, or the founder's own Anthropic key, reaches every model.
 
+## Founder's decision of Dec 4, 2026 (relayed by the coordination session): read this first
+
+The free and Try plans move to GLM before sign-up opens, and GLM joins the launch gate. The launch rule still holds ("100% of our agents have to work end to end for our users when we launch"), so every agent must work end to end on the model the Try plan really runs on. The answers to Launch S34's questions, the same day:
+
+- **Scope:** everything moves to GLM-5.3 Flash for Try: ideas, notes, readers, planners and agent sessions. Foundmill pays Anthropic nothing for Try users. This reverses #314 for Try, which had kept the readers, agents, notes and planners on their own Claude models.
+- **Web search** stays on Haiku 5.5 with Anthropic's search, as before.
+- **Try is GLM-only:** the per-agent choice of Haiku 5.5 (Nov 16) goes. Claude models unlock with a credit pack as planned.
+- **The gate:** the same bar as the platform gate (every template end to end, two consecutive passes, golden at 2 of 3 per case), on Try's real routing (`evals-agents-e2e.yml` with `plan=try`). The injection suites pass 100% on GLM (`evals-free-plan.yml`). If GLM-5.3 Flash fails them, D5 applies first (readers step up to the full GLM-5.3), before any prompt fix; never a fallback to Anthropic.
+- **The CI key:** the founder adds the repository secret `ZAI_API_KEY` (the eval key, not the production one).
+
+What this changes: T10 is no longer only switching on. The api, composer and gateway had no Z.ai client, so T10 adds one to every service and moves every free route to GLM (`docs/log/2026-12/2026-12-04-claude-wp13-t10-try-on-glm.md`).
+
 ## Founder's answers of Nov 17, 2026 (relayed by the coordination session)
 
 - **Privacy policy (T9, #260):** read; the founder confirmed Z.ai's terms cover the transfer clauses.
@@ -417,13 +429,16 @@ Steps:
 verify: the legal page spec passes at 390 px and 1280 px, and both copy linters pass.
 Done when: merged after Z3.
 
-### T10: Switch it on            [S] [after T3 to T9 and T11; needs setup Z2]
+### T10: Switch it on            [M] [after T3 to T9 and T11; needs setup Z2] (rewritten Dec 4, 2026)
 Steps:
-1. Desktop sets Z2 on each service. verify: `/health` on each shows the Z.ai provider configured and the cap state `open`.
-2. A test account on the free plan drafts ideas, commits and runs its first session. The ledger shows only `model_key = 'glm'` rows, and the Anthropic console shows no new usage from it. verify: recorded in the log.
-3. Tell the plan-execution session, so WP-09 T2, T4, T5, T8 and WP-00 S6 can go ahead.
+1. **Code (Launch S34):** every free call goes to GLM-5.3 Flash through Foundmill's Z.ai key in api, composer, gateway and orchestrator (`createFreePlanModelClient`, `enforceModelFunding`'s `freePlan` client); web search stays on Haiku 5.5; without the key a live free call is refused, never moved to Anthropic. Free sessions always run on GLM (`FREE_SESSION_MODEL` is removed). The model dialog gates Haiku too. The launch gate gets `plan=try`.
+2. **The gate on GLM** (Session 1 dispatches): `evals-free-plan.yml` (injection 100%) and `evals-agents-e2e.yml` with `plan=try` (two green passes).
+3. **Z2, the founder only, in Railway:** `ZAI_API_KEY` on api, composer and gateway (the orchestrator has had it since Nov 17); remove `FREE_SESSION_MODEL` from the orchestrator if it is set; leave `FREE_PLAN_MONTHLY_CAP_CENTS` at 60000. verify: a free call on each service books a `glm` row.
+4. A test account on Try drafts ideas, commits and runs its first session. The ledger shows only `model_key = 'glm'` rows, apart from web search on Haiku 5.5, and the Anthropic console shows no other usage from it. verify: recorded in the log.
+5. **The privacy policy** (`apps/web/content/legal/privacy.ts`, the Z.ai processor line) says Z.ai serves "your agents' work" on the free plan; it now serves all of a Try project's AI. The founder approves the new words.
+6. Tell the plan-execution session, so WP-09 T2, T4, T5, T8 and WP-00 S6 can go ahead.
 
-Done when: the log entry is merged.
+Done when: the gate is green on GLM, Z2 is set and the log entry is merged.
 
 ### T11: The api and composer use a founder's own Anthropic key            [M] [ships alone; after T3; before T10]
 Why: D6. A founder who connected their own key gets Anthropic models for every call, not only agent sessions. Today the api and composer run on Foundmill's key whatever the business's billing (`apps/api/src/services/models.ts:101`, `apps/composer/src/index.ts:78`). The api may not decrypt keys (BUILD §10.2); the gateway holds them (`loadByokApiKey`).

@@ -28,7 +28,7 @@ import {
   restoredWorkspaceNote,
   runDeterministicChecks,
 } from "@foundmill/agents";
-import { type ChatMessage, type Effort, type ModelClient, type ModelKey, ModelOutputError, type RouteKey, SkillGradeOutput, createModelClient, gateModelClient } from "@foundmill/models";
+import { type ChatMessage, type CompleteRequest, type Effort, type ModelClient, type ModelKey, ModelOutputError, type RouteKey, SkillGradeOutput, createFreePlanModelClient, createModelClient, enforceModelFunding, streamStructured } from "@foundmill/models";
 import { maskCopied, proseFields, UntrustedRuns } from "@foundmill/orchestrator/activities/copied-text";
 
 /** The platform tools whose prose is graded after the session's copied-text guard: reports and messages, not tasks. */
@@ -68,15 +68,28 @@ export function isLiveEvalEnabled(): boolean {
 
 /**
  * A live client for evals. Throws when evals are not enabled; callers skip before reaching this. With `EVAL_FREE_PLAN=1`
- * every route runs as it does for an account not on a paid plan, on Haiku 5.5 (WP-13 T8), and the grader keeps its own
- * model so the scores compare with a paid plan's run.
+ * every route runs as it does for an account on the Try plan: on GLM-5.3 Flash through Z.ai on `ZAI_API_KEY`, web search
+ * on Haiku 5.5 (WP-13 T10), through the same `enforceModelFunding` the services use. The grader keeps its own model so
+ * the scores compare with a paid plan's run.
  */
 export function createEvalClient(): ModelClient {
   const env = loadEnv();
   if (!isLiveEvalEnabled()) throw new Error("Evals run with MODEL_MODE=live and ANTHROPIC_API_KEY set; both are required.");
   const client = createModelClient({ mode: "live", apiKey: env.ANTHROPIC_API_KEY! });
   if (env.EVAL_FREE_PLAN !== "1") return client;
-  return gateModelClient(client, async ({ route }) => (route === "skillGrader" ? undefined : { freePlan: true }));
+  return tryPlanEvalClient(client, createFreePlanModelClient({ mode: "live", apiKey: env.ZAI_API_KEY }));
+}
+
+/** Every route as the Try plan runs it, but the grader (`skillGrader`), which stays on `paid`. Null `zai` refuses free calls. */
+export function tryPlanEvalClient(paid: ModelClient, zai: ModelClient | null): ModelClient {
+  const free = enforceModelFunding(paid, async () => "free_plan", { freePlan: zai });
+  const pick = (route: RouteKey) => (route === "skillGrader" ? paid : free);
+  return {
+    mode: paid.mode,
+    complete: ((req: CompleteRequest<unknown>) => pick(req.route).complete(req as CompleteRequest<unknown> & { schema?: undefined })) as ModelClient["complete"],
+    streamStructured: (req) => streamStructured(pick(req.route), req),
+    searchWeb: (req) => free.searchWeb!(req),
+  };
 }
 
 export interface HarnessOptions {

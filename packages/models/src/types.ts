@@ -74,7 +74,7 @@ export interface CompleteRequest<T = unknown> {
   cacheSystem?: boolean | number;
   /** Per-agent model choice (BUILD §11.10 "Model selection"); subject to the route's lock/warn rules. */
   /**
-   * The account is not on a paid plan: the call runs on Haiku 5.5 whatever the route (`ResolveOptions.freePlan`). Set by
+   * The account is not on a paid plan: the call runs on GLM-5.3 Flash whatever the route (`ResolveOptions.freePlan`). Set by
    * the free-plan gate (`enforceModelFunding`), never by a caller.
    */
   freePlan?: boolean;

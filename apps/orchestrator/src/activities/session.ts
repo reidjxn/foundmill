@@ -274,17 +274,12 @@ interface SdkAssistantUsage {
 export const FREE_PLAN_SWITCH_NOTE = "On the free plan this session stays on its model. Claude models come with a paid plan, or with your own Anthropic key.";
 
 /**
- * The model a free business's session runs on (WP-13; founder, Nov 16, 2026): the agent's own choice when it is one of
- * the free plan's two (Haiku 5.5 or GLM-5.3 Flash), else `FREE_SESSION_MODEL`. GLM needs Foundmill's Z.ai key; without it
- * the session runs on the agent's own model.
+ * The model a free business's session runs on (WP-13; founder, Dec 4, 2026: Try is GLM-only): GLM-5.3 Flash on
+ * Foundmill's Z.ai key, whatever the agent's stored choice, which is kept for after an upgrade. Without the key the
+ * session is blocked (`resolveApiKey`), never run on Anthropic.
  */
-export function freeSessionModel(route: RouteKey, agentModel: RoutedModelKey, env: { FREE_SESSION_MODEL: "routed" | "haiku" | "glm"; ZAI_API_KEY?: string }) {
-  const chosen = agentModel === "glm" || agentModel === "haiku" ? agentModel : env.FREE_SESSION_MODEL;
-  if (chosen === "glm" && env.ZAI_API_KEY) return resolveModel(route, "glm");
-  if (chosen === "haiku") return resolveModel(route, "haiku");
-  // `routed` (the default since WP-13 T8, Nov 17, 2026): the agent's own model, as a paid plan runs it. Haiku 5.5 leaked
-  // half of the planted instructions in the injection suites, so a free session no longer drops to it by default.
-  return resolveModel(route, agentModel);
+export function freeSessionModel(route: RouteKey) {
+  return resolveModel(route, "glm");
 }
 
 const MODEL_KEY_OF_ID = new Map<string, RoutedModelKey>((Object.entries(MODELS) as [RoutedModelKey, string][]).map(([key, id]) => [id, key]));
@@ -978,7 +973,7 @@ export function createSessionActivities(deps: OrchestratorDeps) {
       // Who pays decides the model (WP-13): a business not on a paid plan runs its sessions on the free plan's session model.
       const freePlan = modelFundingFor({ planTier: business.planTier, modelBilling: business.modelBilling }) === "free_plan";
       const lowCredits = !freePlan && business.modelBilling !== "byok" && !sessionKeepsModelOnLowCredits({ module: template.module, toolRefs: grants.toolRefs }) && (await checkPlatformCredits(deps.db, input.businessId, { live: mode !== "mock", now: deps.clock.now() })).low;
-      const model = freePlan ? freeSessionModel(route, agent.modelKey, deps.env) : resolveModel(route, agent.modelKey, { lowCredits });
+      const model = freePlan ? freeSessionModel(route) : resolveModel(route, agent.modelKey, { lowCredits });
       // AC-11.6.6: the sandbox environment is asserted before anything is created.
       const env = buildSandboxEnv({ businessId: input.businessId, agentId: agent.id, taskId: task.id, sessionId: input.sessionId, gatewayUrl: deps.gateway.baseUrl });
       const pool = provider instanceof MockSandboxProvider ? provider.recordings : RECORDINGS;
@@ -1697,10 +1692,10 @@ export function classifyTurnEnd(result: SdkTurnResult, apiError: { kind: string 
 
 async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder, ctx: RunnerContext, live: LiveContext): Promise<RunOutcome> {
   const { input, launch, task, agent } = ctx;
-  // A free session runs on the platform's key (Anthropic for Haiku 5.5, Z.ai for GLM) whatever the business's billing.
+  // A free session runs on Foundmill's Z.ai key (GLM-5.3 Flash) whatever the business's billing.
   const key = await live.resolveApiKey(input.businessId, launch.freePlan ? "credits" : live.business.modelBilling, launch.modelKey);
   if (!key.apiKey) {
-    const reason = live.business.modelBilling === "byok" ? "no live Anthropic key for this business: set one in Settings → Keys" : "no Anthropic key: connect one in Settings or set the platform key";
+    const reason = launch.freePlan ? "Foundmill's Z.ai key (ZAI_API_KEY) is not set on this service" : live.business.modelBilling === "byok" ? "no live Anthropic key for this business: set one in Settings → Keys" : "no Anthropic key: connect one in Settings or set the platform key";
     return { outcome: "blocked", reason, blockedReason: "credential", approvalId: null, summary: "Blocked: no model credential.", providerSessionId: null };
   }
   // The platform key's ceiling (SEC2 S2, ./session-credits): a session on it starts only while the credits allow a live
