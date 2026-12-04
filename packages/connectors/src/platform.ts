@@ -70,6 +70,7 @@ export interface PlatformSecrets {
   lightbringerMcpClientId?: string;
   sentryMcpClientId?: string;
   lovableMcpClientId?: string;
+  lovableMcpClientSecret?: string;
 }
 
 /**
@@ -133,6 +134,7 @@ export function platformSecretsFromEnv(env: Env = loadEnv()): PlatformSecrets {
   set("lightbringerMcpClientId", env.LIGHTBRINGER_MCP_CLIENT_ID);
   set("sentryMcpClientId", env.SENTRY_MCP_CLIENT_ID);
   set("lovableMcpClientId", env.LOVABLE_MCP_CLIENT_ID);
+  set("lovableMcpClientSecret", env.LOVABLE_MCP_CLIENT_SECRET);
   return s;
 }
 
