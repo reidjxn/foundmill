@@ -10,8 +10,10 @@ This closes the three gaps left by the Nov 30 fix (`docs/log/2026-11/2026-11-30-
 
 - **New connector hook, `stepRecipients`** (`packages/connectors/src/contract.ts`). It tells the gateway what a step reaches that its arguments do not name. The hosted browser implements it, and so do the five typed-website slots.
 - **Read from the live page, not the snapshot.** A new driver call, `reach`, runs the page function `reachOf` (`page-script.ts`) on the page as it is now. It returns every email and phone in full, worked out inside the page, plus the box's text cut to 20,000 characters. The gateway checks exactly that list, so a long page cannot push an address past the cut, and the two parsers cannot disagree.
-  - **A press** (any click that is not a read, so "Add to sequence" and "Next" too) reads its form, including fields tied to it from outside. With no form it reads its dialog, else the nearest box that holds a field, else the page.
-    - Recipients come from field values (hidden inputs and the selected option's value included, never a password, card or code field) and from the attributes that carry addresses: `mailto:` (with cc and bcc), `tel:` and `sms:` links, `title`, `aria-label` and contact `data-*` attributes.
+  - **A press** (any click that is not a read, so "Add to sequence" and "Next" too) reads its form, including fields tied to it from outside. With no form it reads its dialog, else the whole page: a compose screen with no form can keep its To anywhere on it.
+    - Recipients come from field values and from the attributes that carry addresses: `mailto:` (with cc and bcc), `tel:` and `sms:` links, `title`, `aria-label` and contact `data-*` attributes.
+    - Field values include hidden inputs and the selected option's value. Emails are read from every field, whatever its name ("Gift card recipient"). Phones are never read from a password, card or code field.
+    - More than 5,000 recipients cannot all be checked. The step is then refused at the check and again at the press, never run half-checked.
     - The box's text adds emails only, and drawings (SVG) and styles are skipped. So a clock, an order number or a chart is never read as a phone, and a live page does not stop every press.
   - **A picked option** is resolved by its label, the same way the driver picks it (the label attribute, else the option's text), to its label and value.
   - None of this is shown to the agent.
@@ -40,6 +42,8 @@ This closes the three gaps left by the Nov 30 fix (`docs/log/2026-11/2026-11-30-
     - hidden fields, a selected option, a chip, and a password field it must not read;
     - tel: and mailto: links, against a clock, an SVG and a style;
     - a toolbar press whose To is in another section, behind 70,000 characters of text;
+    - a compose screen with no form, and a gift-card recipient field;
+    - a page with too many addresses to check;
     - a pick by label, and one not on the list.
 
 ## Decisions
@@ -52,7 +56,7 @@ This closes the three gaps left by the Nov 30 fix (`docs/log/2026-11/2026-11-30-
   - An agent attaches only a plain text file that the founder uploaded or the team made, and every address in it is checked first.
   - Anything the checks cannot read in full (a spreadsheet, a PDF, an image, over 2 MB) is never attached; the founder attaches it.
   - Uploads are not wired in production yet (`projectFile` is unset). The rule is in place for when a file store with an origin exists.
-- **A press now reads its whole form or section, so a press near a suppressed contact is refused.** For example, an icon button on a CRM list that shows a suppressed contact. This was accepted as failing closed.
+- **A press outside any form reads the whole page, so a press on a page that shows a suppressed contact is refused.** For example, "Next" on a CRM list. This was accepted as failing closed.
 - **A reach that cannot be read is refused under `untrusted-recipient`.** The reason the agent sees is not exact for this case, and a separate policy for it was not worth adding.
 
 ## Not done

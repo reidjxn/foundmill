@@ -45,7 +45,7 @@ export interface BrowserDriver {
    * control that is not a select, null when there is none). Null when the element is gone. A driver refuses an act
    * whose `expect.recipients` no longer covers the recipients it reads there (409), so what was checked is what is pressed.
    */
-  reach(id: string, index: number, pick?: string): Promise<{ recipients: string[]; text: string } | null>;
+  reach(id: string, index: number, pick?: string): Promise<{ recipients: string[]; text: string; capped?: boolean } | null>;
   screenshot(id: string): Promise<Uint8Array | null>;
   /** The saved sign-in a founder's own session ends with, to be sealed; absent when the provider keeps it (`contextId`). */
   exportState?(id: string): Promise<string>;

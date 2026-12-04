@@ -2,7 +2,7 @@
 /**
  * `reachOf`, the page function the recipient checks read a step's reach with (security review of the gaps left by #448):
  * hidden fields, recipient chips and tel:/mailto: links are read, a long page never hides them, a clock or a drawing is
- * never taken for a phone, a press with no form reads the nearest box that holds a field, and secrets are never read.
+ * never taken for a phone, a press with no form reads the whole page, and a page with too many to check is marked.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { reachOf } from "./page-script";
@@ -22,7 +22,7 @@ describe("reachOf", () => {
       <input type="hidden" name="to" value="gone@outside.example">
       <select name="from"><option value="pat@customer.example" selected>Pat</option><option value="other@x.example">Other</option></select>
       <span class="chip" data-hovercard-email="chip@contact.example">Chip Person</span>
-      <input type="password" name="pw" value="secret@leak.example">
+      <input name="card_number" value="4111 1111 1111 1111">
       <button data-fm-ref="s-0">Send</button></form>`);
     expect(r?.recipients).toEqual(["chip@contact.example", "gone@outside.example", "pat@customer.example"]);
   });
@@ -37,12 +37,21 @@ describe("reachOf", () => {
     expect(r?.recipients).toEqual(["+14155550134", "a@x.example", "b@y.example"]);
   });
 
-  it("a press in no form reads the nearest box that holds a field, and a long page never hides it", () => {
+  it("a press in no form reads the page, and a long page never hides it", () => {
     const r = at(`<main>
       <section><p>${"Old message. ".repeat(6000)}</p><input name="to" value="gone@outside.example"></section>
       <section class="toolbar"><button data-fm-ref="s-0">Send</button></section></main>`);
     expect(r?.recipients).toEqual(["gone@outside.example"]);
     expect(r!.text.length).toBeLessThanOrEqual(20_000);
+  });
+
+  it("reads a compose screen with no form whole, emails from any field, and marks a page with too many to check", () => {
+    const r = at(`<div class="compose"><div class="to"><span title="gone@outside.example">Gone</span></div>
+      <div class="body"><div contenteditable="true">Hi</div><input name="gift_card_recipient" value="giftee@outside.example">
+      <footer><button data-fm-ref="s-0">Send</button></footer></div></div>`);
+    expect(r?.recipients).toEqual(["giftee@outside.example", "gone@outside.example"]);
+    const many = Array.from({ length: 5001 }, (_, i) => `<span title="c${i}@list.example"></span>`).join("");
+    expect(at(`${many}<button data-fm-ref="s-0">Next</button>`)?.capped).toBe(true);
   });
 
   it("a pick is the option the driver would take by its label, or null", () => {

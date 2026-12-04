@@ -78,25 +78,28 @@ export function readPage({ max, stamp }: { max: number; stamp: string }): Omit<R
  * What the stamped element would reach, read from the live page for the gateway's recipient checks (never shown to the
  * agent): `recipients`, every email and phone it could send to, in full; `text`, the box's text (at most 20,000
  * characters). With `pick` on a select: the option the driver would pick by that label, or null when there is none.
- * Otherwise, for a press: its form (with the fields tied to it from outside), else its dialog, else the nearest box that
- * holds a field, else the page. Recipients come from field values (hidden ones too, never a password, card or code), the
+ * Otherwise, for a press: its form (with the fields tied to it from outside), else its dialog, else the whole page.
+ * Recipients come from field values (hidden ones too; phones never from a password, card or code field), the
  * selected options, and the attributes that carry addresses (mailto:, tel: and sms: links, titles, labels, contact
  * data); the text adds emails only, so a clock or a chart on the page never reads as a phone. Null when the element is gone.
  */
-export function reachOf({ selector, pick }: { selector: string; pick?: string }): { recipients: string[]; text: string } | null {
+export function reachOf({ selector, pick }: { selector: string; pick?: string }): { recipients: string[]; text: string; capped?: boolean } | null {
   const el = document.querySelector(selector);
   if (!el) return null;
   const found = new Set<string>();
+  // More than 5,000 cannot all be checked: the reach is then marked capped, and the step is refused, never run half-checked.
+  let capped = false;
+  const add = (r: string) => (found.size < 5000 ? found.add(r) : (capped = !found.has(r) || capped));
   const take = (v: string | null | undefined, phones: boolean) => {
-    if (!v || found.size >= 5000) return;
-    for (const e of v.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) ?? []) found.add(e.toLowerCase());
+    if (!v) return;
+    for (const e of v.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) ?? []) add(e.toLowerCase());
     if (!phones) return;
     for (const p of v.match(/\+?\d[\d\s().-]{6,}\d/g) ?? []) {
       const n = p.replace(/[^\d+]/g, "").replace(/(?!^)\+/g, "");
-      if (n.replace(/\D/g, "").length >= 8) found.add(n);
+      if (n.replace(/\D/g, "").length >= 8) add(n);
     }
   };
-  const done = (text: string) => ({ recipients: [...found].sort(), text: text.slice(0, 20_000) });
+  const done = (text: string) => ({ recipients: [...found].sort(), text: text.slice(0, 20_000), ...(capped ? { capped } : {}) });
   const squash = (v: string) => v.replace(/\s+/g, " ").trim();
   // An option's label, as Playwright picks by it: the label attribute, else its text.
   const labelOf = (o: HTMLOptionElement) => o.label || o.text || "";
@@ -109,20 +112,16 @@ export function reachOf({ selector, pick }: { selector: string; pick?: string })
   }
   const SECRET = /pass|pwd|card|cvv|cvc|otp|code|pin|secret|token|ssn|iban|routing|account.?num|sort.?code|tax.?id/i;
   const form = (el as HTMLButtonElement).form ?? el.closest("form");
-  const FIELD = "input, textarea, select, [contenteditable=true]";
-  let box: Element | null = form ?? el.closest("dialog, [role=dialog]");
-  if (!box) {
-    box = el.parentElement;
-    while (box && box !== document.body && !box.querySelector(FIELD)) box = box.parentElement;
-    box ??= document.body;
-  }
+  // Its form, else its dialog, else the whole page: a compose screen with no form keeps its To anywhere on it.
+  const box: Element = form ?? el.closest("dialog, [role=dialog]") ?? document.body;
   const nodes = new Set<Element>([...Array.from(box.querySelectorAll("*")), ...(form ? Array.from(form.elements) : [])]);
   for (const node of nodes) {
     if (node.closest("svg")) continue;
     const field = node as HTMLInputElement;
     if (/^(INPUT|TEXTAREA)$/.test(node.tagName)) {
       const named = `${field.name ?? ""} ${field.type ?? ""} ${node.getAttribute("autocomplete") ?? ""} ${node.id} ${field.labels?.[0]?.innerText ?? ""}`;
-      if (field.type !== "password" && field.type !== "file" && !SECRET.test(named)) take(field.value, true);
+      // Emails from every field, whatever it is called ("Gift card recipient"); phones only from a field that is no secret.
+      if (field.type !== "file") take(field.value, field.type !== "password" && !SECRET.test(named));
     }
     if (node.tagName === "SELECT") for (const o of Array.from((node as HTMLSelectElement).selectedOptions)) take(`${labelOf(o)}\n${o.value}`, true);
     for (const a of Array.from(node.attributes)) {

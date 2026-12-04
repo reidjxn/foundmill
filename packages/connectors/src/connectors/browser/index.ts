@@ -212,11 +212,16 @@ function build(site: BrowserSite, mode: "mock" | "live", sessionsOf: () => Brows
     for (const k of checks.keys()) if (!k.startsWith(`${session.nonce}:`)) checks.delete(k);
     const key = checkKey(session, tool, args);
     // The recipients come first, one per line, so the gateway reads exactly the list the page gave.
-    const listed = (r: { recipients: string[]; text: string } | null) => (r ? [...r.recipients, r.text].join("\n") : "");
+    const listed = (r: { recipients: string[]; text: string; capped?: boolean } | null) => {
+      // Too many to check them all: the gateway reads a throw as a failed check, and refuses the step.
+      if (r?.capped) throw new AppError("too_many_recipients", "This step reaches more people than can be checked.", 409);
+      return r ? [...r.recipients, r.text].join("\n") : "";
+    };
     if (tool === "click" && step.verdict.class !== "read") {
       const reach = await driver.reach(session.driverId, index);
+      const onPage = listed(reach);
       checks.set(key, { recipients: reach?.recipients ?? [] });
-      return { chosen: "", onPage: listed(reach) };
+      return { chosen: "", onPage };
     }
     if (tool === "select") return { chosen: "", onPage: listed(await driver.reach(session.driverId, index, String((args as { option?: unknown }).option ?? ""))) };
     if (tool === "upload_file" && host.projectFile) {
