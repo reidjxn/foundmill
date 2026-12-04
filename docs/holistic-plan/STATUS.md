@@ -26,6 +26,8 @@ Recorded in docs/log/2026-11/ (find them with `node scripts/decisions-index.mjs 
 - **The launch gate** (Nov 24): "100% of our agents have to work end to end for our users when we launch, otherwise we're not launching." **Golden counts as 2 of 3 per case** (Dec 1, `golden-two-of-three`): on one commit, golden runs 3 times live and every case passes in at least 2; Source Watcher passes every case in all 3; the agent gate stays strict.
 - **Build it with Lovable** (Nov 25, FOUNDMILL.md; #436, #447): once the plan is drafted, the Chief of Staff recommends building it ourselves or with Lovable; choosing Lovable takes the app off the engineering agents' roadmap, and one press gives it back.
 - **Skins** (Nov 30, #453): Settings › Preferences › Skins, Classic and Pastel.
+- **Before sign-up opens** (Dec 4, reported by the coordinating session): the golden grader (`skillGrader`) moves from Opus to Sonnet; the free and Try plans switch to GLM (WP-13 T10), and GLM joins the launch gate; Google's verification, Stripe S8, the OpenSRS reseller account, the Anthropic and E2B spending limits, the journey-test setup and Lovable's Business-workspace OAuth client all come first.
+- **SEO and GEO page edits from the Board** (Dec 4, reported by the coordinating session): they apply automatically, with an activity record and Undo.
 
 ## Production changes since Nov 15
 
@@ -49,7 +51,7 @@ Merged Nov 23 to 24: #368 (Part C, below), #374, #375 (launch loose ends: search
 - **Golden** toward 59/59, then **2 of 3 per case** (Dec 1): rounds 1 to 13 (#392, #393, #395 to #397, #399, #402, #404, #406, #409, #413, #416 to #418, #421, #423, #426), round A (#440), and rounds 1 to 5 on the new baseline (#449, #452, #454, #457). #442 gives the skill grader the numbered house rules.
 - **The copy checks**: a simulated result is called simulated in the sentence that states it (#424); what an agent writes never repeats untrusted text word for word (#444); a simulated result stated as done is refused once, then marked "Simulated:"; and a labeled copy line or placeholder is draft copy, not a claim (#455, #456).
 - **Buffer channels** (#455): Buffer posts go only to the channels the founder chose for the project; a connection made before the rule asks to reconnect.
-- **Lovable** (#436, #439, #447): the `lovable_mcp` remote MCP connector on the founder's own Lovable account, the Chief of Staff's build choice (`build-choice.ts`), migration 0177 `businesses.app_builder`. **State today:** the one-click connect is blocked, because Lovable allows only allowlisted redirects or a Business-workspace custom OAuth client. Build with URL (the "Open Lovable with your plan" link) is live and works for everyone. A partnership request to Lovable is pending the founder.
+- **Lovable** (#436, #439, #447): the `lovable_mcp` remote MCP connector on the founder's own Lovable account, the Chief of Staff's build choice (`build-choice.ts`), migration 0177 `businesses.app_builder`. **State today:** the one-click connect is blocked, because Lovable allows only allowlisted redirects or a Business-workspace custom OAuth client. Build with URL (the "Open Lovable with your plan" link) is live and works for everyone. A partnership request to Lovable is pending the founder, and the founder is setting up a Business-workspace OAuth client (Dec 4).
 - **Monitoring** (#451, Launch S31): `/operator/monitor` for the operator, and email alerts for model billing, platform spend and stuck queues. #432 and #435: the Head of Security agent reads a project's error reports through Sentry's own MCP server.
 - **The journey test** (#446, Launch S32): one spec walks a new founder's whole first path, locally and on production (`journey-production.yml`, hand-dispatched only). Migration 0178 `businesses.is_test` keeps test projects out of every count; the gateway refuses outside contact from a test project except at `TEST_OUTBOUND_DOMAINS`.
 - **The hosted browser** (#407, #410, #420, #448): its own E2B template; Foundmill's own browser test page; the founder solves CAPTCHAs in the live view; any website the founder types, after an automatic terms check; and suppression and untrusted-recipient checks on browser steps.
@@ -285,7 +287,7 @@ Part C (patents through Lightbringer and founder-executed tools) merged as #368.
 | WP-13 | T8 | Evals on GLM-5.3 Flash | merged (#298) | platform suites run as the free plan does (#298); the GLM session cost run (#283: $0.0068 a session); #314 followed the Haiku 5.5 result |
 | WP-13 | T9 | The privacy policy names Z.ai | merged (#260) | no special DPA needed (founder, Nov 22): Foundmill relies on Z.ai's published terms (Additional Terms for API Services 3(b), Terms IV.7, and the Data Processing Addendum for API Services); no AI-labeling change; no routing change for finance or legal agents on the free plan |
 | WP-13 | T11 | The api and composer use a founder's own Anthropic key | merged (#286) | the composer needs `COMPOSER_SERVICE_TOKEN_SECRET` (composer and gateway) and `GATEWAY_URL` on Railway |
-| WP-13 | T10 | Switch it on | not started | T4 to T9 and T11 are merged; waits on setup Z2 (the GLM key on each service, Desktop) and then a session to flip the switch; no longer waits on Z.ai paperwork (founder, Nov 22) |
+| WP-13 | T10 | Switch it on | not started | before sign-up opens, for the free and Try plans, with GLM added to the launch gate (founder, Dec 4); T4 to T9 and T11 are merged; waits on setup Z2 (the GLM key on each service, Desktop) and then a session to flip the switch; no longer waits on Z.ai paperwork (founder, Nov 22) |
 | WP-14 | T1 | Resting, and the last task always finishes | merged (#344) | a team out of budget finishes the task it is on; approved numbers: factor 1.5, 50 cents past an empty balance |
 | WP-14 | T2 | Quick fit before the ideas, sharpen after; time and where you live before take charge | merged (#299) |  |
 | WP-14 | T3 | Team budget, outcomes first, on Billing | merged (#352) |  |
@@ -302,15 +304,27 @@ Part C (patents through Lightbringer and founder-executed tools) merged as #368.
 | WP-14 | T14 | Plans, prices, companies and what each plan includes | merged (#300) | migration 0144 `owner_plans`; one budget per owner and project limits per plan are Session 3's next step (founder, Nov 19) |
 | WP-14 | T15 | The waitlist in batches, and invitations to give | merged (#332) |  |
 
-## What is left before sign-up opens (the founder's steps only)
+## What is left before sign-up opens
 
-1. **Spending backstops (WP-00 S13):** the Anthropic Console monthly limit about $750 and the E2B team monthly limit about $100.
+The founder decided on Dec 4 that all of these come before sign-up opens (reported by the coordinating session).
+
+**The founder's steps:**
+1. **Spending limits (WP-00 S13):** the Anthropic Console monthly limit about $750, and the E2B team monthly limit about $100.
 2. **The OpenSRS reseller account** ($95 up front), so Path A domains go live.
-3. **`PLATFORM_SPEND_ALERT_USD` on the Railway api** (for example `50` during the invite phase), so the launch monitor emails about platform spend.
-4. **The production journey test** (#446): a test account's id in `TEST_USER_IDS` on the api, `TEST_OUTBOUND_DOMAINS` on the gateway, then dispatch `journey-production.yml` with a fresh sign-in code (docs/DEPLOY.md, "The production journey").
-5. **Lovable:** the partnership request, so the one-click connect can work. Build with URL works for everyone until then.
-6. **Present the finished product to Luminar**, then **Stripe (WP-00 S8)** last: the $5 Try product and price id, the four billing webhook events, the customer portal in test and live, and Stripe's live-only settings.
-7. **Open the door (WP-00 S5):** the go for `SIGNUP_OPEN` and `PAID_ENTRY`, which Session 11 turns on together.
+3. **Google's verification** of the Gmail and Calendar scopes, as submitted (#384).
+4. **The journey-test setup** (#446): put a test account's id in `TEST_USER_IDS` on the api and set `TEST_OUTBOUND_DOMAINS` on the gateway, then dispatch `journey-production.yml` with a fresh sign-in code (docs/DEPLOY.md, "The production journey").
+5. **Lovable's Business-workspace OAuth client**, which the founder is setting up now, so the one-click connect works. Until then, Build with URL works for everyone.
+6. **`PLATFORM_SPEND_ALERT_USD` on the Railway api** (for example `50` during the invite phase), so the launch monitor emails about platform spend.
+7. **Present the finished product to Luminar**, then **Stripe (WP-00 S8)** last:
+   - the $5 Try product and price id;
+   - the four billing webhook events;
+   - the customer portal in test and live;
+   - Stripe's live-only settings.
+8. **Open the door (WP-00 S5):** the go for `SIGNUP_OPEN` and `PAID_ENTRY`, which Session 11 turns on together.
+
+**Build work the founder put before opening:**
+- Move the golden grader (`skillGrader`) from Opus to Sonnet.
+- WP-13 T10: switch the free and Try plans to GLM, and add GLM to the launch gate.
 
 ## Unknown, for the founder or the session that owns each
 

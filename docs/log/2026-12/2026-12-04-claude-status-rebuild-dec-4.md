@@ -36,6 +36,11 @@ supersedes: []
   - Build with URL is live;
   - a partnership request is pending the founder.
 - **The founder's list** leaves out Desktop and Session 11 steps, such as the `sites` variables, Z2 and dropping `bak_20261013`. It keeps only what the founder does in person.
+- **Two build items are listed separately:** the golden grader's move to Sonnet, and the GLM switch with GLM in the gate. The founder put them before opening on Dec 4.
+- **Recorded as the coordinating session reported them (Dec 4):**
+  - the before-opening list;
+  - Lovable's Business-workspace OAuth client;
+  - SEO and GEO page edits from the Board apply automatically, with an activity record and Undo.
 
 ## Not done
 - Nothing was checked against production. The "Unknown" section says so.
