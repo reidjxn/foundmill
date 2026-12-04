@@ -1,7 +1,7 @@
 /**
  * Runs a Source Watcher case the way apps/orchestrator does (packages/agents `candidateBlocks` → the classifier →
  * `finaliseRelevance` → `blocksToPropose` → the drafter → `finaliseProposal`), applies the deterministic checks
- * (authoritative) and then the Opus skill grader with the case's rubric (BUILD §12.5).
+ * (authoritative) and then the skill grader with the case's rubric (BUILD §12.5).
  */
 import {
   blocksToPropose,

@@ -1,6 +1,6 @@
 /**
  * Runs a foundations case the way production does (packages/agents `buildFoundationsRequest` → the `foundations`
- * route → `finaliseFoundations`), applies the deterministic checks (authoritative) and then the Opus skill grader with
+ * route → `finaliseFoundations`), applies the deterministic checks (authoritative) and then the skill grader with
  * the case's rubric (BUILD §12.5). The checks look at what the model wrote itself: a section the normaliser had to fill,
  * an import seed it had to add or a figure it had to label counts against the model.
  */

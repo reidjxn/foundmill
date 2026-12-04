@@ -88,7 +88,7 @@ export const ROUTE_DEFAULT_MODEL: Record<RouteKey, ModelKey> = {
   logoDesigner: "opus",
   foundations: "opus",
   foundationsSkeleton: "opus",
-  skillGrader: "opus",
+  skillGrader: "sonnet",
   coach: "opus",
   worker: "sonnet",
   journeyCommentary: "sonnet",
@@ -297,7 +297,7 @@ export const Rubric = z.object({
 });
 export type Rubric = z.infer<typeof Rubric>;
 
-/** Deterministic checks run before the Opus grader (BUILD §11.10 "deterministic checks first"). */
+/** Deterministic checks run before the skill grader (BUILD §11.10 "deterministic checks first"). */
 export const DETERMINISTIC_CHECK_KINDS = [
   "json_schema_valid",
   "tests_pass",

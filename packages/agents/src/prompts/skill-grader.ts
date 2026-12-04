@@ -1,4 +1,4 @@
-/** Skill grader (BUILD §12.5). Opus. Text is spec-verbatim; no variables (rubric, output and check results arrive as messages). */
+/** Skill grader (BUILD §12.5). The model is the `skillGrader` route in packages/models. Text is spec-verbatim; no variables (rubric, output and check results arrive as messages). */
 import { definePrompt, NoVariables } from "./template";
 
 export const skillGraderPrompt = definePrompt({
