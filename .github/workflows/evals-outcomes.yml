@@ -7,6 +7,8 @@
 # only, never on a pull request, and is not a required check. The whole run has one budget, OUTCOME_EVAL_BUDGET_USD = 2
 # (Estimate; founder decision D4, Nov 15, 2026): each session is capped at what is left, a case does not start once
 # it is reached, and the run fails then. A red run opens or updates an issue, like the Nightly lane (nightly.yml).
+# A scheduled run never fails (Dec 3, 2026 incident): it lands on main's head commit, and Railway's Wait for CI skips a
+# deploy while any workflow run on that commit has failed. The issue is the signal. A run started by hand still fails.
 name: Outcome evals (live, nightly)
 
 on:
@@ -27,6 +29,7 @@ jobs:
     name: Outcome evals (live model, $2 budget)
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    continue-on-error: ${{ github.event_name == 'schedule' }}
     env:
       CI: true
       APP_ENV: test
@@ -44,15 +47,23 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Fail if the model key is missing (the suite would otherwise skip and look green)
+        id: key
+        continue-on-error: ${{ github.event_name == 'schedule' }}
         run: test -n "$ANTHROPIC_API_KEY" || { echo "ANTHROPIC_API_KEY is not set for this repository"; exit 1; }
       - name: The cases with scripted agents (no model calls)
+        id: scripted
+        continue-on-error: ${{ github.event_name == 'schedule' }}
         run: pnpm --filter @foundmill/evals exec vitest run src/__tests__/sessions.test.ts
       - name: Outcome evals against the live model (fails when the $2 run budget is reached)
+        id: live
+        if: ${{ steps.key.outcome == 'success' && steps.scripted.outcome == 'success' }}
+        continue-on-error: ${{ github.event_name == 'schedule' }}
         run: pnpm --filter @foundmill/evals exec vitest run src/__tests__/sessions.eval.test.ts --reporter=verbose
       - name: Open or update the issue
-        if: ${{ failure() && github.event_name == 'schedule' }}
+        if: ${{ github.event_name == 'schedule' && (failure() || steps.key.outcome == 'failure' || steps.scripted.outcome == 'failure' || steps.live.outcome == 'failure') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "The nightly outcome evals failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > body.md
+          echo "::error::The nightly outcome evals failed"
+          echo "The nightly outcome evals failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" | tee -a "$GITHUB_STEP_SUMMARY" > body.md
           bash scripts/open-or-update-issue.sh outcome-evals-red "The nightly outcome evals failed" body.md

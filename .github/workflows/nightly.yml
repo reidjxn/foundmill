@@ -5,6 +5,8 @@
 # GITHUB_STEP_SUMMARY is the report and becomes the issue's body.
 # The full CI suite (all eight Playwright shards, the Docker image, Storybook) runs nightly from ci.yml's own schedule,
 # not here, so its jobs and required-check names stay in one file; a red nightly CI run alerts through ci-alert.yml.
+# A scheduled run never fails (Dec 3, 2026 incident): it lands on main's head commit, and Railway's Wait for CI skips a
+# deploy while any workflow run on that commit has failed. The issue is the signal. A run started by hand still fails.
 name: Nightly
 
 on:
@@ -21,6 +23,7 @@ jobs:
     name: Production check
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    continue-on-error: ${{ github.event_name == 'schedule' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -30,13 +33,16 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: scripts/check-production.mjs (WP-02)
+        id: check
+        continue-on-error: ${{ github.event_name == 'schedule' }}
         run: |
           if [ -f scripts/check-production.mjs ]; then node scripts/check-production.mjs
           else echo "scripts/check-production.mjs is not written yet (WP-02)" >> "$GITHUB_STEP_SUMMARY"; fi
       - name: Open or update the issue
-        if: ${{ failure() }}
+        if: ${{ failure() || steps.check.outcome == 'failure' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          echo "::error::The nightly production check failed"
           { echo "Nightly production check failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; cat "$GITHUB_STEP_SUMMARY" 2>/dev/null || true; } > body.md
           bash scripts/open-or-update-issue.sh nightly-red "The nightly production check failed" body.md
