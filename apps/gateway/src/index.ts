@@ -15,7 +15,7 @@ import { closeDb, createServiceDb, keepPoolWarm, repos, watchPoolOrExit, type Db
 import { BrowserSessions, createDefaultRegistry, createElevenlabsSpeechStreamer, platformSecretsFromEnv, type ConnectorRegistry } from "@foundmill/connectors";
 import { browserHost } from "./browser";
 import { createE2bBrowserDriver } from "./browser-e2b";
-import { createModelClient, effectiveModelMode, type ModelClient } from "@foundmill/models";
+import { createFreePlanModelClient, createModelClient, effectiveModelMode, type ModelClient } from "@foundmill/models";
 import { createGatewayApp, type GatewayApp } from "./app";
 import { createGatewayBuiltins, gatewayUsageSink, readerClientFor, type QuarantinedReaderDeps } from "./builtins";
 import { platformMailConfig } from "./platform-mail";
@@ -107,7 +107,9 @@ export function buildGateway(options: BuildDepsOptions = {}): BuiltGateway {
   const topUps = topUpsOnSale(env);
   const onUsage = gatewayUsageSink(db, log, topUps);
   const ungated = options.models ?? createModelClient({ mode, apiKey: env.ANTHROPIC_API_KEY, logger: log, onUsage, ...(options.modelFetch ? { fetch: options.modelFetch } : {}) });
-  const models = gatePlatformModels(ungated, db, env.FREE_PLAN_MONTHLY_CAP_CENTS, topUps);
+  // A free business's reader runs on Foundmill's Z.ai key (WP-13 T10); without it in live mode its reads are refused.
+  const freePlan = options.models ? null : createFreePlanModelClient({ mode, apiKey: env.ZAI_API_KEY, logger: log, onUsage, ...(options.modelFetch ? { fetch: options.modelFetch } : {}) });
+  const models = gatePlatformModels(ungated, db, env.FREE_PLAN_MONTHLY_CAP_CENTS, topUps, freePlan);
   // Said at boot (WP-05 T21): on Nov 24, 2026 a mock client here meant no web search and empty page digests on every
   // real project, and nothing in the logs said why.
   const webSearch = models.mode === "live" && models.searchWeb ? "on" : "off";

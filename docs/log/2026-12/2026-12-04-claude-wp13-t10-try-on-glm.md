@@ -1,0 +1,55 @@
+---
+date: 2026-12-04
+branch: claude/wp13-t10-try-on-glm
+title: WP-13 T10, Try runs on GLM-5.3 Flash, and the launch gate runs on Try's routing
+areas: [models, api, composer, gateway, orchestrator, evals, ci, docs]
+supersedes: [2026-11-17-claude-wp13-free-plan-off-haiku]
+---
+## What changed
+The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try plans move to GLM before sign-up opens, and GLM joins the launch gate. Everything a Try project runs is on GLM-5.3 Flash, including ideas, notes, readers, planners and sessions. Web search alone stays on Haiku 5.5. Try is GLM-only. Foundmill pays Anthropic nothing for Try users.
+
+- **packages/models.**
+  - `resolveModel(..., { freePlan: true })` runs every route on GLM. The only exception is `webSearch`: `FREE_PLAN_HAIKU_ROUTES` is now just that one route.
+  - `enforceModelFunding` takes a `freePlan` client and sends every free call to it. Web search for a free account goes to the Anthropic client on Haiku 5.5.
+  - With no free-plan client, a live free call is refused (`free_unavailable`). A mock client serves the call itself.
+  - A free batch on a live free-plan client is refused (`free_batch`), because Z.ai has no batch API.
+- **The Z.ai client.**
+  - `createFreePlanModelClient` builds the live client on `MODEL_ENDPOINTS.zai` with `auth: "bearer"`.
+  - With bearer auth, the SDK's `x-api-key` is set to null, so `ANTHROPIC_API_KEY` is never sent to Z.ai.
+  - The client returns null in live mode when there is no key.
+  - `MODEL_CAPABILITIES` gains `structuredOutput` (false for GLM). A schema then goes in the system prompt as "## Response format" (`promptOutputFor`), because Z.ai ignores `output_config.format` (T1).
+- **Services.** The api, composer, gateway (the reader) and orchestrator each build the free-plan client from `ZAI_API_KEY`. They gate it with the same credits check as their Anthropic client and pass it to `enforceModelFunding`.
+- **Sessions.** `freeSessionModel` always returns GLM. `FREE_SESSION_MODEL` is removed from the env. Without the Z.ai key, a free session is blocked (`resolveApiKey`) and never runs on Anthropic.
+- **The model dialog** (`model-gate.ts`):
+  - Haiku is gated on Try alongside Opus and Sonnet.
+  - A free agent's model in use is GLM, and its stored choice is kept.
+  - The gate's sentence says Try runs on GLM-5.3 Flash.
+- **Evals.**
+  - With `EVAL_FREE_PLAN=1`, the eval client runs every route through `enforceModelFunding` on the Z.ai key (`tryPlanEvalClient`). The grader stays on its own model.
+  - The session harness runs the gateway's models through `gatePlatformModels`, as the gateway runs them, so a Try project's reader is on GLM.
+  - The run's projects are on a paid plan by default, or on Try with `EVAL_FREE_PLAN=1`.
+- **Workflows.**
+  - `evals-agents-e2e.yml` has a `plan` input (`platform` or `try`). It passes the `ZAI_API_KEY` secret on both plans, because a platform run has one free-plan case. On a Try run the job fails early if the key is missing.
+  - `evals-free-plan.yml` now runs on GLM, with the same check on the key.
+- **Docs.** The founder's answers are recorded in FOUNDMILL.md (the entry-plan paragraph) and in WP-13, whose T10 is rewritten.
+
+## Decisions
+- **No fallback to Anthropic, anywhere.** A live free call with no Z.ai client is refused with a plain sentence instead of being moved. Mock mode keeps working without a key, so `MODEL_MODE=mock` still runs the golden path.
+- **A free batch is refused, not quietly run synchronously.** The training "half-price check" is a batch, and Z.ai has no batch API. A Try founder runs the check now instead.
+  - shortcut: the check's button still shows on Try. Hide it when the training screen next changes.
+- **Platform gate runs are pinned to a paid plan (`pro`).** Before this change the fixture project was on Try, and Try sessions ran the agents' own Claude models (#314). So the Dec 2 platform pass measured paid routing, and pinning `pro` keeps that measurement unchanged.
+- **The session harness read a case's plan after changing it,** so every case after a free-plan case also ran free. It now reads the plan first. Before this change the mistake did not matter, because free runs used Claude models too. With Try on GLM, it would have put later platform cases on GLM.
+- **Playwright.**
+  - `free-plan-models.spec.ts` now expects Haiku to be grayed.
+  - `stop-resume.spec.ts` picks GLM, which queues no retest. A Try project can no longer queue one, and the api's unit tests still cover a paid plan's retest that waits for the resume.
+
+## Not done
+- **The live gate on GLM.** Session 1 dispatches `evals-free-plan.yml` and `evals-agents-e2e.yml` with `plan=try` once the founder adds the repository secret `ZAI_API_KEY` (the eval key).
+  - Estimated cost: $1 to $3 for the free-plan suites, and $1 to $2.50 a pass for the agents (Estimate).
+- **D5 (`glmMax`, the full GLM-5.3 for readers).** Built only if the injection suites fail on GLM-5.3 Flash.
+- **Z2 in production (founder only, Railway).**
+  - Set `ZAI_API_KEY` on api, composer and gateway.
+  - Remove `FREE_SESSION_MODEL` from the orchestrator if it is set.
+  - Until the key is on a service, that service refuses Try's AI calls in live mode. So set the key before deploying this change.
+- **The privacy policy line** (`apps/web/content/legal/privacy.ts`, the Z.ai processor detail): it says Z.ai serves "your agents' work" on the free plan, and Z.ai now serves all of a Try project's AI. The founder approves the new words.
+- **Copy and comments that still say a free account runs on Haiku 5.5.** These are in the config pricing comment, the db funding comment and the shared constants comment. They are not user-facing, so they are left for the next change in those files.

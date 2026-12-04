@@ -7,6 +7,7 @@ import { z } from "zod";
 import { LiveModelClient, MAX_TOKENS_CEILING, createModelClient, grammarGaps, keyFingerprint, structuredOutputFor, validateApiKey } from "./client";
 import { ModelAbortedError, ModelBillingError, ModelOutputError, ModelRateLimitError, ModelRequestError, ModelUnavailableError, isModelBillingError } from "./errors";
 import { clearPlatformBillingRefusal, platformBillingRefusal } from "./billing-state";
+import { createFreePlanModelClient } from "./free-plan";
 import { MockModelClient } from "./mock";
 import { RateLimiter } from "./rate-limit";
 import { MODELS, THINKING_MAX_TOKENS } from "./routing";
@@ -151,6 +152,26 @@ describe("LiveModelClient.complete", () => {
     // rate limits learnt from the response headers
     expect(limiter.snapshot(client.rateLimitKey)?.requests.limit).toBe(1000);
     expect(limiter.snapshot(client.rateLimitKey)?.inputTokens.limit).toBe(2_000_000);
+  });
+
+  it("the free plan's client sends Foundmill's Z.ai key as a bearer token to Z.ai, never an x-api-key, with the schema in the prompt (WP-13 T10)", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-platform-must-not-leave");
+    try {
+      const { fetch, calls } = fakeFetch([() => message(JSON.stringify({ subject: "Hi" }), { model: MODELS.glm })]);
+      const client = createFreePlanModelClient({ mode: "live", apiKey: "zai-test-key", fetch, sleep: noSleep })!;
+      const result = await client.complete({ route: "inboxComposer", schema: z.object({ subject: z.string() }), freePlan: true, system: ["House rules block"], messages: [{ role: "user", content: "x" }] });
+      expect(result.json.subject).toBe("Hi");
+      const call = calls[0]!;
+      expect(call.url.startsWith("https://api.z.ai/api/anthropic/")).toBe(true);
+      expect([call.headers.authorization, call.headers["x-api-key"]]).toEqual(["Bearer zai-test-key", undefined]);
+      expect(call.body.model).toBe(MODELS.glm);
+      // Z.ai ignores output_config.format (T1): the schema rides in the system prompt instead.
+      expect((call.body.output_config as { format?: unknown } | undefined)?.format).toBeUndefined();
+      expect((call.body.system as { text: string }[]).map((b) => b.text.split("\n")[0])).toEqual(["House rules block", "## Response format"]);
+      expect(createFreePlanModelClient({ mode: "live", apiKey: undefined })).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("sends a schema with an open-ended map (PlanOutput.params) in the system prompt, not as a grammar that only allows {}", async () => {

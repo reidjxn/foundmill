@@ -29,7 +29,8 @@ import { readSessionEvents } from "@foundmill/events";
 import { buildGateway, createGatewayBuiltins, createUntrustedReader, listenGateway, platformSearchWeb, type RunningGateway } from "@foundmill/gateway";
 import { MemoryRateLimitStore, type RateLimitStore } from "@foundmill/gateway/rate-limit";
 import type { GatewayLogger } from "@foundmill/gateway/pipeline";
-import { createModelClient, type ModelClient } from "@foundmill/models";
+import { createFreePlanModelClient, createModelClient, type ModelClient, type UsageEvent } from "@foundmill/models";
+import { gatePlatformModels } from "@foundmill/gateway/reader-models";
 import { ACCEPTANCE_RUN_LOG, createSessionActivities } from "@foundmill/orchestrator/activities/session";
 import type { SessionResult } from "@foundmill/orchestrator/activities/types";
 import { createGatewayClient } from "@foundmill/orchestrator/gateway-client";
@@ -493,6 +494,12 @@ export async function createSessionEvalEnv(options: { budget?: RunBudget } = {})
   const apiKey = shared.MODEL_MODE === "live" && shared.ANTHROPIC_API_KEY ? shared.ANTHROPIC_API_KEY : null;
   const live = apiKey !== null;
   const budget = options.budget ?? new RunBudget();
+  // The plan the run's projects are on (WP-13 T10): a paid plan by default (Anthropic, as routed), or Try with
+  // EVAL_FREE_PLAN=1, where sessions, the reader and the planners run on GLM-5.3 Flash through Z.ai as they do for a Try
+  // founder, and web search on Haiku 5.5. A Try call is never moved to Anthropic.
+  const tryPlan = shared.EVAL_FREE_PLAN === "1";
+  const zaiKey = live ? (shared.ZAI_API_KEY ?? null) : null;
+  if (tryPlan && live && !zaiKey) throw new Error("The Try plan's run (EVAL_FREE_PLAN=1) needs ZAI_API_KEY; without it every Try call is refused.");
 
   const t: OrchestratorTestHarness = await setupOrchestratorHarness({ prefix: "outcome" });
   const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "fm-outcome-ws-"));
@@ -500,7 +507,11 @@ export async function createSessionEvalEnv(options: { budget?: RunBudget } = {})
   const inbox = createCaptureInbox();
 
   // The gateway's own model calls (the quarantined reader) run on the same key and count against the run budget.
-  const gatewayModels: ModelClient = live ? createModelClient({ mode: "live", apiKey, onUsage: (e) => budget.add(e.cost.costMinorInt) }) : createModelClient({ mode: "mock" });
+  const onGatewayUsage = (e: UsageEvent) => budget.add(e.cost.costMinorInt);
+  const anthropicGateway: ModelClient = live ? createModelClient({ mode: "live", apiKey, onUsage: onGatewayUsage }) : createModelClient({ mode: "mock" });
+  const zaiGateway = live ? createFreePlanModelClient({ mode: "live", apiKey: zaiKey ?? undefined, onUsage: onGatewayUsage }) : createModelClient({ mode: "mock" });
+  // As the gateway runs them: the credits gate, and who pays decides the model (a Try project's reader on GLM).
+  const gatewayModels: ModelClient = gatePlatformModels(anthropicGateway, t.db, undefined, false, zaiGateway);
   const catalogue = createAllConnectors({ secrets: { sendgridApiKey: "SG.capture-inbox" }, fetch: inbox.fetch });
   const builtins = createGatewayBuiltins({ db: t.db, vault: null, models: gatewayModels, mode: live ? "live" : "mock", log: silentLog, live: { secrets: { sendgridApiKey: "SG.capture-inbox" }, fetch: inbox.fetch } }).filter((c) => c.key !== "web");
   const registry = createRegistry([...catalogue, ...builtins, web.connector]);
@@ -524,17 +535,20 @@ export async function createSessionEvalEnv(options: { budget?: RunBudget } = {})
   const deps = {
     ...t.deps,
     // As on staging: a simulated or not-connected result is never a person's result.
-    env: { ...t.deps.env, APP_ENV: "staging" as const, INTEGRATIONS_MODE: "mock" as const, LIVE_CONNECTORS: "web,sendgrid", ANTHROPIC_API_KEY: apiKey ?? "sk-ant-api03-outcome-evals-mock-key", ORCHESTRATOR_WORKSPACE_DIR: workspaceRoot },
+    env: { ...t.deps.env, APP_ENV: "staging" as const, INTEGRATIONS_MODE: "mock" as const, LIVE_CONNECTORS: "web,sendgrid", ANTHROPIC_API_KEY: apiKey ?? "sk-ant-api03-outcome-evals-mock-key", ...(zaiKey || !live ? { ZAI_API_KEY: zaiKey ?? "zai-outcome-evals-mock-key" } : {}), ORCHESTRATOR_WORKSPACE_DIR: workspaceRoot },
     gateway,
     // A code case brings its fixture sandbox; every other case runs none.
     sandbox: async () => ({ provider: active?.sandbox ?? noSandbox, mode: "docker" as const, fellBackFrom: null }),
   };
   const acts = createSessionActivities(deps);
   const templates = listTemplates();
-  // The projects stay on their plan (the session model a founder gets), with credits for a whole run: the fixture's
+  // The projects are on the run's plan (paid, or Try with EVAL_FREE_PLAN=1), with credits for a whole run: the fixture's
   // included credits ran out four dollars into the launch gate's first pass and paused every agent after (run 45380563437).
   const RUN_CREDITS_MINOR = 10_000;
-  const fund = (businessId: string) => repos.usage.grantCredits(t.db, businessId, periodOf(t.clock.now()), RUN_CREDITS_MINOR);
+  const fund = async (businessId: string) => {
+    await repos.usage.grantCredits(t.db, businessId, periodOf(t.clock.now()), RUN_CREDITS_MINOR);
+    await repos.businesses.update(t.db, businessId, { planTier: tryPlan ? "free" : "pro", modelBilling: "credits" });
+  };
   await fund(t.businessId);
   // The sample project, made on first use: the same fixture as the person's project, marked `is_demo`.
   let sample: { businessId: string; departmentId: string } | null = null;
@@ -568,13 +582,14 @@ export async function createSessionEvalEnv(options: { budget?: RunBudget } = {})
     // Each case starts with no Needs you item, so one said once in an earlier case does not hide this case's.
     for (const i of (await repos.inbox.list(t.db, businessId, { tab: "respond", limit: 200 })).items) await repos.inbox.archive(t.db, businessId, i.id, { force: true });
     if (c.revision) await repos.audit.append(t.db, businessId, { actorKind: "system", action: "second_read.completed", target: { kind: "task", id: task.id }, details: { revisionTaskId: task.id } });
+    // Read before a free case changes it, so the case after runs on the run's own plan again.
+    const planBefore = (await repos.businesses.get(t.db, businessId)).planTier;
     if (c.plan === "free") await repos.businesses.update(t.db, businessId, { planTier: "free", modelBilling: "credits" });
     const sessionId = await openSessionRow({ ...t, businessId }, agent.id, task.id);
     const ctx: CaseContext = { businessId, agentId: agent.id, taskId: task.id, sessionId };
     const servedFrom = web.served.length;
     const mailFrom = inbox.mail.length;
     const fixture = c.acceptanceRun ? createFixtureSandbox(c.acceptanceRun) : null;
-    const planBefore = (await repos.businesses.get(t.db, businessId)).planTier;
     const run: ActiveCase = { live, ctx, script: c.codeScript ?? c.script, options: null, probe: null, turns: [], sandbox: fixture?.provider ?? null };
     active = run;
     try {

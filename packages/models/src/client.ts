@@ -111,6 +111,11 @@ export interface LiveModelClientOptions {
   /** Injectable fetch (tests, proxies). */
   fetch?: typeof globalThis.fetch;
   baseURL?: string;
+  /**
+   * `bearer`: the key goes in `Authorization: Bearer` (Z.ai's endpoint, `MODEL_ENDPOINTS`). The SDK's `x-api-key` is then
+   * set to null, so the environment's ANTHROPIC_API_KEY is never sent to another provider.
+   */
+  auth?: "bearer" | "x-api-key";
   /** Attempts per API call including the first (429 and transient failures). Default 4. */
   maxAttempts?: number;
   timeoutMs?: number;
@@ -248,7 +253,7 @@ export class LiveModelClient implements ModelClient {
     this.rateLimitKey = opts.rateLimitKey ?? keyFingerprint(opts.apiKey);
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
     this.anthropic = new Anthropic({
-      apiKey: opts.apiKey,
+      ...(opts.auth === "bearer" ? { apiKey: null, authToken: opts.apiKey } : { apiKey: opts.apiKey }),
       maxRetries: 0,
       timeout: opts.timeoutMs ?? REQUEST_TIMEOUT_MS,
       ...(opts.fetch ? { fetch: opts.fetch } : {}),
@@ -399,7 +404,8 @@ export class LiveModelClient implements ModelClient {
     const sized = req.maxTokens ?? this.opts.defaultMaxTokens;
     const maxTokens = sized ?? resolution.maxTokens;
     const reserve = Math.max(1, Math.min(maxTokens, Math.round(req.reserveTokens ?? sized ?? ROUTE_RESERVE_TOKENS)));
-    const output = req.schema ? structuredOutputFor(req.schema) : undefined;
+    const caps = MODEL_CAPABILITIES[resolution.modelKey];
+    const output = req.schema ? (caps.structuredOutput ? structuredOutputFor(req.schema) : promptOutputFor(req.schema)) : undefined;
     if (output?.kind === "prompt") this.opts.logger?.debug({ route: req.route, gaps: output.gaps.slice(0, 5) }, "schema not expressible as structured output; sending it in the system prompt instead");
     const systemBlocks = output?.kind === "prompt" ? [...systemTexts(req.system), output.instruction] : req.system;
     const system = buildSystem(systemBlocks, req.cacheSystem);
@@ -408,7 +414,6 @@ export class LiveModelClient implements ModelClient {
       max_tokens: maxTokens,
       ...(system ? { system } : {}),
     };
-    const caps = MODEL_CAPABILITIES[resolution.modelKey];
     const wanted = req.effort ?? resolution.effort;
     const effort = wanted && caps.effort ? wanted : undefined;
     if (wanted && !effort) this.opts.logger?.debug({ route: req.route, model: resolution.modelId }, "effort dropped: this model has no effort parameter");
@@ -789,6 +794,16 @@ function describeStructuredOutput(schema: z.ZodType): StructuredOutput {
       gaps = [`(format) ${error instanceof Error ? error.message : String(error)}`];
     }
   }
+  return { kind: "prompt", instruction: responseFormatInstruction(schema), gaps };
+}
+
+/** A schema sent in the system prompt, for a model without structured outputs (`MODEL_CAPABILITIES.structuredOutput`). */
+export function promptOutputFor(schema: z.ZodType): StructuredOutput {
+  const out = structuredOutputFor(schema);
+  return out.kind === "prompt" ? out : { kind: "prompt", instruction: responseFormatInstruction(schema), gaps: [] };
+}
+
+function responseFormatInstruction(schema: z.ZodType): string {
   const described = (() => {
     try {
       const { $schema: _drop, ...rest } = z.toJSONSchema(schema, { unrepresentable: "any" }) as Record<string, unknown>;
@@ -797,14 +812,13 @@ function describeStructuredOutput(schema: z.ZodType): StructuredOutput {
       return "";
     }
   })();
-  const instruction = [
+  return [
     "## Response format",
     "Reply with one JSON object and nothing else: no prose before or after it, no code fences.",
     described ? `It must match this JSON Schema:\n${described}` : "",
   ]
     .filter(Boolean)
     .join("\n");
-  return { kind: "prompt", instruction, gaps };
 }
 
 /** Paths in a (zod-generated) JSON schema that structured outputs cannot express: open maps and untyped values. */

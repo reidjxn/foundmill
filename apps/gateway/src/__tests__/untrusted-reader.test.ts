@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { includedCreditsMinor } from "@foundmill/config";
 import { periodOf, repos, type Db } from "@foundmill/db";
 import { createTestDb, type TestHarness } from "@foundmill/db/testing/pglite";
-import { createModelClient, meter, resolveModel } from "@foundmill/models";
+import { createModelClient, meter, MODEL_ENDPOINTS, MODELS, resolveModel } from "@foundmill/models";
 import { loadEnv } from "@foundmill/shared";
 import { generateMasterKey, LocalVault } from "@foundmill/shared/crypto";
 import { gatewayUsageSink } from "../builtins";
@@ -129,12 +129,15 @@ describe("the pipeline's reader asks first and books the exact cost (buildGatewa
   let client: GatewayClient;
   let vault: LocalVault;
   const warnings: string[] = [];
-  const requests: { apiKey: string | null; model: string }[] = [];
+  const requests: { apiKey: string | null; model: string; url?: string; bearer?: string | null }[] = [];
   /** The digest's usage: 6,000 input tokens on Haiku 4.5 at $1/MTok is 0.6 of a cent, booked as 600,000 micro-cents. */
   const READER_USAGE = { input_tokens: 6_000, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
-  const modelFetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+  const modelFetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body ?? "{}")) as { model: string };
-    requests.push({ apiKey: new Headers(init?.headers as HeadersInit).get("x-api-key"), model: body.model });
+    const headers = new Headers(init?.headers as HeadersInit);
+    const url = String(input);
+    // Z.ai's calls are told apart by their address (WP-13 T10); Anthropic's keep the shape the tests below compare.
+    requests.push(url.startsWith(MODEL_ENDPOINTS.zai.baseURL) ? { apiKey: headers.get("x-api-key"), model: body.model, url, bearer: headers.get("authorization") } : { apiKey: headers.get("x-api-key"), model: body.model });
     const digest = { title: "Invoice", sender: null, summary: "An invoice.", amounts: [], dates: [] };
     return Response.json({ id: "msg_reader", type: "message", role: "assistant", model: body.model, stop_reason: "end_turn", stop_sequence: null, usage: READER_USAGE, content: [{ type: "text", text: JSON.stringify(digest) }] });
   }) as unknown as typeof globalThis.fetch;
@@ -145,8 +148,9 @@ describe("the pipeline's reader asks first and books the exact cost (buildGatewa
     agentId: string;
     sessionId: string;
   }
-  async function desk(name: string): Promise<Desk> {
+  async function desk(name: string, planTier: "pro" | "free" = "pro"): Promise<Desk> {
     const business = await repos.businesses.create(db, { name, businessMode: "assisted" });
+    await repos.businesses.update(db, business.id, { planTier });
     const agent = await repos.agents.create(db, business.id, { name: "Reader Worker", agentType: "developer", modelKey: "sonnet", initialVersion: { instructions: { role: "worker" }, tools: [] } });
     await repos.integrations.upsert(db, business.id, { connectorKey: TEST_CONNECTOR, status: "connected", authKind: "api_key", accountLabel: "test account" });
     const session = await repos.agents.createSession(db, business.id, { agentId: agent.id, modelKey: "sonnet" });
@@ -167,7 +171,7 @@ describe("the pipeline's reader asks first and books the exact cost (buildGatewa
     h = await createTestDb();
     db = h.db as unknown as Db;
     vault = new LocalVault(generateMasterKey());
-    const env = loadEnv({ APP_ENV: "test", INTEGRATIONS_MODE: "mock", MODEL_MODE: "live", ANTHROPIC_API_KEY: "sk-ant-platform-test", SESSION_TOKEN_SECRET: TEST_SECRET, REDIS_URL: "redis://127.0.0.1:1" });
+    const env = loadEnv({ APP_ENV: "test", INTEGRATIONS_MODE: "mock", MODEL_MODE: "live", ANTHROPIC_API_KEY: "sk-ant-platform-test", ZAI_API_KEY: "zai-platform-test", SESSION_TOKEN_SECRET: TEST_SECRET, REDIS_URL: "redis://127.0.0.1:1" });
     server = await listenGateway(buildGateway({ env, db, vault, log, registry: createTestConnector().registry, modelFetch }).app, { port: 0, host: "127.0.0.1" });
     client = createGatewayClient({ baseUrl: server.url, serviceSecret: TEST_SECRET, serviceName: "orchestrator" });
   }, 120_000);
@@ -199,6 +203,15 @@ describe("the pipeline's reader asks first and books the exact cost (buildGatewa
     expect(row).toMatchObject({ billedTo: "credits", agentId: d.agentId, details: { service: "gateway", kind: "quarantined_reader" } });
     expect(Number(row!.costMicroMinor)).toBe(meter({ inputTokens: 6_000, outputTokens: 0, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 }, resolveModel("quarantinedReader").modelId).costMicroMinor);
     expect(Number(row!.costMicroMinor)).toBe(60_000); // 6,000 tokens at Haiku 5.5's $0.10 per 1M: 0.06 cents
+  });
+
+  it("a business on the Try plan reads on GLM-5.3 Flash through Z.ai with Foundmill's Z.ai key, never Anthropic's (WP-13 T10)", async () => {
+    const d = await desk("Try Reader Co", "free");
+    const r = await read(d, "m-9");
+    expect((r.result.data as { content: { title: string } }).content.title).toBe("Invoice");
+    expect(requests).toEqual([{ apiKey: null, model: MODELS.glm, url: expect.stringContaining(MODEL_ENDPOINTS.zai.baseURL), bearer: "Bearer zai-platform-test" }]);
+    const [row] = await readerRows(d);
+    expect(row).toMatchObject({ billedTo: "credits", details: { service: "gateway", kind: "quarantined_reader" } });
   });
 
   it("books the cache figures and counts them in quantity (WP-09 T1)", async () => {
