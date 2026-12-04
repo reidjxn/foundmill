@@ -56,6 +56,7 @@ const EVERY_SECRET: Record<keyof Required<PlatformSecrets>, true> = {
   lightbringerMcpClientId: true,
   sentryMcpClientId: true,
   lovableMcpClientId: true,
+  lovableMcpClientSecret: true,
   notionClientSecret: true,
   dropboxSignApiKey: true,
   opensrsUsername: true,

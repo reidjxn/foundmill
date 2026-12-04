@@ -287,8 +287,14 @@ const Env = z.object({
   LIGHTBRINGER_MCP_CLIENT_ID: z.string().optional(),
   /** Foundmill's public OAuth client at Sentry's MCP server (approved Nov 25, 2026), registered once by dynamic registration at mcp.sentry.dev. */
   SENTRY_MCP_CLIENT_ID: z.string().optional(),
-  /** Foundmill's client at Lovable's MCP server (founder, Nov 25, 2026): the URL of its Client ID Metadata Document, served by apps/web at /oauth/lovable-client.json, so nothing is registered at Lovable. */
+  /** Foundmill's client at Lovable's MCP server (founder, Nov 25, 2026): the id of the OAuth client registered in Foundmill's Lovable workspace, or, without LOVABLE_MCP_CLIENT_SECRET, the URL of the Client ID Metadata Document apps/web serves at /oauth/lovable-client.json. */
   LOVABLE_MCP_CLIENT_ID: z.string().optional(),
+  /**
+   * The secret of Foundmill's OAuth client registered in its Lovable workspace (Workspace settings › API keys & OAuth ›
+   * OAuth clients, Dec 4, 2026): gateway only, sealed in Railway. With it, LOVABLE_MCP_CLIENT_ID is that client's id; without
+   * it, LOVABLE_MCP_CLIENT_ID is the Client ID Metadata Document's URL as before.
+   */
+  LOVABLE_MCP_CLIENT_SECRET: z.string().optional(),
   /** Dropbox Sign API key; a business's own key takes precedence. */
   DROPBOX_SIGN_API_KEY: z.string().optional(),
   /**

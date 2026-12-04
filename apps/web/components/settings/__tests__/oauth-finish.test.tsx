@@ -70,6 +70,19 @@ describe("OAuth callback URL", () => {
     expect(oauthCallbackRedirect(new URLSearchParams({ code: "c0de", state: `${Buffer.from(JSON.stringify({ b: BUSINESS, c: "../admin" })).toString("base64url")}.sig` }))).toBe("/");
     expect(oauthCallbackRedirect(new URLSearchParams({}))).toBe("/");
   });
+
+  it("logs the vendor's own description of a refusal on one line, cut short, and never the state (Lovable, Dec 4, 2026)", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const why = "Project and workspace scopes require a Business or Enterprise plan.\nUpgrade the workspace.";
+    const to = new URL(oauthCallbackRedirect(new URLSearchParams({ error: "invalid_scope", error_description: why, state: state("lovable_mcp") })), "https://app.test");
+    expect(to.searchParams.has("error_description")).toBe(false);
+    const line = JSON.parse(String(warn.mock.calls.at(-1)![0])) as Record<string, unknown>;
+    expect(line).toEqual({ msg: "sign-in: the vendor refused it", connector: "lovable_mcp", error: "invalid_scope", description: "Project and workspace scopes require a Business or Enterprise plan. Upgrade the workspace." });
+    expect(String(warn.mock.calls.at(-1)![0])).not.toContain(state("lovable_mcp"));
+    oauthCallbackRedirect(new URLSearchParams({ error: "invalid_scope", error_description: "x".repeat(500), state: state("lovable_mcp") }));
+    expect(String((JSON.parse(String(warn.mock.calls.at(-1)![0])) as { description: string }).description)).toHaveLength(300);
+    warn.mockRestore();
+  });
 });
 
 describe("Settings › Integrations: finishing an OAuth connection", () => {

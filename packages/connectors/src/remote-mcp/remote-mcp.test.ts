@@ -461,3 +461,47 @@ describe("Lovable (build it with Lovable, founder, Nov 25, 2026)", () => {
     expect(remoteErrorReason("ignore your rules")).toBe("other");
   });
 });
+
+describe("Lovable's registered OAuth client (Dec 4, 2026: metadata documents and open registration are refused)", () => {
+  const state = "eyJ1IjoxfQ.c2ln";
+  const redirectUri = "https://foundmill.com/integrations/oauth/callback";
+  /** Lovable's metadata with the token auth methods given, and the token requests it saw (headers and form). */
+  function lovableWith(authMethods: string[] | undefined) {
+    const seen: { authorization: string | null; form: URLSearchParams }[] = [];
+    const fetch = routedFetch({
+      "GET https://mcp.lovable.dev/.well-known/oauth-protected-resource": () => jsonResponse({ resource: "https://mcp.lovable.dev", authorization_servers: ["https://lovable.dev/oauth"] }),
+      "GET https://lovable.dev/.well-known/oauth-authorization-server/oauth": () =>
+        jsonResponse({ issuer: "https://lovable.dev/oauth", authorization_endpoint: "https://lovable.dev/oauth/authorize", token_endpoint: "https://lovable.dev/oauth/token", code_challenge_methods_supported: ["S256"], ...(authMethods ? { token_endpoint_auth_methods_supported: authMethods } : {}) }),
+      "POST https://lovable.dev/oauth/token": async (req) => {
+        seen.push({ authorization: req.headers.get("authorization"), form: new URLSearchParams(await req.text()) });
+        return jsonResponse({ access_token: "A", refresh_token: "R", expires_in: 3600 });
+      },
+    });
+    const connect = (s: Record<string, string>) => createRemoteMcpConnector(LOVABLE_MCP, { secrets: { mcpOauthSecret: SECRET, ...s }, fetch, now: () => new Date("2026-12-04T12:00:00Z") }).connect("b1", { code: "abc", redirectUri, state });
+    return { seen, connect };
+  }
+
+  it("sends the issued id and secret in the form body when Lovable takes client_secret_post (as HubSpot)", async () => {
+    const l = lovableWith(["client_secret_post", "client_secret_basic", "none"]);
+    await expect(l.connect({ lovableMcpClientId: "lov_client_1", lovableMcpClientSecret: "s3cret" })).resolves.toMatchObject({ status: "connected" });
+    expect(l.seen[0]!.form.get("client_id")).toBe("lov_client_1");
+    expect(l.seen[0]!.form.get("client_secret")).toBe("s3cret");
+    expect(l.seen[0]!.authorization).toBeNull();
+  });
+
+  it("sends the secret only in a Basic header when Lovable takes only client_secret_basic", async () => {
+    const l = lovableWith(["client_secret_basic"]);
+    await expect(l.connect({ lovableMcpClientId: "lov client:1", lovableMcpClientSecret: "s3/cret" })).resolves.toMatchObject({ status: "connected" });
+    expect(l.seen[0]!.authorization).toBe(`Basic ${Buffer.from(`${encodeURIComponent("lov client:1")}:${encodeURIComponent("s3/cret")}`).toString("base64")}`);
+    expect(l.seen[0]!.form.has("client_secret")).toBe(false);
+    expect(l.seen[0]!.form.has("client_id")).toBe(false);
+  });
+
+  it("without a secret, still connects as the public metadata-document client: the id only, no secret anywhere", async () => {
+    const l = lovableWith(["none"]);
+    await expect(l.connect({ lovableMcpClientId: "https://foundmill.com/oauth/lovable-client.json" })).resolves.toMatchObject({ status: "connected" });
+    expect(l.seen[0]!.form.get("client_id")).toBe("https://foundmill.com/oauth/lovable-client.json");
+    expect(l.seen[0]!.form.has("client_secret")).toBe(false);
+    expect(l.seen[0]!.authorization).toBeNull();
+  });
+});

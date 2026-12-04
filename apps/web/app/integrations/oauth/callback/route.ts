@@ -41,8 +41,10 @@ export function oauthCallbackRedirect(search: URLSearchParams): string {
     if (SHOP.test(shop)) next.set("oauth_shop", shop);
   } else {
     next.set("oauth_error", ERROR.test(error) ? error : "no_code");
-    // The vendor's refusal by its error code only (never a code, a state or a token): Lovable's first connects are read from this line.
-    console.warn(JSON.stringify({ msg: "sign-in: the vendor refused it", connector: target.connectorKey, error: next.get("oauth_error") }));
+    // The vendor's refusal (never a code, a state or a token): Lovable's first connects are read from this line, its own
+    // description included (whether a Free or Pro workspace may grant the scopes), cut short and on one line. Logged only.
+    const description = (search.get("error_description") ?? "").replace(/\p{Cc}+/gu, " ").slice(0, 300) || null;
+    console.warn(JSON.stringify({ msg: "sign-in: the vendor refused it", connector: target.connectorKey, error: next.get("oauth_error"), description }));
   }
   return `/b/${target.businessId}/settings/integrations?${next.toString()}`;
 }

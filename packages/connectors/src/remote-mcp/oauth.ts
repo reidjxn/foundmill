@@ -16,6 +16,11 @@ export interface OAuthEndpoints {
   authorizationEndpoint: string;
   tokenEndpoint: string;
   revocationEndpoint: string | null;
+  /**
+   * The server takes a client secret only in the Authorization header (`client_secret_basic` listed and
+   * `client_secret_post` not), as RFC 6749 §2.3.1 prefers. Otherwise a secret goes in the form body (HubSpot).
+   */
+  secretInHeader?: boolean;
 }
 
 export interface McpClientIdentity {
@@ -63,7 +68,9 @@ export async function discoverEndpoints(serverUrl: string, fetch: FetchLike): Pr
   const methods = meta.code_challenge_methods_supported;
   if (Array.isArray(methods) && !methods.includes("S256")) throw Object.assign(new Error("The server does not support PKCE (S256)"), { status: 502 });
   const revocation = str(meta.revocation_endpoint);
+  const authMethods = Array.isArray(meta.token_endpoint_auth_methods_supported) ? meta.token_endpoint_auth_methods_supported : [];
   return {
+    secretInHeader: authMethods.includes("client_secret_basic") && !authMethods.includes("client_secret_post"),
     issuer,
     authorizationEndpoint: assertHttps(authorizationEndpoint, "The authorization endpoint").toString(),
     tokenEndpoint: assertHttps(tokenEndpoint, "The token endpoint").toString(),
@@ -96,9 +103,22 @@ export interface TokenSet {
 /** An RFC 6749 error code only (letters and underscores, short): the vendor's own text never travels on. */
 const oauthCode = (v: unknown): string => (typeof v === "string" && /^[a-z_]{1,40}$/.test(v) ? v : "token_refused");
 
+/**
+ * How the client authenticates at the token and revocation endpoints: a public client sends its id; a registered client
+ * sends its secret in the form body (`client_secret_post`), or in a Basic header when the server takes only that.
+ */
+function clientAuth(ep: OAuthEndpoints, client: McpClientIdentity): { form: Record<string, string>; headers: Record<string, string> } {
+  if (!client.clientSecret) return { form: { client_id: client.clientId }, headers: {} };
+  if (!ep.secretInHeader) return { form: { client_id: client.clientId, client_secret: client.clientSecret }, headers: {} };
+  // RFC 6749 §2.3.1: both parts form-urlencoded, then base64.
+  const basic = Buffer.from(`${encodeURIComponent(client.clientId)}:${encodeURIComponent(client.clientSecret)}`).toString("base64");
+  return { form: {}, headers: { authorization: `Basic ${basic}` } };
+}
+
 async function tokenRequest(fetch: FetchLike, ep: OAuthEndpoints, client: McpClientIdentity, form: Record<string, string>, now: () => Date): Promise<TokenSet> {
-  const body = new URLSearchParams({ ...form, client_id: client.clientId, ...(client.clientSecret ? { client_secret: client.clientSecret } : {}) });
-  const res = await fetch(ep.tokenEndpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body, redirect: "error", signal: AbortSignal.timeout(15_000) });
+  const auth = clientAuth(ep, client);
+  const body = new URLSearchParams({ ...form, ...auth.form });
+  const res = await fetch(ep.tokenEndpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json", ...auth.headers }, body, redirect: "error", signal: AbortSignal.timeout(15_000) });
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   const access = str(json.access_token);
   // The vendor's answer is never echoed: it can hold tokens. Only its status and OAuth error code surface.
@@ -117,7 +137,8 @@ export const refreshTokens = (fetch: FetchLike, ep: OAuthEndpoints, client: McpC
 /** RFC 7009. True when the vendor accepted it; false when it publishes no revocation endpoint or refused. Never throws. */
 export async function revokeToken(fetch: FetchLike, ep: OAuthEndpoints, client: McpClientIdentity, token: string): Promise<boolean> {
   if (!ep.revocationEndpoint) return false;
-  const body = new URLSearchParams({ token, client_id: client.clientId, ...(client.clientSecret ? { client_secret: client.clientSecret } : {}) });
-  const res = await fetch(ep.revocationEndpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, redirect: "error", signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  const auth = clientAuth(ep, client);
+  const body = new URLSearchParams({ token, ...auth.form });
+  const res = await fetch(ep.revocationEndpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", ...auth.headers }, body, redirect: "error", signal: AbortSignal.timeout(10_000) }).catch(() => null);
   return res?.ok === true;
 }

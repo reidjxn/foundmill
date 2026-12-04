@@ -421,8 +421,10 @@ export const LOVABLE_MCP: RemoteServer = {
   scopes: ["offline", "projects:read", "projects:write", "projects:create", "workspaces:read"],
   // Asked once if Lovable refuses the full set (invalid_scope): without creating projects, which the Build with URL link covers.
   retryScopes: ["offline", "projects:read", "projects:write", "workspaces:read"],
-  clientEnv: "LOVABLE_MCP_CLIENT_ID / MCP_OAUTH_SECRET",
-  clientOf: (s: PlatformSecrets) => (s.lovableMcpClientId ? { clientId: s.lovableMcpClientId } : null),
+  clientEnv: "LOVABLE_MCP_CLIENT_ID (and LOVABLE_MCP_CLIENT_SECRET for a registered client) / MCP_OAUTH_SECRET",
+  // A registered OAuth client (Dec 4, 2026: Lovable refuses metadata documents and open registration for hosted apps) is
+  // an id and a secret; without a secret, the id is the metadata document's URL as before (Nov 25, 2026).
+  clientOf: (s: PlatformSecrets) => (s.lovableMcpClientId ? { clientId: s.lovableMcpClientId, ...(s.lovableMcpClientSecret ? { clientSecret: s.lovableMcpClientSecret } : {}) } : null),
   tools: LOVABLE_TOOLS,
   mock: {
     get_me: sample("Signed in to Lovable as a sample founder"),
