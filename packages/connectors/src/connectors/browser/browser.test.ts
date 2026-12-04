@@ -157,7 +157,7 @@ describe("the browser connector (recorded pages)", () => {
     expect(fileText(Uint8Array.from([0x50, 0x4b, 0x03, 0x04, 0x00]))).toBeNull();
     expect(fileText(Uint8Array.from([...enc("a,b\n"), 0xff]))).toBeNull();
     expect(fileText(new Uint8Array(2_000_001).fill(0x61))).toBeNull();
-    expect(recipientsIn("To: Pat <Pat@Customer.example>, +1 (415) 555-0134, 2026-11-30")).toEqual(["14155550134", "20261130", "pat@customer.example"]);
+    expect(recipientsIn("To: Pat <Pat@Customer.example>, +1 (415) 555-0134, 2026-11-30")).toEqual(["+14155550134", "20261130", "pat@customer.example"]);
   });
 
   it("completes a three-step setup and reads each change back", async () => {

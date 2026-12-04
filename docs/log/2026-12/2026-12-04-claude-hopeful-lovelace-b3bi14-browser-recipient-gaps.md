@@ -9,11 +9,16 @@ supersedes: []
 This closes the three gaps left by the Nov 30 fix (`docs/log/2026-11/2026-11-30-claude-hopeful-lovelace-b3bi14-browser-recipient-checks.md`), at the launch coordinator's request. A security review found six more bypasses in the first version; all are fixed here.
 
 - **New connector hook, `stepRecipients`** (`packages/connectors/src/contract.ts`). It tells the gateway what a step reaches that its arguments do not name. The hosted browser implements it, and so do the five typed-website slots.
-- **Read from the live page, not the snapshot.** A new driver call, `reach`, runs the page function `reachOf` (`page-script.ts`) on the page as it is now.
-  - **A press** (any click that is not a read, so "Add to sequence" and "Next" too) reads the text of its form or section, every field value there, and addresses kept in attributes (a recipient chip's title or data). Field values include hidden inputs and the selected option's value, but never a password, card or code field.
-  - **A picked option** is resolved by its real label, the same way the driver picks it, to its label and value.
+- **Read from the live page, not the snapshot.** A new driver call, `reach`, runs the page function `reachOf` (`page-script.ts`) on the page as it is now. It returns every email and phone in full, worked out inside the page, plus the box's text cut to 20,000 characters. The gateway checks exactly that list, so a long page cannot push an address past the cut, and the two parsers cannot disagree.
+  - **A press** (any click that is not a read, so "Add to sequence" and "Next" too) reads its form, including fields tied to it from outside. With no form it reads its dialog, else the nearest box that holds a field, else the page.
+    - Recipients come from field values (hidden inputs and the selected option's value included, never a password, card or code field) and from the attributes that carry addresses: `mailto:` (with cc and bcc), `tel:` and `sms:` links, `title`, `aria-label` and contact `data-*` attributes.
+    - The box's text adds emails only, and drawings (SVG) and styles are skipped. So a clock, an order number or a chart is never read as a phone, and a live page does not stop every press.
+  - **A picked option** is resolved by its label, the same way the driver picks it (the label attribute, else the option's text), to its label and value.
   - None of this is shown to the agent.
 - **The press is re-checked when it happens.** The set of emails and phones that was checked travels with the press (`expect.recipients`). The driver reads them again just before pressing, and refuses (409) if anyone new is there, for example a To that the site's own script filled in after the check.
+  - Each check is kept by the read, the tool and the exact arguments, and is used once by its own step.
+  - A live press with no check is refused, so two steps in flight cannot share or skip one.
+- **Phones keep their leading "+"** as the gateway normalizes them, so the suppression hash matches.
 - **The gateway** (`apps/gateway/src/pipeline.ts`) checks the step's reach:
   - The text of a file the team made gets the same checks as typed arguments: suppression and untrusted origin.
   - Recipients the site already holds, and a founder's own file, are checked against the suppression list.
@@ -31,6 +36,11 @@ This closes the three gaps left by the Nov 30 fix (`docs/log/2026-11/2026-11-30-
     - a founder's file;
     - a file from outside.
   - `browser.test.ts` in connectors: the press-time re-check, `fileText` and `recipientsIn`.
+  - `page-script.test.ts` (happy-dom, now a dev dependency of connectors) runs `reachOf` on a real DOM:
+    - hidden fields, a selected option, a chip, and a password field it must not read;
+    - tel: and mailto: links, against a clock, an SVG and a style;
+    - a toolbar press whose To is in another section, behind 70,000 characters of text;
+    - a pick by label, and one not on the list.
 
 ## Decisions
 - **Recipients the site already holds get the suppression check only.**
@@ -46,5 +56,8 @@ This closes the three gaps left by the Nov 30 fix (`docs/log/2026-11/2026-11-30-
 - **A reach that cannot be read is refused under `untrusted-recipient`.** The reason the agent sees is not exact for this case, and a separate policy for it was not worth adding.
 
 ## Not done
-- Contacts chosen by ticking rows, then "Email selected" outside any form, are read only from the text around the press.
+- Contacts chosen by ticking rows, then "Email selected" outside any form, are read only from the box around the press.
+- A phone shown only as page text (not in a field, a `tel:` link or a contact attribute) is not read.
+- A recipient named only by an internal id, with no address on the page, cannot be checked. This is the same as an API reply by id.
+- Shadow DOM is not read.
 - The project file store with an origin does not exist yet. When it does, `projectFile` in the gateway's browser host reads it.

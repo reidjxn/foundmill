@@ -77,6 +77,9 @@ export interface BrowserHost {
   projectFile?: (businessId: string, fileId: string) => Promise<{ name: string; bytes: Uint8Array; origin: "founder" | "team" | "untrusted" } | null>;
 }
 
+/** The key of one step's recipient check: the read it is on, the tool and the exact arguments. */
+const checkKey = (session: BrowserSession, tool: string, args: unknown) => `${session.nonce}:${tool}:${JSON.stringify(args)}`;
+
 /**
  * A file's whole text when it is plain text (a CSV, a list, a note; UTF-8, or UTF-16 with its mark), else null: a file
  * the recipient checks cannot read in full (a spreadsheet, a PDF, an image, over 2 MB) is never attached.
@@ -204,16 +207,21 @@ function build(site: BrowserSite, mode: "mock" | "live", sessionsOf: () => Brows
     if (!step) return null;
     const { session, index } = step;
     const driver = sessionsOf().driver;
+    // Checks of an older read can never be used: only this read's are kept.
+    const checks = (session.checked ??= new Map());
+    for (const k of checks.keys()) if (!k.startsWith(`${session.nonce}:`)) checks.delete(k);
+    const key = checkKey(session, tool, args);
+    // The recipients come first, one per line, so the gateway reads exactly the list the page gave.
+    const listed = (r: { recipients: string[]; text: string } | null) => (r ? [...r.recipients, r.text].join("\n") : "");
     if (tool === "click" && step.verdict.class !== "read") {
-      const text = (await driver.reach(session.driverId, index)) ?? "";
-      session.checked = { index, recipients: recipientsIn(text) };
-      return { chosen: "", onPage: text };
+      const reach = await driver.reach(session.driverId, index);
+      checks.set(key, { recipients: reach?.recipients ?? [] });
+      return { chosen: "", onPage: listed(reach) };
     }
-    if (tool === "select") return { chosen: "", onPage: (await driver.reach(session.driverId, index, String((args as { option?: unknown }).option ?? ""))) ?? "" };
+    if (tool === "select") return { chosen: "", onPage: listed(await driver.reach(session.driverId, index, String((args as { option?: unknown }).option ?? ""))) };
     if (tool === "upload_file" && host.projectFile) {
-      const fileId = String((args as { fileId?: unknown }).fileId ?? "");
-      const found = await host.projectFile(businessId, fileId);
-      session.checked = found ? { index, file: { fileId, ...found } } : { index };
+      const found = await host.projectFile(businessId, String((args as { fileId?: unknown }).fileId ?? ""));
+      if (found) checks.set(key, { file: found });
       const text = found ? (fileText(found.bytes) ?? "") : "";
       return found?.origin === "founder" ? { chosen: "", onPage: text } : { chosen: text, onPage: "" };
     }
@@ -238,12 +246,16 @@ function build(site: BrowserSite, mode: "mock" | "live", sessionsOf: () => Brows
       const off = leftSite(element.href);
       if (off) throw off;
     }
-    const checked = session.checked?.index === step.index ? session.checked : undefined;
+    // The recipient check made for exactly this step, used once. A live press with none is refused, never pressed unchecked.
+    const key = checkKey(session, tool, args);
+    const checked = session.checked?.get(key);
+    session.checked?.delete(key);
+    if (tool === "click" && step.verdict.class !== "read" && !checked && mode === "live") throw new AppError("not_checked", "Not pressed: who this would send to was not checked. Try the step again.", 409);
     let file: { name: string; bytes: Uint8Array } | undefined;
     if (tool === "upload_file") {
       if (!host.projectFile) throw new AppError("file_unavailable", "Attaching a file is not available yet: ask the founder to attach it (request_founder).", 404);
       // Exactly the bytes the gateway's recipient check read, never a second fetch that could differ.
-      const found = checked?.file?.fileId === args.fileId ? checked?.file : undefined;
+      const found = checked?.file;
       if (!found) throw new AppError("file_unavailable", "That file is not one of this project's files.", 404);
       if (found.origin === "untrusted") throw new AppError("file_untrusted", "Not attached: that file came from outside the project (an email or a page). Ask the founder to attach it (request_founder).", 403);
       if (fileText(found.bytes) === null) throw new AppError("file_not_text", "Not attached: only a plain text file (a CSV or a list, up to 2 MB) can be attached, so the addresses in it can be checked. Ask the founder to attach other files (request_founder).", 422);

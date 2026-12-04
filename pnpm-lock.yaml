@@ -1371,6 +1371,9 @@ importers:
       '@types/seedrandom':
         specifier: 'catalog:'
         version: 3.0.8
+      happy-dom:
+        specifier: 'catalog:'
+        version: 20.14.5
       tsx:
         specifier: 'catalog:'
         version: 4.23.15

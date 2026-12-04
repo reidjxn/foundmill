@@ -165,9 +165,9 @@ export function createMockBrowser(): { driver: BrowserDriver; control: MockBrows
       const e = page.elements[index];
       if (!e) return null;
       if (pick !== undefined) {
-        if (e.role !== "select") return "";
+        if (e.role !== "select") return { recipients: [], text: "" };
         const o = e.options?.find((o) => squash(o.label) === squash(pick));
-        return o ? `${o.label}\n${o.value}` : null;
+        return o ? { recipients: recipientsIn(`${o.label}\n${o.value}`), text: `${o.label}\n${o.value}` } : null;
       }
       const values = valuesOf(w, page);
       const fields = page.elements.filter((f) => f.name && f.role !== "button" && (e.form === undefined || f.form === e.form));
@@ -176,14 +176,15 @@ export function createMockBrowser(): { driver: BrowserDriver; control: MockBrows
         const o = f.options?.find((o) => o.label === v);
         return o ? `${v}\n${o.value}` : v;
       });
-      return [e.near ?? page.text, ...shown, ...Object.values(page.hidden ?? {})].join("\n");
+      const text = e.near ?? page.text;
+      return { recipients: recipientsIn([...shown, ...Object.values(page.hidden ?? {}), text].join("\n")), text };
     },
     act: async (id, step) => {
       const w = must(id);
       const e = pageOf(w).elements[step.index];
       if (e && (e.label !== step.expect.label || e.role !== step.expect.role)) throw Object.assign(new Error("The page changed since it was read. Read it again."), { status: 409 });
       const checked = step.expect.recipients;
-      if (checked && recipientsIn((await driver.reach(id, step.index)) ?? "").some((r) => !checked.includes(r))) throw Object.assign(new Error("Who the page would send to changed since it was checked. Read it again."), { status: 409 });
+      if (checked && ((await driver.reach(id, step.index))?.recipients ?? []).some((r) => !checked.includes(r))) throw Object.assign(new Error("Who the page would send to changed since it was checked. Read it again."), { status: 409 });
       if (!e) throw Object.assign(new Error("That element is no longer on the page"), { status: 404 });
       if (step.action === "fill" || step.action === "select") {
         if (e.name) w.pending[e.name] = step.value ?? "";
