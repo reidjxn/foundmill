@@ -44,7 +44,7 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
 - **Playwright.**
   - `free-plan-models.spec.ts` now expects Haiku to be grayed.
   - `stop-resume.spec.ts` picks GLM, which queues no retest. A Try project can no longer queue one, and the api's unit tests still cover a paid plan's retest that waits for the resume.
-  - `agent-profile.spec.ts` expects one way to run on Try, with GLM-5.3 Flash named. The api's training tests cover a paid plan's half-price button.
+  - `agent-profile.spec.ts` is unchanged: its seeded project is on a paid plan, so the half-price button stays there. The api's training test covers Try's single "Run now".
 
 ## Not done
 - **The live gate on GLM.** Session 1 dispatches `evals-free-plan.yml` and `evals-agents-e2e.yml` with `plan=try` once the founder adds the repository secret `ZAI_API_KEY` (the eval key).
