@@ -20,16 +20,16 @@ describe("agent.model by plan (WP-13 T7)", () => {
   };
   const hire = (name: string, modelKey: "opus" | "sonnet" | "haiku") => repos.agents.create(hz.db, hz.A.businessId, { name, agentType: "backend_engineer", modelKey });
 
-  it("free plan: Haiku and GLM are open, Opus and Sonnet are gated, and a stored Opus is kept and shown as in use", async () => {
+  it("free plan: only GLM is open, Opus, Sonnet and Haiku are gated, and a stored Opus is kept with GLM in use (founder, Dec 4, 2026)", async () => {
     await repos.businesses.update(hz.db, hz.A.businessId, { planTier: "free", modelBilling: "credits" });
     const a = await hire("Stored Opus", "opus");
     const c = await compare(a.id);
-    expect(c.gates).toEqual({ opus: "upgrade_or_own_key", sonnet: "upgrade_or_own_key", haiku: null, glm: null });
-    // `FREE_SESSION_MODEL` is `routed` by default: the session runs on the agent's own model, so that is what is in use.
-    expect(c).toMatchObject({ current: "opus", inUse: "opus" });
+    expect(c.gates).toEqual({ opus: "upgrade_or_own_key", sonnet: "upgrade_or_own_key", haiku: "upgrade_or_own_key", glm: null });
+    // Try is GLM-only: the stored Opus waits for an upgrade, and the sessions run on GLM-5.3 Flash meanwhile.
+    expect(c).toMatchObject({ current: "opus", inUse: "glm" });
   });
 
-  it("free plan: setting Opus or Sonnet is refused and changes nothing; GLM and Haiku are set, with no retest for GLM", async () => {
+  it("free plan: setting Opus, Sonnet or Haiku is refused and changes nothing; GLM is set, with no retest", async () => {
     const { businessId, ownerId } = hz.A;
     const owner = hz.caller({ userId: ownerId });
     const a = await hire("Free chooser", "sonnet");
@@ -40,7 +40,8 @@ describe("agent.model by plan (WP-13 T7)", () => {
     expect(glm).toMatchObject({ updated: [a.id], retests: [] });
     expect((await repos.agents.get(hz.db, businessId, a.id)).modelKey).toBe("glm");
     expect(await compare(a.id)).toMatchObject({ current: "glm", inUse: "glm" });
-    expect((await owner.agent.model.set({ businessId, agentId: a.id, modelKey: "haiku" })).updated).toEqual([a.id]);
+    await expect(owner.agent.model.set({ businessId, agentId: a.id, modelKey: "haiku" })).rejects.toMatchObject({ message: expect.stringMatching(/runs on GLM-5.3 Flash/) });
+    expect((await repos.agents.get(hz.db, businessId, a.id)).modelKey).toBe("glm");
   });
 
   it("a paid plan has every option open, GLM included", async () => {

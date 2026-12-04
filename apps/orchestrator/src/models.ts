@@ -44,6 +44,8 @@ export interface BusinessModelClientOptions {
   checkCredits?: boolean;
   /** Credits can be bought here: a refusal names a top-up (WP-09 T13; default false). */
   topUps?: boolean;
+  /** The free plan's client on Foundmill's Z.ai key (WP-13 T10, `createFreePlanModelClient`); null refuses free calls when live. */
+  freePlan?: ModelClient | null;
 }
 
 export interface BusinessRoute {
@@ -69,10 +71,11 @@ const byokRefused = (businessId: string, why: string) =>
   new ModelRequestError(`This business runs on its own Anthropic key and ${why}; set a key in Settings → Keys`, undefined, "missing_api_key", { businessId });
 
 export function createBusinessModelClient(platformKey: ModelClient, opts: BusinessModelClientOptions): BusinessModelClient {
-  // Who pays decides the model (WP-13): on the platform key a business not on a paid plan runs on Haiku 5.5. A business
-  // on its own key never reaches the platform client (`load` below), so the own key is served here.
+  // Who pays decides the model (WP-13): a business not on a paid plan runs on GLM-5.3 Flash through the free-plan client
+  // (founder, Dec 4, 2026). A business on its own key never reaches the platform client (`load` below), so the own key
+  // is served here.
   const freeCap = opts.freeCapCents === undefined ? undefined : freeCapCheck(opts.db, opts.freeCapCents);
-  const platform = enforceModelFunding(platformKey, cachedModelFundingOf(opts.db, { ownKeyServed: true }), { freeCap });
+  const platform = enforceModelFunding(platformKey, cachedModelFundingOf(opts.db, { ownKeyServed: true }), { freeCap, freePlan: opts.freePlan });
   const ttlMs = opts.ttlMs ?? BUSINESS_KEY_TTL_MS;
   const now = opts.now ?? (() => Date.now());
   const build = opts.createClient ?? (({ mode, apiKey, onUsage, logger }) => createModelClient({ mode, apiKey: apiKey ?? undefined, billedTo: "byok", onUsage, logger }));

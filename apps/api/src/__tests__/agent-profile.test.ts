@@ -99,7 +99,7 @@ describe("agent profile and training (W19)", () => {
     expect((await owner.agent.profile.get({ businessId, agentId: a.id })).agent.archivedAt).toBeInstanceOf(Date);
     // Its profile is a record: no new draft, model, autonomy or negotiation limits either (TPD-28).
     await expect(owner.agent.training.saveDraft({ businessId, agentId: a.id, instructions: instructions("Engineer") })).rejects.toMatchObject({ code: "BAD_REQUEST", message: expect.stringMatching(/has left the team/) });
-    await expect(owner.agent.model.set({ businessId, agentId: a.id, modelKey: "haiku" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(owner.agent.model.set({ businessId, agentId: a.id, modelKey: "glm" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
     await expect(owner.agent.autonomy.set({ businessId, agentId: a.id, autonomy: { mode: "lower" } })).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 

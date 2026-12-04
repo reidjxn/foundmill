@@ -9,6 +9,11 @@ describe("trainingEstimate (WP-09 T9)", () => {
     expect(trainingEstimate({ tests: 10, agentModel: "sonnet", batch: false })).toEqual({ costMinor: Math.ceil((perTest * 10) / 1_000_000), currency: "USD", label: "Estimate" });
     expect(trainingEstimate({ tests: 0, agentModel: "opus", batch: false }).costMinor).toBe(0);
   });
+  it("prices a Try check on GLM-5.3 Flash for both the answer and the grade, with no half price (WP-13 T10)", () => {
+    const perTest = meter(REFERENCE_TEST_USAGE, MODELS.glm).costMicroMinor + meter(REFERENCE_GRADE_USAGE, MODELS.glm).costMicroMinor;
+    expect(trainingEstimate({ tests: 10, agentModel: "opus", batch: true, freePlan: true }).costMinor).toBe(Math.ceil((perTest * 10) / 1_000_000));
+  });
+
   it("prices a batch at about half", () => {
     const now = trainingEstimate({ tests: 40, agentModel: "opus", batch: false }).costMinor;
     const batch = trainingEstimate({ tests: 40, agentModel: "opus", batch: true }).costMinor;

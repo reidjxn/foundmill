@@ -2836,7 +2836,7 @@ describe("runAgentSession (live runner): a free business's session (WP-13 T4)", 
   const ZAI_KEY = "zai-test-key-" + "z".repeat(32);
   let glmActs: ReturnType<typeof createSessionActivities>;
   beforeAll(() => {
-    glmActs = createSessionActivities({ ...liveDeps, env: { ...liveDeps.env, ZAI_API_KEY: ZAI_KEY, FREE_SESSION_MODEL: "glm" } });
+    glmActs = createSessionActivities({ ...liveDeps, env: { ...liveDeps.env, ZAI_API_KEY: ZAI_KEY } });
   });
   beforeEach(async () => {
     await resumeBusinessAgents(t.db, t.businessId);
@@ -2892,7 +2892,7 @@ describe("runAgentSession (live runner): a free business's session (WP-13 T4)", 
   });
 
   it("does not start while the month's free-plan cap is held, and says why and what keeps the founder going (WP-13 T6)", async () => {
-    const held = createSessionActivities({ ...liveDeps, env: { ...liveDeps.env, FREE_PLAN_MONTHLY_CAP_CENTS: 0 } });
+    const held = createSessionActivities({ ...liveDeps, env: { ...liveDeps.env, ZAI_API_KEY: ZAI_KEY, FREE_PLAN_MONTHLY_CAP_CENTS: 0 } });
     const { input, launch } = await start(held);
     calls.length = 0;
     const result = await held.runAgentSession(input, launch);
@@ -2908,18 +2908,14 @@ describe("runAgentSession (live runner): a free business's session (WP-13 T4)", 
     expect(paid.launch.freePlan).toBeUndefined();
   });
 
-  it("runs on the agent's own model on the platform key by default (WP-13 T8), Haiku 5.5 or GLM only when chosen, and refuses a switch to Opus", async () => {
-    const { launch } = await start(acts);
-    const agent = await repos.agents.get(t.db, t.businessId, t.workerId);
-    expect(launch).toMatchObject({ modelKey: agent.modelKey, freePlan: true });
-    expect(launch.modelKey).not.toBe("haiku");
-    expect(freeSessionModel("worker", "opus", { FREE_SESSION_MODEL: "routed" }).modelKey).toBe("opus");
-    expect(freeSessionModel("worker", "opus", { FREE_SESSION_MODEL: "haiku" }).modelKey).toBe("haiku");
-    // GLM without Foundmill's Z.ai key falls back to the agent's own model, never to Haiku 5.5.
-    expect(freeSessionModel("worker", "opus", { FREE_SESSION_MODEL: "glm" }).modelKey).toBe("opus");
-    expect(freeSessionModel("worker", "glm", { FREE_SESSION_MODEL: "routed", ZAI_API_KEY: "k" }).modelKey).toBe("glm");
-    expect(freeSessionModel("worker", "haiku", { FREE_SESSION_MODEL: "routed" }).modelKey).toBe("haiku");
-    expect(freeSessionModel("worker", "opus", { FREE_SESSION_MODEL: "glm", ZAI_API_KEY: "k" }).modelKey).toBe("glm");
+  it("runs on GLM-5.3 Flash whatever the agent's stored model (founder, Dec 4, 2026: Try is GLM-only), and without Foundmill's Z.ai key never starts on Anthropic", async () => {
+    const { input, launch } = await start(acts);
+    expect(launch).toMatchObject({ modelKey: "glm", modelId: MODELS.glm, freePlan: true });
+    expect(freeSessionModel("worker").modelKey).toBe("glm");
+    calls.length = 0;
+    const result = await acts.runAgentSession(input, launch);
+    expect(calls).toHaveLength(0);
+    expect(result).toMatchObject({ outcome: "blocked", blockedReason: "credential", reason: expect.stringContaining("ZAI_API_KEY") });
     expect(FREE_PLAN_SWITCH_NOTE).toMatch(/paid plan/);
   });
 });
