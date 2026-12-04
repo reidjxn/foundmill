@@ -10,7 +10,7 @@ This closes the three gaps left by the Nov 30 fix (`docs/log/2026-11/2026-11-30-
 
 - **New connector hook, `stepRecipients`** (`packages/connectors/src/contract.ts`). It tells the gateway what a step reaches that its arguments do not name. The hosted browser implements it, and so do the five typed-website slots.
 - **Read from the live page, not the snapshot.** A new driver call, `reach`, runs the page function `reachOf` (`page-script.ts`) on the page as it is now. It returns every email and phone in full, worked out inside the page, plus the box's text cut to 20,000 characters. The gateway checks exactly that list, so a long page cannot push an address past the cut, and the two parsers cannot disagree.
-  - **A press** (any click that is not a read, so "Add to sequence" and "Next" too) reads its form, including fields tied to it from outside. With no form it reads its dialog, else the whole page: a compose screen with no form can keep its To anywhere on it.
+  - **A press** that could send reads its form, including fields tied to it from outside. With no form it reads its dialog, else the whole page: a compose screen with no form can keep its To anywhere on it.
     - Recipients come from field values and from the attributes that carry addresses: `mailto:` (with cc and bcc), `tel:` and `sms:` links, `title`, `aria-label` and contact `data-*` attributes.
     - Field values include hidden inputs and the selected option's value. Emails are read from every field, whatever its name ("Gift card recipient"). Phones are never read from a password, card or code field.
     - More than 5,000 recipients cannot all be checked. The step is then refused at the check and again at the press, never run half-checked.
@@ -34,6 +34,7 @@ This closes the three gaps left by the Nov 30 fix (`docs/log/2026-11/2026-11-30-
     - Send to a suppressed or an ordinary To;
     - "Add to sequence", a hidden To, and a To set after the read;
     - an option picked by name, and one not on the list;
+    - "Next page" running, and "Add to sequence" refused, on a page that shows a suppressed person;
     - team files with a planted address, a suppressed address, UTF-16 text and a spreadsheet;
     - a founder's file;
     - a file from outside.
@@ -56,7 +57,9 @@ This closes the three gaps left by the Nov 30 fix (`docs/log/2026-11/2026-11-30-
   - An agent attaches only a plain text file that the founder uploaded or the team made, and every address in it is checked first.
   - Anything the checks cannot read in full (a spreadsheet, a PDF, an image, over 2 MB) is never attached; the founder attaches it.
   - Uploads are not wired in production yet (`projectFile` is unset). The rule is in place for when a file store with an origin exists.
-- **A press outside any form reads the whole page, so a press on a page that shows a suppressed contact is refused.** For example, "Next" on a CRM list. This was accepted as failing closed.
+- **Which presses are checked.** Every press is checked except two kinds: a read, and a reversible press whose label only moves around or shows something (Next, Search, Filter, Sort, Close, View) and names nothing that could send (add, enroll, start, save, sequence, campaign). `sendCapable` in the browser connector decides this.
+  - "Add to sequence" and "Save" are checked although they read as reversible.
+  - A press outside any form reads the whole page. So a press that could send, on a page that shows a suppressed contact, is refused, while moving around that page still works. This was accepted as failing closed.
 - **A reach that cannot be read is refused under `untrusted-recipient`.** The reason the agent sees is not exact for this case, and a separate policy for it was not worth adding.
 
 ## Not done

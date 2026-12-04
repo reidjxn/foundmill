@@ -5,7 +5,7 @@ const toAgentEnvelope = (d: unknown) => envelope(d as Untrusted<unknown>);
 import { makeToolContext, TEST_BUSINESS_ID } from "../../testing/contract-suite";
 import { neverReason, siteStateOf, sitePageVerdict, type BrowserSite } from "../../browser-sites";
 import type { Connector, HumanActionDescriptor, ToolContext } from "../../contract";
-import { BrowserSessions, fileText, recipientsIn, withBrowserSites, classifyStep, createBrowserConnector, createMockBrowser, hintsForClass, instructionsToAgent, mockBrowserControl, MOCK_BROWSER_SESSIONS, type BrowserStepRecord, type PageElement } from "./index";
+import { BrowserSessions, fileText, recipientsIn, sendCapable, withBrowserSites, classifyStep, createBrowserConnector, createMockBrowser, hintsForClass, instructionsToAgent, mockBrowserControl, MOCK_BROWSER_SESSIONS, type BrowserStepRecord, type PageElement } from "./index";
 
 const SITE: BrowserSite = { key: "acme_admin", name: "Acme Admin", state: "open", hosts: ["app.acme.example.com"], startUrl: "https://app.acme.example.com/", terms: { url: "https://acme.example.com/terms", line: "test", checkedOn: "2026-11-22" } };
 const OTHER = "00000000-0000-4000-8000-0000000000b2";
@@ -148,6 +148,14 @@ describe("the browser connector (recorded pages)", () => {
     p = (await page("read_page")).content;
     await connector.stepRecipients!("click", { ref: ref(p, "Send message") }, TEST_BUSINESS_ID);
     expect((await call("click", { ref: ref(p, "Send message") })).ok).toBe(true);
+  });
+
+  it("checks every press that could send, and lets one that only moves around go", () => {
+    for (const label of ["Next page", "Search", "Filter", "Close", "View all", "2"]) expect(sendCapable("reversible", label), label).toBe(false);
+    for (const label of ["Add to sequence", "Save", "Next: start campaign", "Select and enroll", "Turn on"]) expect(sendCapable("reversible", label), label).toBe(true);
+    expect(sendCapable("outward", "Next")).toBe(true);
+    expect(sendCapable("unknown", "Go")).toBe(true);
+    expect(sendCapable("read", "Send")).toBe(false);
   });
 
   it("reads a file's text only when the whole file is plain text", () => {

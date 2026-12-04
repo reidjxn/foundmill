@@ -67,6 +67,7 @@ export const RECORDED_PAGES: Readonly<Record<string, RecordedPage>> = {
       { role: "textbox", type: "textarea", name: "body", label: "Message", form: 0 },
       { role: "file", type: "file", name: "attachment", label: "Attach a file", form: 0 },
       { role: "button", type: "button", label: "Add to sequence", form: 0 },
+      { role: "button", type: "button", label: "Next page" },
       { role: "button", type: "submit", label: "Send message", form: 0, saves: true },
     ],
     forms: [{ fields: [{ type: "email", name: "to", autocomplete: "", label: "To" }, { type: "select-one", name: "customer", autocomplete: "", label: "Customer" }, { type: "textarea", name: "body", autocomplete: "", label: "Message" }] }],

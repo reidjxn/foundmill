@@ -301,6 +301,15 @@ describe("what a step reaches beyond its arguments is checked too", () => {
       denied(await h.call("click", { ref: ref(p, "Send message") }), "suppressed-recipient");
     });
 
+    it(`${mode}: a press that only moves around runs on a page that shows a suppressed person`, async () => {
+      const g = await setup(mode);
+      await suppress(g, "pat@customer.example");
+      const p = await g.read("open_page", { url: "/messages/new" });
+      ok(await g.call("click", { ref: ref(p, "Next page") }));
+      const q = await g.read("open_page", { url: "/messages/new" });
+      denied(await g.call("click", { ref: ref(q, "Add to sequence") }), "suppressed-recipient");
+    });
+
     it(`${mode}: a choice that is not on the list is refused, and a founder's own file is checked against suppression only`, async () => {
       const founder = (text: string): ProjectFile => ({ name: "customers.csv", bytes: new TextEncoder().encode(text), origin: "founder" });
       const utf16 = (text: string) => Uint8Array.from([0xff, 0xfe, ...Array.from(text).flatMap((c) => [c.charCodeAt(0), 0])]);

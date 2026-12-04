@@ -77,6 +77,19 @@ export interface BrowserHost {
   projectFile?: (businessId: string, fileId: string) => Promise<{ name: string; bytes: Uint8Array; origin: "founder" | "team" | "untrusted" } | null>;
 }
 
+// A press that only moves around or shows something; never one whose label also names a change that could send.
+const VIEW_ONLY = /^\s*(search|filter|sort|next|back|previous|prev|expand|collapse|show|hide|view|open|close|cancel|dismiss|preview|select|edit|more|less|clear filters?|reset filters?|done editing|page \d+|\d+)\b/i;
+const MAY_SEND = /\b(add|enroll|start|enable|turn on|activate|create|save|sequence|campaign|workflow|automation|list|audience)\b/i;
+
+/**
+ * Whether a press gets the recipient checks: anything but a read, except a reversible press that only navigates or
+ * shows something (Next, Search, Filter, Close). A page that shows one unsubscribed person still lets the team move around it.
+ */
+export function sendCapable(cls: StepVerdict["class"], label: string): boolean {
+  if (cls === "read") return false;
+  return !(cls === "reversible" && VIEW_ONLY.test(label) && !MAY_SEND.test(label));
+}
+
 /** The key of one step's recipient check: the read it is on, the tool and the exact arguments. */
 const checkKey = (session: BrowserSession, tool: string, args: unknown) => `${session.nonce}:${tool}:${JSON.stringify(args)}`;
 
@@ -217,7 +230,7 @@ function build(site: BrowserSite, mode: "mock" | "live", sessionsOf: () => Brows
       if (r?.capped) throw new AppError("too_many_recipients", "This step reaches more people than can be checked.", 409);
       return r ? [...r.recipients, r.text].join("\n") : "";
     };
-    if (tool === "click" && step.verdict.class !== "read") {
+    if (tool === "click" && sendCapable(step.verdict.class, step.label)) {
       const reach = await driver.reach(session.driverId, index);
       const onPage = listed(reach);
       checks.set(key, { recipients: reach?.recipients ?? [] });
@@ -255,7 +268,7 @@ function build(site: BrowserSite, mode: "mock" | "live", sessionsOf: () => Brows
     const key = checkKey(session, tool, args);
     const checked = session.checked?.get(key);
     session.checked?.delete(key);
-    if (tool === "click" && step.verdict.class !== "read" && !checked && mode === "live") throw new AppError("not_checked", "Not pressed: who this would send to was not checked. Try the step again.", 409);
+    if (tool === "click" && sendCapable(step.verdict.class, step.label) && !checked && mode === "live") throw new AppError("not_checked", "Not pressed: who this would send to was not checked. Try the step again.", 409);
     let file: { name: string; bytes: Uint8Array } | undefined;
     if (tool === "upload_file") {
       if (!host.projectFile) throw new AppError("file_unavailable", "Attaching a file is not available yet: ask the founder to attach it (request_founder).", 404);
