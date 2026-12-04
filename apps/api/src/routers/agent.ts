@@ -85,12 +85,15 @@ function runningGrants(version: Pick<AgentVersion, "version" | "createdByKind" |
  * A training run's or retest's price as the project pays it (WP-09 T9): the list-price Estimate, plus the credit markup
  * unless the project runs on its own key (Anthropic bills the founder then, at cost).
  */
-function trainingPrice(ctx: BusinessContext, tests: number, agentModel: ModelKey, batch = false): number {
-  const { costMinor } = trainingEstimate({ tests, agentModel, batch });
+function trainingPrice(ctx: BusinessContext, tests: number, agentModel: ModelKey, batch = false, freePlan = false): number {
+  const { costMinor } = trainingEstimate({ tests, agentModel, batch, freePlan });
   return ctx.business.modelBilling === "byok" ? costMinor : chargedMinor(costMinor);
 }
 
 const dollars = (minor: number) => `$${(minor / 100).toFixed(2)}`;
+
+/** Try has no half-price check (WP-13 T10): its team runs on GLM-5.3 Flash, which has no batch path. */
+export const TRY_NO_HALF_PRICE = "The half-price check is not available on this plan. Run the check now instead.";
 
 /**
  * Refuses (402) a run the credits cannot finish, before anything is queued: never stop a team mid-task because a
@@ -334,9 +337,11 @@ export const agentRouter = router({
         const agent = await repos.agents.get(tx, ctx.businessId, input.agentId);
         return { agent, skills: await repos.skills.listForAgent(tx, ctx.businessId, agent.id) };
       });
-      const modelKey = input.modelKey ?? agent.modelKey;
+      // Try (WP-13 T10): priced on GLM-5.3 Flash, the model it runs on, and no half-price option (Z.ai has no batch API).
+      const glmOnly = (await ctx.rls((tx) => modelGateFor(tx, ctx.env, ctx.business))).glmOnly;
+      const modelKey: ModelKey = glmOnly ? "glm" : (input.modelKey ?? agent.modelKey);
       const tests = await scopedTestCount(ctx, agent, input.skillKeys);
-      return { tests, skills: input.skillKeys?.length ?? skills.length, modelKey, costMinor: trainingPrice(ctx, tests, modelKey), batchCostMinor: trainingPrice(ctx, tests, modelKey, true), currency: CREDITS_CURRENCY, durationMinutes: Math.max(2, Math.min(5, Math.ceil(tests / 20))), label: "Estimate" as const };
+      return { tests, skills: input.skillKeys?.length ?? skills.length, modelKey, costMinor: trainingPrice(ctx, tests, modelKey, false, glmOnly), batchCostMinor: glmOnly ? null : trainingPrice(ctx, tests, modelKey, true), batchAvailable: !glmOnly, currency: CREDITS_CURRENCY, durationMinutes: Math.max(2, Math.min(5, Math.ceil(tests / 20))), label: "Estimate" as const };
     }),
 
     /**
@@ -350,7 +355,10 @@ export const agentRouter = router({
       await assertAgentsRunning(ctx, "a training run");
       const { trained, draft } = await ctx.rls(async (tx) => ({ trained: await repos.agents.get(tx, ctx.businessId, input.agentId), draft: await repos.agents.getVersion(tx, ctx.businessId, input.versionId) }));
       const batch = input.mode === "batch";
-      await assertTrainingAffordable(ctx, trainingPrice(ctx, await scopedTestCount(ctx, trained, input.skillKeys), draft.modelKey, batch));
+      // Try (WP-13 T10): the run is on GLM-5.3 Flash, and Z.ai has no batch API, so there is no half-price path.
+      const glmOnly = (await ctx.rls((tx) => modelGateFor(tx, ctx.env, ctx.business))).glmOnly;
+      if (batch && glmOnly) throw new ValidationError(TRY_NO_HALF_PRICE);
+      await assertTrainingAffordable(ctx, trainingPrice(ctx, await scopedTestCount(ctx, trained, input.skillKeys), draft.modelKey, batch, glmOnly));
       const run = await ctx.rls(async (tx) => {
         const agent = await repos.agents.get(tx, ctx.businessId, input.agentId);
         if (agent.archivedAt) throw new ValidationError(`${agent.name} has left the team`);

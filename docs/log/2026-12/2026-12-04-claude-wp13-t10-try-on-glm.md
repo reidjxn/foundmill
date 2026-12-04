@@ -2,7 +2,7 @@
 date: 2026-12-04
 branch: claude/wp13-t10-try-on-glm
 title: WP-13 T10, Try runs on GLM-5.3 Flash, and the launch gate runs on Try's routing
-areas: [models, api, composer, gateway, orchestrator, evals, ci, docs]
+areas: [models, api, composer, gateway, orchestrator, web, evals, ci, docs]
 supersedes: [2026-11-17-claude-wp13-free-plan-off-haiku]
 ---
 ## What changed
@@ -35,13 +35,16 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
 
 ## Decisions
 - **No fallback to Anthropic, anywhere.** A live free call with no Z.ai client is refused with a plain sentence instead of being moved. Mock mode keeps working without a key, so `MODEL_MODE=mock` still runs the golden path.
-- **A free batch is refused, not quietly run synchronously.** The training "half-price check" is a batch, and Z.ai has no batch API. A Try founder runs the check now instead.
-  - shortcut: the check's button still shows on Try. Hide it when the training screen next changes.
+- **Try has no half-price training check** (Session 1's ask, the same day). Since D11 (#438), checks default to the half-price batch path, and Z.ai has no batch API. So on Try:
+  - the estimate is priced on GLM-5.3 Flash for both the answer and the grade (`trainingEstimate({ freePlan })`) and says `batchAvailable: false`;
+  - the dialog hides the half-price button and its row, makes "Run now" the primary button, and names GLM-5.3 Flash as the model;
+  - `agent.training.run` refuses `mode: "batch"` on Try before anything starts. Behind that, the models package refuses a live free batch as well (`free_batch`).
 - **Platform gate runs are pinned to a paid plan (`pro`).** Before this change the fixture project was on Try, and Try sessions ran the agents' own Claude models (#314). So the Dec 2 platform pass measured paid routing, and pinning `pro` keeps that measurement unchanged.
 - **The session harness read a case's plan after changing it,** so every case after a free-plan case also ran free. It now reads the plan first. Before this change the mistake did not matter, because free runs used Claude models too. With Try on GLM, it would have put later platform cases on GLM.
 - **Playwright.**
   - `free-plan-models.spec.ts` now expects Haiku to be grayed.
   - `stop-resume.spec.ts` picks GLM, which queues no retest. A Try project can no longer queue one, and the api's unit tests still cover a paid plan's retest that waits for the resume.
+  - `agent-profile.spec.ts` expects one way to run on Try, with GLM-5.3 Flash named. The api's training tests cover a paid plan's half-price button.
 
 ## Not done
 - **The live gate on GLM.** Session 1 dispatches `evals-free-plan.yml` and `evals-agents-e2e.yml` with `plan=try` once the founder adds the repository secret `ZAI_API_KEY` (the eval key).

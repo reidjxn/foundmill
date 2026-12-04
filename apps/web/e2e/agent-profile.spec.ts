@@ -186,11 +186,11 @@ test.describe("agent profile", () => {
     await expect(page.getByTestId("train-dialog")).toBeVisible();
     await expect(page.getByTestId("train-dialog")).toContainText("Estimate");
     await expect(page.getByTestId("train-dialog")).toContainText("half stay hidden");
-    // Two ways to run, each with its price, both labeled Estimate (WP-09 T10).
+    // A new project is on Try, which runs on GLM-5.3 Flash with no half-price path (WP-13 T10): one way to run, priced
+    // on GLM and labeled Estimate. A paid plan's second button is covered by the api's training tests.
     await expect(page.getByTestId("train-confirm")).toHaveText(/^Run now, about \$\d+\.\d{2} \(Estimate\)$/);
-    await expect(page.getByTestId("train-batch")).toHaveText(/^Run within a day at half price, about \$\d+\.\d{2} \(Estimate\)$/);
-    // The dialog opens on its primary button, not on the Estimate chip or a defined word, so one Escape closes it.
-    await expect(page.getByTestId("train-batch")).toBeFocused();
+    await expect(page.getByTestId("train-dialog")).toContainText("GLM-5.3 Flash");
+    await expect(page.getByTestId("train-batch")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("train-dialog")).toBeHidden();
     // The Training panel's footer says the rules in plain words (C5); the notice takes its place after a save.

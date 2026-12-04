@@ -230,6 +230,8 @@ export function TrainingTab({ businessId, profile, refetch }: TabProps) {
   const failedDraft = flow.failed ? (profile.versions.find((v) => v.id === flow.failed?.toVersionId && v.state === "draft") ?? null) : null;
   const retryFailed = failedDraft ? () => run.mutate({ businessId, agentId: agent.id, versionId: failedDraft.id }) : savedVersionId ? () => trainSaved() : undefined;
   const train = (mode: TrainMode) => (trainable ? trainSaved(mode) : void saveAndTrain(undefined, mode));
+  // Try has no half-price check (WP-13 T10): its team runs on GLM-5.3 Flash, which has no batch path, so "Run now" is the one way.
+  const halfPrice = estimateQ.data?.batchAvailable !== false;
   const price = (minor: number | undefined) => (minor === undefined ? "…" : formatMoney({ amountMinor: minor, currency: estimateQ.data?.currency ?? CREDITS_CURRENCY }));
 
   return (
@@ -451,7 +453,7 @@ export function TrainingTab({ businessId, profile, refetch }: TabProps) {
           // the defined word in the note: their cards would open with the dialog, and Esc would close them first.
           onOpenAutoFocus={(e) => {
             e.preventDefault();
-            document.getElementById(TRAINING_DEFAULT_MODE === "batch" ? "train-batch" : "train-confirm")?.focus();
+            document.getElementById(halfPrice && TRAINING_DEFAULT_MODE === "batch" ? "train-batch" : "train-confirm")?.focus();
           }}
         >
           <DialogHeader>
@@ -463,9 +465,9 @@ export function TrainingTab({ businessId, profile, refetch }: TabProps) {
               items={[
                 { label: "Tests", value: estimateQ.data ? `${estimateQ.data.tests} across ${estimateQ.data.skills} skills (half stay hidden)` : "…" },
                 { label: "Cost now", value: estimateQ.data ? <span className="inline-flex items-center gap-1"><ProvenanceChip kind="estimate">{price(estimateQ.data.costMinor)}</ProvenanceChip></span> : "…", numeric: true },
-                { label: "Within a day", value: estimateQ.data ? <span className="inline-flex items-center gap-1"><ProvenanceChip kind="estimate">{price(estimateQ.data.batchCostMinor)}</ProvenanceChip></span> : "…", numeric: true },
+                ...(halfPrice ? [{ label: "Within a day", value: estimateQ.data ? <span className="inline-flex items-center gap-1"><ProvenanceChip kind="estimate">{price(estimateQ.data.batchCostMinor ?? undefined)}</ProvenanceChip></span> : "…", numeric: true }] : []),
                 { label: "Duration now", value: estimateQ.data ? `about ${formatDuration(estimateQ.data.durationMinutes * 60_000)}` : "…", numeric: true },
-                { label: "Model", value: MODEL_LABELS[draftModel] },
+                { label: "Model", value: MODEL_LABELS[estimateQ.data?.modelKey ?? draftModel] },
               ]}
             />
             <p className="mt-2 text-small text-secondary">
@@ -476,10 +478,12 @@ export function TrainingTab({ businessId, profile, refetch }: TabProps) {
             <Button variant="ghost" onClick={() => setTrainOpen(false)}>
               Cancel
             </Button>
-            <Button id="train-batch" variant={TRAINING_DEFAULT_MODE === "batch" ? "primary" : "secondary"} loading={busy} onClick={() => train("batch")} data-testid="train-batch">
-              Run within a day at half price, about {price(estimateQ.data?.batchCostMinor)} (Estimate)
-            </Button>
-            <Button id="train-confirm" variant={TRAINING_DEFAULT_MODE === "now" ? "primary" : "secondary"} icon={Dumbbell} loading={busy} onClick={() => train("now")} data-testid="train-confirm">
+            {halfPrice ? (
+              <Button id="train-batch" variant={TRAINING_DEFAULT_MODE === "batch" ? "primary" : "secondary"} loading={busy} onClick={() => train("batch")} data-testid="train-batch">
+                Run within a day at half price, about {price(estimateQ.data?.batchCostMinor ?? undefined)} (Estimate)
+              </Button>
+            ) : null}
+            <Button id="train-confirm" variant={!halfPrice || TRAINING_DEFAULT_MODE === "now" ? "primary" : "secondary"} icon={Dumbbell} loading={busy} onClick={() => train("now")} data-testid="train-confirm">
               Run now, about {price(estimateQ.data?.costMinor)} (Estimate)
             </Button>
           </DialogFooter>
