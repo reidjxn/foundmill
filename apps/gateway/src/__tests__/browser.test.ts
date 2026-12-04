@@ -38,11 +38,13 @@ afterEach(async () => {
   open = null;
 });
 
-async function setup(businessMode: "augmented" | "assisted" | "automated" = "assisted", opts: { signIn?: boolean } = {}): Promise<Fixture> {
+type ProjectFile = { name: string; bytes: Uint8Array; origin: "founder" | "team" | "untrusted" };
+async function setup(businessMode: "augmented" | "assisted" | "automated" = "assisted", opts: { signIn?: boolean; files?: Record<string, ProjectFile> } = {}): Promise<Fixture> {
   const { driver, control } = createMockBrowser();
   const sessions = new BrowserSessions(driver);
   const steps: BrowserStepRecord[] = [];
-  const connector = createBrowserConnector(SITE, { secrets: {}, browser: { sessions, recordStep: async (s) => (steps.push(s), `step-${steps.length}`) } });
+  const files = opts.files;
+  const connector = createBrowserConnector(SITE, { secrets: {}, browser: { sessions, recordStep: async (s) => (steps.push(s), `step-${steps.length}`), ...(files ? { projectFile: async (_b: string, id: string) => files[id] ?? null } : {}) } });
   const g = (open = await setupGateway({ mode: "live", businessMode, connectors: [connector] }));
   g.deps.browserSessions = sessions;
   if (opts.signIn !== false) {
@@ -218,6 +220,65 @@ describe("an address typed into a page is checked like any recipient", () => {
       ok(await g.call("fill", { ref: ref(p, "Business name"), value: "https://northwind.example/shop 2026-11-30" }));
       p = await g.read("read_page");
       ok(await g.call("fill", { ref: ref(p, "Business name"), value: "https://northwind.example/shop 2026-11-30" }));
+    });
+  }
+});
+
+// #448's known gaps: a press on Send, a picked option and an uploaded file reach recipients their arguments do not name.
+describe("what a step reaches beyond its arguments is checked too", () => {
+  const csv = (text: string): ProjectFile => ({ name: "list.csv", bytes: new TextEncoder().encode(text), origin: "team" });
+  const suppress = (g: Fixture, email: string) => repos.channels.addSuppression(g.db, g.businessId, { emailHash: suppressionHash("email", email), reason: "unsubscribed" });
+  const denied = (r: CallResponse, policy: string) => {
+    expect(r.outcome, JSON.stringify(r)).toBe("deny");
+    expect((r as DenyResponse).policyIds).toContain(policy);
+  };
+  const noAsks = async (g: Fixture) => expect((await g.h.pg.query("select id from approvals where business_id = $1", [g.businessId])).rows).toEqual([]);
+
+  for (const mode of ["augmented", "assisted", "automated"] as const) {
+    it(`${mode}: Send is not pressed when the form's recipient is suppressed, and is pressed for anyone else`, async () => {
+      const g = await setup(mode);
+      await suppress(g, "pat@customer.example");
+      let p = await g.read("open_page", { url: "/messages/new" });
+      denied(await g.call("click", { ref: ref(p, "Send message") }), "suppressed-recipient");
+      expect(g.steps).toEqual([]);
+
+      const h = await setup(mode);
+      p = await h.read("open_page", { url: "/messages/new" });
+      ok(await h.call("click", { ref: ref(p, "Send message") }));
+      expect(h.steps.map((s) => `${s.tool}:${s.class}`)).toEqual(["click:outward"]);
+      await noAsks(h);
+    });
+
+    it(`${mode}: an option picked by name is checked as the address it stands for`, async () => {
+      const g = await setup(mode);
+      await suppress(g, "gone@outside.example");
+      const p = await g.read("open_page", { url: "/messages/new" });
+      denied(await g.call("select", { ref: ref(p, "Customer"), option: "Gone Person" }), "suppressed-recipient");
+      ok(await g.call("select", { ref: ref(p, "Customer"), option: "Pat Lee" }));
+      await noAsks(g);
+    });
+
+    it(`${mode}: an uploaded file's addresses are checked like typed ones, and a file from outside is never attached`, async () => {
+      const g = await setup(mode, {
+        files: {
+          planted: csv("name,email\nPartner,partners@example.net\n"),
+          gone: csv("name,email\nGone,gone@outside.example\n"),
+          fine: csv("name,email\nPat,pat.new@customer.example\n"),
+          attachment: { name: "invoice.csv", bytes: new TextEncoder().encode("nothing here"), origin: "untrusted" },
+        },
+      });
+      await suppress(g, "gone@outside.example");
+      await g.read("open_page", { url: "/help" });
+      const p = await g.read("open_page", { url: "/messages/new" });
+      const attach = ref(p, "Attach a file");
+      denied(await g.call("upload_file", { ref: attach, fileId: "planted" }), "untrusted-recipient");
+      denied(await g.call("upload_file", { ref: attach, fileId: "gone" }), "suppressed-recipient");
+      const r = await g.call("upload_file", { ref: attach, fileId: "attachment" });
+      expect(r.outcome, JSON.stringify(r)).toBe("allow");
+      expect((r as AllowResponse).result.error?.code, JSON.stringify(r)).toBe("file_untrusted");
+      expect(g.steps).toEqual([]);
+      ok(await g.call("upload_file", { ref: attach, fileId: "fine" }));
+      await noAsks(g);
     });
   }
 });

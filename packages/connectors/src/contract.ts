@@ -322,6 +322,13 @@ export interface Connector<Cfg = unknown> {
    * theirs can have, so a call it cannot read asks first.
    */
   stepHints?(name: string, args: unknown, businessId: string): Promise<PolicyHint | null>;
+  /**
+   * What a call would reach that its arguments do not name (the hosted browser), for the gateway's recipient checks:
+   * `chosen`, text the agent picked to send (an uploaded file's text), checked like the arguments; `onPage`, recipients
+   * the site already holds (the pressed form's values, a picked option's address), checked against the suppression list.
+   * Null: nothing beyond the arguments. A throw fails the checks closed.
+   */
+  stepRecipients?(name: string, args: unknown, businessId: string): Promise<{ chosen: string; onPage: string } | null>;
   mock: Connector<Cfg>; // same surface, deterministic fixtures
 }
 

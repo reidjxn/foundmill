@@ -35,6 +35,10 @@ export interface PageElement extends PageField {
   form?: number;
   /** Text around the element (its form or nearest section), for money shown next to a button. */
   near: string;
+  /** A field's current value (never a password, a card or a code), for the recipient checks; never shown to the agent as a fact. */
+  value?: string;
+  /** A select's choices: the label the agent picks by, and the value it stands for (often an address). */
+  options?: { label: string; value: string }[];
 }
 
 export interface PageForm {

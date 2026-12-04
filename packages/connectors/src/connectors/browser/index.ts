@@ -67,8 +67,22 @@ export interface BrowserHost {
    * forbidden or a never site (the check is frozen at connect only until then), else null. `simulated`: the mock side.
    */
   siteAllowed?: (host: string, simulated: boolean) => Promise<string | null>;
-  /** One of the project's own files, for `upload_file`. Absent: uploads are not available. */
-  projectFile?: (businessId: string, fileId: string) => Promise<{ name: string; bytes: Uint8Array } | null>;
+  /**
+   * One of the project's own files, for `upload_file`, with where it came from: the founder uploaded it, the team made it,
+   * or it came from untrusted content (an email attachment, a page download), which is never attached. Absent: uploads
+   * are not available.
+   */
+  projectFile?: (businessId: string, fileId: string) => Promise<{ name: string; bytes: Uint8Array; origin: "founder" | "team" | "untrusted" } | null>;
+}
+
+/** A file's text when it is text (a CSV, a list, a document), at most 200,000 characters; "" for anything binary. */
+function fileText(bytes: Uint8Array): string {
+  try {
+    // `stream`: a character cut at the 1 MB mark is held back, not taken for binary.
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, 1_000_000), { stream: true }).slice(0, 200_000);
+  } catch {
+    return "";
+  }
 }
 
 const NOT_CONNECTED = "connect it in Settings › Integrations by signing in yourself";
@@ -171,6 +185,33 @@ function build(site: BrowserSite, mode: "mock" | "live", sessionsOf: () => Brows
     return { session, index: found.index, label: found.element.label, verdict: classifyStep({ action, element: found.element, form: found.form, pageUrl: session.snap.url, site }) };
   };
 
+  /**
+   * What a write reaches beyond its arguments (`Connector.stepRecipients`): a press that may send carries the values and
+   * text of its form; a picked option, the address it stands for; an upload, the file's text. Unreadable: null, and
+   * the call fails on its stale ref anyway.
+   */
+  const recipientsOf = async (businessId: string, tool: string, args: unknown): Promise<{ chosen: string; onPage: string } | null> => {
+    const step = stepOf(businessId, tool, args);
+    if (!step) return null;
+    const snap = step.session.snap!;
+    const element = snap.elements[step.index]!;
+    if (tool === "click" && (step.verdict.class === "outward" || step.verdict.class === "unknown")) {
+      // The fields the press would send: its form's, or every field on the page when it sits in none.
+      const fields = snap.elements.filter((e) => e.value !== undefined && (element.form === undefined || e.form === element.form));
+      return { chosen: "", onPage: [element.near, ...fields.map((e) => e.value)].join("\n") };
+    }
+    if (tool === "select") {
+      const picked = String((args as { option?: unknown }).option ?? "");
+      const option = element.options?.find((o) => o.label === picked || o.value === picked);
+      return { chosen: "", onPage: option ? `${option.label}\n${option.value}` : "" };
+    }
+    if (tool === "upload_file" && host.projectFile) {
+      const found = await host.projectFile(businessId, String((args as { fileId?: unknown }).fileId ?? ""));
+      return { chosen: found ? fileText(found.bytes) : "", onPage: "" };
+    }
+    return null;
+  };
+
   const record = async (ctx: Pick<ToolContext, "businessId" | "agentId" | "sessionId">, session: BrowserSession, tool: string, label: string, verdict: StepVerdict): Promise<string | null> => {
     if (!host.recordStep) return null;
     const screenshot = await sessionsOf().driver.screenshot(session.driverId).catch(() => null);
@@ -193,7 +234,8 @@ function build(site: BrowserSite, mode: "mock" | "live", sessionsOf: () => Brows
     if (tool === "upload_file") {
       const found = host.projectFile ? await host.projectFile(ctx.businessId, args.fileId ?? "") : null;
       if (!found) throw new AppError("file_unavailable", host.projectFile ? "That file is not one of this project's files." : "Attaching a file is not available yet: ask the founder to attach it (request_founder).", 404);
-      file = found;
+      if (found.origin === "untrusted") throw new AppError("file_untrusted", "Not attached: that file came from outside the project (an email or a page). Ask the founder to attach it (request_founder).", 403);
+      file = { name: found.name, bytes: found.bytes };
     }
     const before = session.snap!.url;
     await record(ctx, session, tool, step.label, step.verdict);
@@ -291,6 +333,9 @@ function build(site: BrowserSite, mode: "mock" | "live", sessionsOf: () => Brows
       const step = stepOf(businessId, name, args);
       // No session, or a ref from an older read: the tool's own hints stand, so the call asks first.
       return step ? hintsForClass(step.verdict.class) : null;
+    },
+    async stepRecipients(name, args, businessId) {
+      return recipientsOf(businessId, name, args);
     },
   });
 
@@ -417,6 +462,10 @@ export function createWebSlotConnector(slot: number, options: LiveConnectorOptio
     stepHints: async (name, args, businessId) => {
       const running = sessionsOf()?.get(businessId, siteKey)?.site;
       return running ? ((await pick(forSite(running)).stepHints?.(name, args, businessId)) ?? null) : null;
+    },
+    stepRecipients: async (name, args, businessId) => {
+      const running = sessionsOf()?.get(businessId, siteKey)?.site;
+      return running ? ((await pick(forSite(running)).stepRecipients?.(name, args, businessId)) ?? null) : null;
     },
     connect: async (businessId, input) => {
       const site = siteOf(input);

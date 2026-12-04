@@ -28,6 +28,14 @@ export function readPage({ max, stamp }: { max: number; stamp: string }): Omit<R
     const input = el as HTMLInputElement;
     return { type: (input.type || el.tagName).toLowerCase(), name: text(input.name || input.id, 80), autocomplete: text(el.getAttribute("autocomplete"), 40), label: labelOf(el) };
   };
+  // A field's current value, or "" for anything else and for a password, a file, a card or a code.
+  const valueOf = (el: Element): string => {
+    if (!/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return "";
+    const input = el as HTMLInputElement;
+    const f = fieldOf(el);
+    if (f.type === "password" || f.type === "file" || SECRET.test(`${f.name} ${f.autocomplete} ${f.label}`)) return "";
+    return f.type === "checkbox" || f.type === "radio" ? (input.checked ? "on" : "off") : el.tagName === "SELECT" ? ((el as unknown as HTMLSelectElement).selectedOptions[0]?.text ?? "") : input.value;
+  };
   const forms = Array.from(document.forms);
   const controls = Array.from(document.querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea, [role=button], [role=link], [role=checkbox], [role=switch], [contenteditable=true]")).filter(visible).slice(0, max);
   const elements = controls.map((el, i) => {
@@ -39,16 +47,15 @@ export function readPage({ max, stamp }: { max: number; stamp: string }): Omit<R
     const role = tag === "A" || aria === "link" ? "link" : tag === "SELECT" ? "select" : type === "checkbox" || aria === "checkbox" || aria === "switch" ? "checkbox" : type === "radio" ? "radio" : type === "file" ? "file" : tag === "BUTTON" || aria === "button" || /^(submit|button|reset|image)$/.test(type) ? "button" : tag === "INPUT" || tag === "TEXTAREA" || el.getAttribute("contenteditable") === "true" ? "textbox" : "other";
     const form = input.form ? forms.indexOf(input.form) : -1;
     const around = el.closest("form, section, article, dialog, [role=dialog], main") ?? el.parentElement;
-    return { ...fieldOf(el), role, near: text((around as HTMLElement | null)?.innerText, 400), ...(tag === "A" ? { href: (el as HTMLAnchorElement).href } : {}), ...(form >= 0 ? { form } : {}) };
+    const value = valueOf(el);
+    const options = tag === "SELECT" ? Array.from((el as unknown as HTMLSelectElement).options).slice(0, 100).map((o) => ({ label: text(o.text, 120), value: text(o.value, 200) })) : [];
+    return { ...fieldOf(el), role, near: text((around as HTMLElement | null)?.innerText, 400), ...(tag === "A" ? { href: (el as HTMLAnchorElement).href } : {}), ...(form >= 0 ? { form } : {}), ...(value ? { value: text(value, 200) } : {}), ...(options.length ? { options } : {}) };
   });
   const values = controls
-    .filter((el) => /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))
     .map((el) => {
-      const input = el as HTMLInputElement;
-      const f = fieldOf(el);
-      if (f.type === "password" || f.type === "file" || SECRET.test(`${f.name} ${f.autocomplete} ${f.label}`)) return "";
-      const value = f.type === "checkbox" || f.type === "radio" ? (input.checked ? "on" : "off") : el.tagName === "SELECT" ? ((el as unknown as HTMLSelectElement).selectedOptions[0]?.text ?? "") : input.value;
-      return f.label && value ? `${f.label}: ${text(value, 200)}` : "";
+      const value = valueOf(el);
+      const label = fieldOf(el).label;
+      return label && value ? `${label}: ${text(value, 200)}` : "";
     })
     .filter(Boolean);
   const body = document.body?.innerText ?? "";
