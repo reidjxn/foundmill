@@ -491,6 +491,21 @@ export const channelsRepo = {
     return rows.length > 0;
   },
 
+  /** True when any of these email or phone hashes is suppressed for this business or platform-wide: one query for many. */
+  async anySuppressed(db: Executor, businessId: string, hashes: { emailHashes: readonly string[]; phoneHashes: readonly string[] }): Promise<boolean> {
+    const checks = [
+      hashes.emailHashes.length ? inArray(suppressionList.emailHash, [...hashes.emailHashes]) : undefined,
+      hashes.phoneHashes.length ? inArray(suppressionList.phoneHash, [...hashes.phoneHashes]) : undefined,
+    ].filter((c): c is NonNullable<typeof c> => c !== undefined);
+    if (checks.length === 0) return false;
+    const rows = await db
+      .select({ id: suppressionList.id })
+      .from(suppressionList)
+      .where(and(or(eq(suppressionList.businessId, businessId), eq(suppressionList.scope, "platform")), or(...checks)))
+      .limit(1);
+    return rows.length > 0;
+  },
+
   /**
    * Whether an address hash carries a hard suppression (a bounce or a spam report, `HARD_SUPPRESSION_REASONS`), platform
    * wide or for this business. The founder notices (security review P2-3) stop only for this: an unsubscribe from a

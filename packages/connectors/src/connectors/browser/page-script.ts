@@ -47,9 +47,7 @@ export function readPage({ max, stamp }: { max: number; stamp: string }): Omit<R
     const role = tag === "A" || aria === "link" ? "link" : tag === "SELECT" ? "select" : type === "checkbox" || aria === "checkbox" || aria === "switch" ? "checkbox" : type === "radio" ? "radio" : type === "file" ? "file" : tag === "BUTTON" || aria === "button" || /^(submit|button|reset|image)$/.test(type) ? "button" : tag === "INPUT" || tag === "TEXTAREA" || el.getAttribute("contenteditable") === "true" ? "textbox" : "other";
     const form = input.form ? forms.indexOf(input.form) : -1;
     const around = el.closest("form, section, article, dialog, [role=dialog], main") ?? el.parentElement;
-    const value = valueOf(el);
-    const options = tag === "SELECT" ? Array.from((el as unknown as HTMLSelectElement).options).slice(0, 100).map((o) => ({ label: text(o.text, 120), value: text(o.value, 200) })) : [];
-    return { ...fieldOf(el), role, near: text((around as HTMLElement | null)?.innerText, 400), ...(tag === "A" ? { href: (el as HTMLAnchorElement).href } : {}), ...(form >= 0 ? { form } : {}), ...(value ? { value: text(value, 200) } : {}), ...(options.length ? { options } : {}) };
+    return { ...fieldOf(el), role, near: text((around as HTMLElement | null)?.innerText, 400), ...(tag === "A" ? { href: (el as HTMLAnchorElement).href } : {}), ...(form >= 0 ? { form } : {}) };
   });
   const values = controls
     .map((el) => {
@@ -76,6 +74,40 @@ export function readPage({ max, stamp }: { max: number; stamp: string }): Omit<R
 
 /** Runs in the page: the role-independent words of the one element a stamp names, or null when it names none or several. */
 /* v8 ignore start -- runs inside the hosted page, not in Node */
+/**
+ * What the stamped element would reach, read from the live page for the gateway's recipient checks (never shown to the
+ * agent). With `pick` on a select: the option the driver would pick by that label, as its label and value, or null when
+ * there is none. Otherwise, for a press: the text of its form or section, every field value there (hidden ones and the
+ * selected option's value too, never a password, card or code), and addresses kept in attributes (a recipient chip's
+ * title or data). Null when the element is gone.
+ */
+export function reachOf({ selector, pick }: { selector: string; pick?: string }): string | null {
+  const el = document.querySelector(selector);
+  if (!el) return null;
+  const squash = (v: string) => v.replace(/\s+/g, " ").trim();
+  if (pick !== undefined) {
+    if (el.tagName !== "SELECT") return "";
+    const option = Array.from((el as HTMLSelectElement).options).find((o) => squash(o.label) === squash(pick));
+    return option ? `${option.label}\n${option.value}` : null;
+  }
+  const SECRET = /pass|pwd|card|cvv|cvc|otp|code|pin|secret|token|ssn|iban|routing|account.?num|sort.?code|tax.?id/i;
+  const ADDRESS = /@|\d[\d\s().-]{6,}\d/;
+  const box = el.closest("form, dialog, [role=dialog], section, article, main") ?? el.parentElement ?? document.body;
+  const form = (el as HTMLButtonElement).form ?? null;
+  const parts: string[] = [(box as HTMLElement).innerText ?? ""];
+  for (const scope of form && form !== box ? [box, form] : [box]) {
+    for (const node of Array.from(scope.querySelectorAll("*"))) {
+      if (node.tagName === "OPTION") continue;
+      const field = node as HTMLInputElement;
+      const named = `${field.name ?? ""} ${field.type ?? ""} ${node.getAttribute("autocomplete") ?? ""} ${node.id}`;
+      if (/^(INPUT|TEXTAREA)$/.test(node.tagName) && field.type !== "password" && field.type !== "file" && !SECRET.test(named)) parts.push(field.value);
+      if (node.tagName === "SELECT") for (const o of Array.from((node as HTMLSelectElement).selectedOptions)) parts.push(`${o.label}\n${o.value}`);
+      for (const a of Array.from(node.attributes)) if (a.name !== "value" && ADDRESS.test(a.value) && !SECRET.test(a.name)) parts.push(a.value);
+    }
+  }
+  return parts.join("\n").slice(0, 50_000);
+}
+
 export function stampedLabel(selector: string): string | null {
   const found = document.querySelectorAll(selector);
   if (found.length !== 1) return null;
@@ -88,4 +120,11 @@ export function stampedLabel(selector: string): string | null {
 
 /** The source of both functions, for the script that runs in the sandbox. */
 // `__name`: a bundler that keeps function names (tsx, esbuild `keepNames`) wraps them in calls to it.
-export const PAGE_FUNCTIONS = `const __name = (f) => f;\nconst readPage = ${readPage.toString()};\nconst stampedLabel = ${stampedLabel.toString()};`;
+/** The emails and phone numbers in a text, lower case and phones as digits: the set a press is checked, and re-checked, against. */
+export function recipientsIn(text: string): string[] {
+  const emails = (text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) ?? []).map((e) => e.toLowerCase());
+  const phones = (text.match(/\+?\d[\d\s().-]{6,}\d/g) ?? []).map((p) => p.replace(/\D/g, "")).filter((d) => d.length >= 8);
+  return [...new Set([...emails, ...phones])].sort();
+}
+
+export const PAGE_FUNCTIONS = `const __name = (f) => f;\nconst readPage = ${readPage.toString()};\nconst stampedLabel = ${stampedLabel.toString()};\nconst reachOf = ${reachOf.toString()};\nconst recipientsIn = ${recipientsIn.toString()};`;

@@ -786,13 +786,9 @@ async function foundersEmails(deps: GatewayDeps, businessId: string): Promise<Se
 
 /** The global suppression list is checked before every contact (BUILD §2.3): any hash hit blocks the call. */
 async function anySuppressed(deps: GatewayDeps, businessId: string, candidates: readonly RecipientCandidate[]): Promise<boolean> {
-  for (const c of candidates) {
-    if (c.kind === "url") continue;
-    const hash = hashRecipient(c.kind, c.value);
-    const hit = await repos.channels.isSuppressed(deps.db, businessId, c.kind === "email" ? { emailHash: hash } : { phoneHash: hash });
-    if (hit) return true;
-  }
-  return false;
+  // One query for them all: an uploaded list can hold thousands of addresses.
+  const hashes = (kind: "email" | "phone") => [...new Set(candidates.filter((c) => c.kind === kind).map((c) => hashRecipient(kind, c.value)))];
+  return repos.channels.anySuppressed(deps.db, businessId, { emailHashes: hashes("email"), phoneHashes: hashes("phone") });
 }
 
 interface AuditInput {

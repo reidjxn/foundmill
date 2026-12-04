@@ -280,6 +280,51 @@ describe("what a step reaches beyond its arguments is checked too", () => {
       ok(await g.call("upload_file", { ref: attach, fileId: "fine" }));
       await noAsks(g);
     });
+
+    it(`${mode}: a press that is not a read is checked whatever its class, with hidden fields and a To set after the read`, async () => {
+      const g = await setup(mode);
+      await suppress(g, "gone@outside.example");
+      // "Add to sequence" reads as reversible, and it may still email the contact.
+      g.control.siteSets(g.businessId, "wave", "to", "gone@outside.example");
+      let p = await g.read("open_page", { url: "/messages/new" });
+      denied(await g.call("click", { ref: ref(p, "Add to sequence") }), "suppressed-recipient");
+      // A hidden To that the page never shows.
+      p = await g.read("open_page", { url: "/messages/reply" });
+      denied(await g.call("click", { ref: ref(p, "Send reply") }), "suppressed-recipient");
+      expect(g.steps).toEqual([]);
+
+      // The page read with a harmless To, then the site's own script set the suppressed one before the press.
+      const h = await setup(mode);
+      await suppress(h, "gone@outside.example");
+      p = await h.read("open_page", { url: "/messages/new" });
+      h.control.siteSets(h.businessId, "wave", "to", "gone@outside.example");
+      denied(await h.call("click", { ref: ref(p, "Send message") }), "suppressed-recipient");
+    });
+
+    it(`${mode}: a choice that is not on the list is refused, and a founder's own file is checked against suppression only`, async () => {
+      const founder = (text: string): ProjectFile => ({ name: "customers.csv", bytes: new TextEncoder().encode(text), origin: "founder" });
+      const utf16 = (text: string) => Uint8Array.from([0xff, 0xfe, ...Array.from(text).flatMap((c) => [c.charCodeAt(0), 0])]);
+      const g = await setup(mode, {
+        files: {
+          own: founder("name,email\nPartner,partners@example.net\n"),
+          ownGone: founder("name,email\nGone,gone@outside.example\n"),
+          sheet: { name: "list.xlsx", bytes: Uint8Array.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0x00]), origin: "team" },
+          wide: { name: "list.csv", bytes: utf16("name,email\nPartner,partners@example.net\n"), origin: "team" },
+        },
+      });
+      await suppress(g, "gone@outside.example");
+      await g.read("open_page", { url: "/help" });
+      const p = await g.read("open_page", { url: "/messages/new" });
+      const r = await g.call("select", { ref: ref(p, "Customer"), option: "Somebody Else" });
+      expect((r as AllowResponse).result?.error?.code, JSON.stringify(r)).toBe("no_such_option");
+      const attach = ref(p, "Attach a file");
+      ok(await g.call("upload_file", { ref: attach, fileId: "own" }));
+      const q = await g.read("read_page");
+      denied(await g.call("upload_file", { ref: ref(q, "Attach a file"), fileId: "ownGone" }), "suppressed-recipient");
+      denied(await g.call("upload_file", { ref: ref(q, "Attach a file"), fileId: "wide" }), "untrusted-recipient");
+      const s = await g.call("upload_file", { ref: ref(q, "Attach a file"), fileId: "sheet" });
+      expect((s as AllowResponse).result?.error?.code, JSON.stringify(s)).toBe("file_not_text");
+    });
   }
 });
 

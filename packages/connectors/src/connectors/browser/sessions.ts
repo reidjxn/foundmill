@@ -38,7 +38,14 @@ export interface BrowserDriver {
    * element as it was read: a driver on a live page refuses (409) when the element there now is not the same one, so
    * what is pressed is what was classified.
    */
-  act(id: string, step: { action: StepAction; index: number; expect: { role: string; label: string }; value?: string; file?: { name: string; bytes: Uint8Array } }): Promise<string>;
+  act(id: string, step: { action: StepAction; index: number; expect: { role: string; label: string; recipients?: string[] }; value?: string; file?: { name: string; bytes: Uint8Array } }): Promise<string>;
+  /**
+   * What the element at `index` would reach, read from the live page (`reachOf` in page-script.ts): with `pick`, the
+   * option a select would take by that label ("" for a control that is not a select, null when there is none); else
+   * its form's text, values and addresses. Null when the element is gone. A driver refuses an act whose
+   * `expect.recipients` no longer covers the recipients it reads there (409), so what was checked is what is pressed.
+   */
+  reach(id: string, index: number, pick?: string): Promise<string | null>;
   screenshot(id: string): Promise<Uint8Array | null>;
   /** The saved sign-in a founder's own session ends with, to be sealed; absent when the provider keeps it (`contextId`). */
   exportState?(id: string): Promise<string>;
@@ -69,6 +76,8 @@ export interface BrowserSession {
   billedAt: number;
   /** Cost not yet booked, in fractions of a minor unit. */
   carry: number;
+  /** What the newest recipient check read for a step (`Connector.stepRecipients`): the press's recipients, the file it read. */
+  checked?: { index: number; recipients?: string[]; file?: { fileId: string; name: string; bytes: Uint8Array; origin: "founder" | "team" | "untrusted" } };
 }
 
 /** What the founder's screens are told about a session. Never the provider's ids. */

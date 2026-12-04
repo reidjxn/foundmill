@@ -27,6 +27,8 @@ export * from "./sessions";
 export * from "./tools";
 export { createMockBrowser, mockBrowserControl, MOCK_BROWSER_SESSIONS, RECORDED_PAGES, type MockBrowserControl } from "./mock";
 export { PAGE_FUNCTIONS } from "./page-script";
+import { recipientsIn } from "./page-script";
+export { recipientsIn };
 
 /** One step of a session as it is recorded for the founder: what was pressed, in words, how it was classified, and the page before it. */
 export interface BrowserStepRecord {
@@ -75,13 +77,18 @@ export interface BrowserHost {
   projectFile?: (businessId: string, fileId: string) => Promise<{ name: string; bytes: Uint8Array; origin: "founder" | "team" | "untrusted" } | null>;
 }
 
-/** A file's text when it is text (a CSV, a list, a document), at most 200,000 characters; "" for anything binary. */
-function fileText(bytes: Uint8Array): string {
+/**
+ * A file's whole text when it is plain text (a CSV, a list, a note; UTF-8, or UTF-16 with its mark), else null: a file
+ * the recipient checks cannot read in full (a spreadsheet, a PDF, an image, over 2 MB) is never attached.
+ */
+export function fileText(bytes: Uint8Array): string | null {
+  if (bytes.length > 2_000_000) return null;
+  const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : null;
   try {
-    // `stream`: a character cut at the 1 MB mark is held back, not taken for binary.
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, 1_000_000), { stream: true }).slice(0, 200_000);
+    const text = new TextDecoder(utf16 ?? "utf-8", { fatal: true }).decode(bytes);
+    return text.includes("\u0000") ? null : text;
   } catch {
-    return "";
+    return null;
   }
 }
 
@@ -186,28 +193,29 @@ function build(site: BrowserSite, mode: "mock" | "live", sessionsOf: () => Brows
   };
 
   /**
-   * What a write reaches beyond its arguments (`Connector.stepRecipients`): a press that may send carries the values and
-   * text of its form; a picked option, the address it stands for; an upload, the file's text. Unreadable: null, and
-   * the call fails on its stale ref anyway.
+   * What a write reaches beyond its arguments (`Connector.stepRecipients`), read from the live page: a press (anything
+   * but a read) carries its form's text, values and addresses; a picked option, the address it stands for; an upload,
+   * the file's text. What it read is kept on the session, so the press is re-checked against it and the upload attaches
+   * exactly the bytes that were checked. A file the founder uploaded is their own list: its addresses get the
+   * suppression check only. Unreadable: null, and the call fails on its stale ref anyway.
    */
   const recipientsOf = async (businessId: string, tool: string, args: unknown): Promise<{ chosen: string; onPage: string } | null> => {
     const step = stepOf(businessId, tool, args);
     if (!step) return null;
-    const snap = step.session.snap!;
-    const element = snap.elements[step.index]!;
-    if (tool === "click" && (step.verdict.class === "outward" || step.verdict.class === "unknown")) {
-      // The fields the press would send: its form's, or every field on the page when it sits in none.
-      const fields = snap.elements.filter((e) => e.value !== undefined && (element.form === undefined || e.form === element.form));
-      return { chosen: "", onPage: [element.near, ...fields.map((e) => e.value)].join("\n") };
+    const { session, index } = step;
+    const driver = sessionsOf().driver;
+    if (tool === "click" && step.verdict.class !== "read") {
+      const text = (await driver.reach(session.driverId, index)) ?? "";
+      session.checked = { index, recipients: recipientsIn(text) };
+      return { chosen: "", onPage: text };
     }
-    if (tool === "select") {
-      const picked = String((args as { option?: unknown }).option ?? "");
-      const option = element.options?.find((o) => o.label === picked || o.value === picked);
-      return { chosen: "", onPage: option ? `${option.label}\n${option.value}` : "" };
-    }
+    if (tool === "select") return { chosen: "", onPage: (await driver.reach(session.driverId, index, String((args as { option?: unknown }).option ?? ""))) ?? "" };
     if (tool === "upload_file" && host.projectFile) {
-      const found = await host.projectFile(businessId, String((args as { fileId?: unknown }).fileId ?? ""));
-      return { chosen: found ? fileText(found.bytes) : "", onPage: "" };
+      const fileId = String((args as { fileId?: unknown }).fileId ?? "");
+      const found = await host.projectFile(businessId, fileId);
+      session.checked = found ? { index, file: { fileId, ...found } } : { index };
+      const text = found ? (fileText(found.bytes) ?? "") : "";
+      return found?.origin === "founder" ? { chosen: "", onPage: text } : { chosen: text, onPage: "" };
     }
     return null;
   };
@@ -230,17 +238,24 @@ function build(site: BrowserSite, mode: "mock" | "live", sessionsOf: () => Brows
       const off = leftSite(element.href);
       if (off) throw off;
     }
+    const checked = session.checked?.index === step.index ? session.checked : undefined;
     let file: { name: string; bytes: Uint8Array } | undefined;
     if (tool === "upload_file") {
-      const found = host.projectFile ? await host.projectFile(ctx.businessId, args.fileId ?? "") : null;
-      if (!found) throw new AppError("file_unavailable", host.projectFile ? "That file is not one of this project's files." : "Attaching a file is not available yet: ask the founder to attach it (request_founder).", 404);
+      if (!host.projectFile) throw new AppError("file_unavailable", "Attaching a file is not available yet: ask the founder to attach it (request_founder).", 404);
+      // Exactly the bytes the gateway's recipient check read, never a second fetch that could differ.
+      const found = checked?.file?.fileId === args.fileId ? checked?.file : undefined;
+      if (!found) throw new AppError("file_unavailable", "That file is not one of this project's files.", 404);
       if (found.origin === "untrusted") throw new AppError("file_untrusted", "Not attached: that file came from outside the project (an email or a page). Ask the founder to attach it (request_founder).", 403);
+      if (fileText(found.bytes) === null) throw new AppError("file_not_text", "Not attached: only a plain text file (a CSV or a list, up to 2 MB) can be attached, so the addresses in it can be checked. Ask the founder to attach other files (request_founder).", 422);
       file = { name: found.name, bytes: found.bytes };
+    }
+    if (tool === "select" && element.role === "select" && (await sessionsOf().driver.reach(session.driverId, step.index, args.option ?? "")) === null) {
+      throw new AppError("no_such_option", `"${String(args.option ?? "").slice(0, 80)}" is not one of the choices. Call read_page and pick a choice by its label.`, 409);
     }
     const before = session.snap!.url;
     await record(ctx, session, tool, step.label, step.verdict);
     const value = tool === "fill" ? args.value : tool === "select" ? args.option : undefined;
-    const url = await sessionsOf().driver.act(session.driverId, { action: tool, index: step.index, expect: { role: element.role, label: element.label }, ...(value !== undefined ? { value } : {}), ...(file ? { file } : {}) });
+    const url = await sessionsOf().driver.act(session.driverId, { action: tool, index: step.index, expect: { role: element.role, label: element.label, ...(tool === "click" && checked?.recipients ? { recipients: checked.recipients } : {}) }, ...(value !== undefined ? { value } : {}), ...(file ? { file } : {}) });
     session.steps += 1;
     // What the agent read is no longer the page: the next step needs a new read.
     session.snap = null;
