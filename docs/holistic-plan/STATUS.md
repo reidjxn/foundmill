@@ -1,6 +1,6 @@
 # Status of the holistic plan
 
-One row per task of docs/holistic-plan/WP-*.md, rebuilt on Nov 19, 2026 and updated on Nov 20 from the truth: the merged pull requests on main (to #343), the open pull requests, the package files' own ticks, and the docs/log entries. Update a row when its pull request opens and when it merges. Only Session 1 of docs/holistic-plan/LAUNCH_EVALUATION.md edits this file; every other session tells it, or the founder, what changed. An agent that takes over this work reads this file first.
+One row per task of docs/holistic-plan/WP-*.md, rebuilt on Nov 19, 2026 and rebuilt again on Dec 4, 2026 from the truth: the merged pull requests on main (to #458), the open pull requests, the package files' own ticks, and the docs/log entries (to Dec 2). Update a row when its pull request opens and when it merges. Only Session 1 of docs/holistic-plan/LAUNCH_EVALUATION.md edits this file; every other session tells it, or the founder, what changed. An agent that takes over this work reads this file first.
 
 States: **merged (#n)**, **pull request open (#n)**, **partly merged** (the Waits column says which part), **waiting** (on a founder decision, a setup step or another task), **superseded**, **not started** (no merged or open pull request, log entry or tick names it), **unknown** (the sources do not say; listed at the end). **Built, not pushed** is used only where a session reported it; a branch no one reported shows as not started. Setup steps (WP-00 S1 to S17) are done by a Desktop session or the founder, so their states come from the package file, the log and the coordinating session; nothing here was checked against production.
 
@@ -21,32 +21,52 @@ Recorded in docs/log/2026-11/ (find them with `node scripts/decisions-index.mjs 
 - **The behavior brief** (Nov 17, `wp14-behavior-brief`): created WP-14, with the founder's answers of the same afternoon. The entry plan is **Try**: free today, $5 a month from the day sign-up opens; plans are Try, Founder, Studio, Partner; the Founder price is tested at **$15 and $25**; "plans differ by agent work only" is dropped (FOUNDMILL.md changed); **a founder can always bring their own Anthropic key, on every plan**; Commit's defaults are a 5.00 spend cap and Autopilot off; time and where you live are known before take charge; the waitlist opens in batches with a places count, three named invitations with no reward, and an indexable waitlist page; "built for a big screen" is allowed copy. Amends WP-09 T13, T14 and T16, WP-13 T7 and T11, WP-10 T9 and T12, WP-02 T10, WP-03 T2, T6 and T10, WP-04 T1 and T2, and the network session's invitations. In the evening: people invited while sign-up is invite-only never pay the Founder fee (replaces #274's answer 4); plans limit companies, not people (Try 1, Founder up to 5, Studio any number, deleted ones not counted); Founder carries $10.00 and Studio $50.00 of budget and both reach Opus and Sonnet without a credit pack. On Try a credit pack of $20 or more still adds credits and unlocks Opus and Sonnet (#274 stands). Four never-list lines are in FOUNDMILL.md. Nothing is open with the founder.
 - **Nov 18 and 19**: ponytail and caveman are required on every code change (`2026-11-18-claude-ponytail-caveman-skills`; #310, #311). The plan goes first for every model call and canceling is one press (`wp09-plan-first`, #325). A payment from a provider's test mode is never a real outcome (#328). CLAUDE.md was renamed FOUNDMILL.md, with SaaS tools through the vendor's MCP server (Gmail stays on its API) and CLI-Anything in the sandbox; the plan is docs/holistic-plan/LAUNCH_EVALUATION.md (#331, `foundmill-md-mcp-cli-hub`).
 - **Nov 19 evening to late** (LAUNCH_EVALUATION.md section 4): the streak shows only the days opened; the first session is eight screens; `PAID_ENTRY` stays its own switch; MCP sign-in apps approved for Notion, Shopify and HubSpot; WP-11 T3, T8, T10 and WP-06 T11 have the go-ahead; sending stays on SendGrid and receiving in Foundmill; Resting's numbers are approved (factor 1.5, 50 cents past an empty balance); one budget per owner and project limits per plan are enforced; **the phone app is paused** until after the public launch.
-- **WP-08 D1 to D6** (Nov 16) are recorded in pull request #244, which is open, so they are not on main yet.
+- **WP-08 D1 to D6** (Nov 16) are recorded in #244, merged.
+- **Nov 23 to 24**: steps run without per-step approval in every mode (#382); outside contact runs from the first message (#386); Buffer, HubSpot and SendGrid posts and campaigns run without approval in assisted and automated mode (#400); the founder solves CAPTCHAs in the live view, and no agent solves one (#410). FOUNDMILL.md records each.
+- **The launch gate** (Nov 24): "100% of our agents have to work end to end for our users when we launch, otherwise we're not launching." **Golden counts as 2 of 3 per case** (Dec 1, `golden-two-of-three`): on one commit, golden runs 3 times live and every case passes in at least 2; Source Watcher passes every case in all 3; the agent gate stays strict.
+- **Build it with Lovable** (Nov 25, FOUNDMILL.md; #436, #447): once the plan is drafted, the Chief of Staff recommends building it ourselves or with Lovable; choosing Lovable takes the app off the engineering agents' roadmap, and one press gives it back.
+- **Skins** (Nov 30, #453): Settings › Preferences › Skins, Classic and Pastel.
 
 ## Production changes since Nov 15
 
 All by the coordinating session on the founder's word (reported by that session, not checked here): `domains` (Nov 16) and `web` (Nov 17) added to `LIVE_CONNECTORS` on the gateway, api and orchestrator; `OPERATOR_USER_IDS` set on the api to the founder's one account (Nov 17); the `sites` service and its domain (WP-00 S9, above); `LIVE_MODE` is 1 on the api and stays so (founder, Nov 17).
 
-## Open pull requests and branches (Nov 24)
+## Pull requests (Dec 4)
 
 | Pull request | What | State |
 | --- | --- | --- |
-| #303 | WP-14 T9: share a Customer Update as a card | open, Session 5 |
-| #372 | WP-08 T8: page tools for the SEO and GEO agents | open |
+| #459 | Scheduled live evals and the nightly check never block a Railway deploy (the Dec 3 incident) | open, draft, Ops S33 |
 
-Merged Nov 23 to 24: #368 (Part C, below), #374, #375 (launch loose ends: search snippets from citations, `public_profiles` for the service only), #376, #377 (WP-06 T13), #378 (WP-06 T10, T11), #381 (WP-05 T0), #382 (steps run without per-step approval), #384 (Google verified scopes), #385 (team calls always end), #386 (outside contact runs from the first message), #387 and #388, #389 to #391 (golden-suite fixes; WP-05 T19 and T20), and the hosted-browser route for the tool scout (Part D, D3 and D4). #380 (this file).
+#303, #372, #377 and #378, open in the Nov 24 rebuild, are merged (#377 and #303 on Nov 23 and 24, #372 and #378 on Nov 24).
 
-#368, reported by the tool-scout session (Nov 23): `lightbringer_mcp`, a remote MCP server built from Lightbringer's real tool list (51 tools) with a policy per tool; its MCP has no file or pay tool, so the founder's one press is `request_patent_preparation`, and the founder merged it as it is. Founder-executed tools: the `founderExecuted` and `askAlways` hints, `POST /v1/founder-actions/execute` on the gateway, a single-use press token bound to the payload hash, owner or cofounder only, Cedar policies `05-founder-executed` and `47-ask-always`. Migration 0169 `founder_actions` (the next free number is 0170 or later: check main). The `patent_preparation` skill is in defaults release 5 (the next is 6). Two warnings from that session: the skill library list (`team.skills.library`) is just under its 60 KB test budget in `apps/api` `agent-skills.test.ts`, so the next library skill will probably need shorter listing text or a larger budget agreed with the founder; and `apps/gateway/src/__tests__/follower-update.test.ts` ("a draft edited after the founder's preview is not sent") failed once in CI because two saves can land in the same millisecond, and is not fixed.
+Merged Nov 23 to 24: #368 (Part C, below), #374, #375 (launch loose ends: search snippets from citations, `public_profiles` for the service only), #376, #377 (WP-06 T13), #378 (WP-06 T10, T11), #381 (WP-05 T0), #382 (steps run without per-step approval), #384 (Google verified scopes), #385 (team calls always end), #386 (outside contact runs from the first message), #387 and #388, #389 to #391 (golden-suite fixes; WP-05 T19, and `read_product` as the business's own notes), and the hosted-browser route for the tool scout (#379, Part D, D3 and D4). #380 (this file).
 
-**The launch gate (founder, Nov 24): "100% of our agents have to work end to end for our users when we launch, otherwise we're not launching."** Every one of the 49 agent templates must pass a live end-to-end session eval (Launch S28, `evals-agents-e2e.yml`), plus the golden suite at 59/59 and both Source Watcher cases (Launch S22), each in two consecutive live runs. `SIGNUP_OPEN` waits on this gate.
+#368, reported by the tool-scout session (Nov 23): `lightbringer_mcp`, a remote MCP server built from Lightbringer's real tool list (51 tools) with a policy per tool; its MCP has no file or pay tool, so the founder's one press is `request_patent_preparation`, and the founder merged it as it is. Founder-executed tools: the `founderExecuted` and `askAlways` hints, `POST /v1/founder-actions/execute` on the gateway, a single-use press token bound to the payload hash, owner or cofounder only, Cedar policies `05-founder-executed` and `47-ask-always`. Migration 0169 `founder_actions`. On Dec 4 main's last migration is 0179, so the next free number is 0180 or later (check open branches). The `patent_preparation` skill is in defaults release 5. Two warnings from that session: the skill library list (`team.skills.library`) is just under its 60 KB test budget in `apps/api` `agent-skills.test.ts`, so the next library skill will probably need shorter listing text or a larger budget agreed with the founder; and `apps/gateway/src/__tests__/follower-update.test.ts` ("a draft edited after the founder's preview is not sent") failed once in CI because two saves can land in the same millisecond, and is not fixed.
+
+### Merged Nov 24 to Dec 2 (#392 to #458)
+
+- **The launch gate passed on Dec 2** (reported by the coordinating session). The agent gate (`evals-agents-e2e.yml`, Launch S28): #398 built it, then rounds 2 to 10 and the passes after it fixed what it found (#401, #403, #405, #412, #415, #422, #424, #425, #427, #441, #444, #445, #450). #401 is WP-05 T21 to T26: a missing connector, input or tool ends a task done, with its report and one Needs you item.
+- **Golden** toward 59/59, then **2 of 3 per case** (Dec 1): rounds 1 to 13 (#392, #393, #395 to #397, #399, #402, #404, #406, #409, #413, #416 to #418, #421, #423, #426), round A (#440), and rounds 1 to 5 on the new baseline (#449, #452, #454, #457). #442 gives the skill grader the numbered house rules.
+- **The copy checks**: a simulated result is called simulated in the sentence that states it (#424); what an agent writes never repeats untrusted text word for word (#444); a simulated result stated as done is refused once, then marked "Simulated:"; and a labeled copy line or placeholder is draft copy, not a claim (#455, #456).
+- **Buffer channels** (#455): Buffer posts go only to the channels the founder chose for the project; a connection made before the rule asks to reconnect.
+- **Lovable** (#436, #439, #447): the `lovable_mcp` remote MCP connector on the founder's own Lovable account, the Chief of Staff's build choice (`build-choice.ts`), migration 0177 `businesses.app_builder`. **State today:** the one-click connect is blocked, because Lovable allows only allowlisted redirects or a Business-workspace custom OAuth client. Build with URL (the "Open Lovable with your plan" link) is live and works for everyone. A partnership request to Lovable is pending the founder.
+- **Monitoring** (#451, Launch S31): `/operator/monitor` for the operator, and email alerts for model billing, platform spend and stuck queues. #432 and #435: the Head of Security agent reads a project's error reports through Sentry's own MCP server.
+- **The journey test** (#446, Launch S32): one spec walks a new founder's whole first path, locally and on production (`journey-production.yml`, hand-dispatched only). Migration 0178 `businesses.is_test` keeps test projects out of every count; the gateway refuses outside contact from a test project except at `TEST_OUTBOUND_DOMAINS`.
+- **The hosted browser** (#407, #410, #420, #448): its own E2B template; Foundmill's own browser test page; the founder solves CAPTCHAs in the live view; any website the founder types, after an automatic terms check; and suppression and untrusted-recipient checks on browser steps.
+- **Skins** (#453): Classic and Pastel (migration 0179 `account_preferences.skin`).
+- **The public page**: a price, one pay or booking button and Ask a question (#411, WP-08 T6); visit counts for project pages and Foundmill Sites (#431, #433); a "Before it goes live" list in the first publish dialog and on the site's ready note, which never blocks (#429, #434).
+- **Training** on the half-price batch path (#408, #414, #419, #438; WP-09 T10, D10, D11).
+- **Also**: Buffer, HubSpot and SendGrid posts and campaigns run without approval in assisted and automated mode (#400); playbooks on a schedule, at most once a day (#430); a daily cap on hand-dispatched live eval runs (#428); two flaky gateway tests made independent of the clock (#437); test fixes (#443, #458). #394 was the Nov 24 rebuild of this file.
+
+**The launch gate (founder, Nov 24): "100% of our agents have to work end to end for our users when we launch, otherwise we're not launching."** Every agent template passes a live end-to-end session eval (Launch S28, `evals-agents-e2e.yml`), golden passes 2 of 3 per case and Source Watcher passes all 3 (Dec 1). It passed on Dec 2.
 
 Earlier merges, since Nov 20, are listed below.
 
 Merged Nov 20 to 22: #238 (WP-11 T4, T5, T7), #330 (WP-09 T9), #332 (WP-14 T15), #334 (Session 2), #336 (the streak), #341, #351 and #356 (domains: Path B, Path A on OpenSRS, paying for a domain before it is registered), #344 and #352 (Resting; Billing's team budget in outcomes), #345 (the idea box shows the page, 390 px journey tested), #346 (the opt-in gallery at /explore), #347 (remote MCP in the gateway: Notion, HubSpot, a custom server; the Gmail scope split), #348 (the console by stage), #349 and #350, #353 (CLI-Anything in the sandbox), #354 (First ten; `create_payment_link` mock-first), #355 (WP-11 T6, T9), #357 (the three red specs), #359 and #363 (below), #361, #362 (community safety H1 to H4), #364 (Commit's spend cap starts at 0 again).
 
 Nov 22 (reported by the session "Foundmill: tool scout, booking, patents"): #359, the tool scout (Part A): a tool catalog as data, the `tool_need` task kind, the `tool_needs` table (migration 0154), the platform tools `raise_tool_need`, `read_tool_need` and `recommend_tool`, the `tool_scout` skill and five evals.
-#363, booking of our own, free on every plan, with no booking vendor (Part B): migration 0161 (`booking_settings`, `booking_services`, `bookings`, an exclusion constraint against double booking, `btree_gist`), the pages `/p/<slug>/book` and `/p/<slug>/book/manage`, a Booking panel on Product > Public page, Bookings in Customers, upcoming bookings on Today, a 15-minute `booking-reminders` schedule, the agent tools `booking_setup` and `list_bookings`, and the events `booking.confirmed` (a real outcome when real), `booking.canceled`, `booking.rescheduled` and `booking.no_show`. Not built: deposits through Stripe, a Meet link, a booking link on a project's site, group classes. WP-08 T6 (the pay or booking button with a pasted link) is still not started.
-Part C (patents through Lightbringer and founder-executed tools) will open as a draft for the founder to decide, because Lightbringer's MCP has no tool that files or pays.
+#363, booking of our own, free on every plan, with no booking vendor (Part B): migration 0161 (`booking_settings`, `booking_services`, `bookings`, an exclusion constraint against double booking, `btree_gist`), the pages `/p/<slug>/book` and `/p/<slug>/book/manage`, a Booking panel on Product > Public page, Bookings in Customers, upcoming bookings on Today, a 15-minute `booking-reminders` schedule, the agent tools `booking_setup` and `list_bookings`, and the events `booking.confirmed` (a real outcome when real), `booking.canceled`, `booking.rescheduled` and `booking.no_show`. Not built: deposits through Stripe, a Meet link, a booking link on a project's site, group classes. WP-08 T6 merged later (#411).
+Part C (patents through Lightbringer and founder-executed tools) merged as #368.
 
 `claude/landing-daylight` is not wanted: it landed as #218. Both Session 3 branches landed (#344, #352).
 
@@ -57,15 +77,15 @@ Part C (patents through Lightbringer and founder-executed tools) will open as a 
 | 1 | Consolidate: #238, #319, STATUS | `docs/holistic-plan/STATUS.md` | done: #238, #319 and #333 merged; STATUS kept current |
 | 2 | Models: WP-09 T6, T7; WP-13 T7 | `packages/models/src/routing.ts` | merged (#334) |
 | 3 | Plans and money: #300 (merged), WP-14 T1, T3, one budget per owner, project limits |  | #300, #344, #352 and #358 merged |
-| 4 | Skills: #330, WP-06 T13, T11, T10 |  | #330 merged; WP-06 T13 (#377) and T11, T10 (#378) open |
+| 4 | Skills: #330, WP-06 T13, T11, T10 |  | merged (#330, #377, #378) |
 | 4b | CLI-Anything in the sandbox: the E2B template, the connector with its mock, wrappers, staged outputs and approval, default skills for Design, Product and Marketing; an eval where a Design agent makes a logo file and the founder's approval puts it on the page | `infra/e2b/`, `packages/sandbox/` | merged (#353) |
-| 5 | Go-to-market: #244 (merged), #303, WP-08 T4, T5, T6, T8, T12 |  | #244 and #354 merged; #303 and #372 (WP-08 T8) open; WP-08 T6 and T12 not started |
+| 5 | Go-to-market: #244 (merged), #303, WP-08 T4, T5, T6, T8, T12 |  | #244, #354, #303, #372 (WP-08 T8) and #411 (WP-08 T6) merged; WP-08 T4 and T12 partly merged |
 | 5b | MCP in the gateway, starting with Notion; the Settings cleanup and Builder view's custom MCP field; then Gmail's scope split (send and compose first, read later) | `apps/gateway/src/pipeline.ts`, `apps/gateway/src/mcp.ts` | merged (#347) |
 | 6 | Wave 2: the console by stage (WP-10 T1 to T4, T10) |  | merged (#348) |
 | 7 | Wave 2: waitlist and people (WP-14 T15, #332) |  | merged (#332) |
 | 8 | Wave 2: data (WP-11 T6, T9) |  | merged (#355) |
 | 9, 10 | Wave 3: the first shareable thing at 390 px; cards and the gallery |  | Session 9 merged (#345); Session 10's gallery merged (#346); cards (Open Graph images, Share progress card) not checked |
-| 11 | Wave 4: production, live keys, Google's verification, founder zero |  | not started; launch gate (founder, Nov 24): all 49 agent templates pass a live end-to-end eval, the golden suite is 59/59 and both Source Watcher cases pass, each in two consecutive live runs, before `SIGNUP_OPEN`; pre-launch checklist (founder, Nov 23): Stripe S8 last, after the product is presented to Luminar; spending backstops and the OpenSRS reseller account ($95 up front) before launch |
+| 11 | Wave 4: production, live keys, Google's verification, founder zero |  | in progress: the launch gate passed on Dec 2 (agent gate strict, golden 2 of 3 per case); the production steps and the founder's steps below remain before `SIGNUP_OPEN`; pre-launch checklist (founder, Nov 23): Stripe S8 last, after the product is presented to Luminar; spending backstops and the OpenSRS reseller account ($95 up front) before launch |
 | 12 | The streak shows the days opened; the morning email drops its streak line |  | merged (#336) |
 | 13 | WP-11 T3, T8, T10 | | merged (#337); its production steps wait for Session 11 |
 | 14 | Domains: Path B, then Path A on OpenSRS (the reseller account opens Nov 22) |  | Path B (#341), Path A (#351) and paying first (#356) merged; the live calls wait for the OpenSRS reseller account, which the founder opens before launch (Nov 23) |
@@ -76,7 +96,7 @@ Part C (patents through Lightbringer and founder-executed tools) will open as a 
 | WP-00 | S1 | Prove the front door works | done (Nov 17) | the founder's phone test passed |
 | WP-00 | S2 | Confirm SendGrid's event webhook reaches ingest | done (Nov 17) | SendGrid's test deliveries answered 200 at /mail/events |
 | WP-00 | S3 | Record what `LIVE_CONNECTORS` and `MODEL_MODE` are, per service | half done (Nov 15) | cloud half merged (#154: live connectors on /health); Desktop records the per-service values |
-| WP-00 | S4 | Stop redeploying everything on every push | half done (Nov 15) | watch paths set (WP-01 T4, #145); "Wait for CI" on api and gateway is a dashboard toggle (founder); deadline Dec 1 |
+| WP-00 | S4 | Stop redeploying everything on every push | done | watch paths set (WP-01 T4, #145); Wait for CI is on (on Dec 3 it held a gateway redeploy behind a failed scheduled eval; #459 keeps scheduled runs from doing that) |
 | WP-00 | S5 | Open the door | waiting | Founder: on Nov 17 sign-up stays invite-only on the free plan; opening waits on the $5 entry plan (WP-09 T16), WP-09 T2 and WP-03 T8's switches |
 | WP-00 | S6 | Real web research | waiting | Desktop; web search on every plan runs on Haiku 5.5 (WP-13 T5, #260), so this is the production switch |
 | WP-00 | S7 | Indexing | waiting | cloud half merged (WP-03 T6, #245); Desktop runs the five curl checks, after sign-up opens (indexing follows SIGNUP_OPEN) |
@@ -84,20 +104,20 @@ Part C (patents through Lightbringer and founder-executed tools) will open as a 
 | WP-00 | S9 | A domain for Foundmill Sites | mostly done (Nov 19) | `foundmill.app` is bought, its DNS and the `*.foundmill.app` wildcard certificate are on the `sites` service; still open: the `sites_reader` password and `DATABASE_URL` on `sites`, and `SITES_DOMAIN=foundmill.app` on api, orchestrator and sites (Session 11 checks and sets them) |
 | WP-00 | S10 | Supabase settings | done (Nov 15) | redirect list narrowed to three; confirm-signup code merged (WP-03 T4, #195) |
 | WP-00 | S11 | Skills in cloud sessions | done | optional founder step: plugins in the setup script |
-| WP-00 | S12 | Watching production | waiting | cloud halves merged (WP-01 T2 #146, WP-02 T12 #168); Founder for accounts later |
+| WP-00 | S12 | Watching production | partly done | cloud halves merged (WP-01 T2 #146, WP-02 T12 #168); the launch monitor and operator alerts (#451) need `PLATFORM_SPEND_ALERT_USD` on the api (founder); a Sentry project and the OTLP address once there are users |
 | WP-00 | S13 | Spending backstops | waiting | Founder: set before launch (Nov 23): the Anthropic Console monthly limit about $750 and the E2B team monthly limit about $100 |
 | WP-00 | S14 | Hosting plan | done (Nov 19) | the Vercel team is on Pro |
 | WP-00 | S15 | Mail reputation | waiting | Founder at Spaceship, later |
 | WP-00 | S16 | Leftovers | waiting | Desktop, on the founder's go; the variable list is in docs/DEPLOY.md §3 (WP-11 T19) |
 | WP-00 | S17 | Later, with the phone app | waiting | the phone app is paused until after the public launch (founder, Nov 19); Sign in with Apple and prompt 13B wait with it |
 | WP-01 | T1 | Split the hour into parallel lanes | merged (#144) |  |
-| WP-01 | T2 | A red main opens an issue; a nightly lane exists | merged (#146) | first real run unknown |
+| WP-01 | T2 | A red main opens an issue; a nightly lane exists | merged (#146) | the nightly lane runs (its Nov 23 red run is fixed in #387) |
 | WP-01 | T3 | Tests load a migrated database instead of replaying 96 migrations | merged (#150) |  |
 | WP-01 | T4 | Watch paths per service, written out and proven | merged (#145) |  |
 | WP-01 | T5 | Fewer web builds | merged (#151) |  |
 | WP-01 | T6 | One small file per change; the two logs are frozen | merged (#155, #156) |  |
 | WP-01 | T7 | Skipped and flaky tests are counted on every run | merged (#152) |  |
-| WP-01 | T8 | The seven stale agent pull requests | partly merged | five pull requests closed (as decided), #52 merged; #38: unknown |
+| WP-01 | T8 | The seven stale agent pull requests | merged | five pull requests closed (as decided), #52 merged, #38 closed without merging |
 | WP-02 | T1 | An approval that expires says so | merged (#158) |  |
 | WP-02 | T2 | The channel engine stops claiming launches on a real project | merged (#160) |  |
 | WP-02 | T3 | Never ask the founder to approve a call that cannot run | merged (#161) |  |
@@ -138,6 +158,9 @@ Part C (patents through Lightbringer and founder-executed tools) will open as a 
 | WP-04 | T15 | A phone start without a card | merged (#277) |  |
 | WP-04 | T16 | Win-back for the 11 stalled projects | merged (#282) | letters are signed "The Foundmill team" from hey@foundmill.com (Nov 16) |
 | WP-05 | T0 | Read why sessions block, once, before building | merged (#381) | why sessions block, measured on production (Nov 23) |
+| WP-05 | T19 | The next block reasons, fixed in code | merged (#390) |  |
+| WP-05 | T20 | Measure "dependency" blocks again on sessions after Nov 17 | not started | not ticked in the package file; #391 is titled "WP-05 T20" but ships `read_product` as the business's own notes, not this measurement; waits on a session to run the measurement on production |
+| WP-05 | T21 to T26 | The launch gate's six causes | merged (#401) | a missing connector, input or tool ends a task done with its report and one Needs you item |
 | WP-05 | T1 | An account-free mock connector is refused for a real project; search returns something to read | merged (#375) | search snippets from citations |
 | WP-05 | T2 | A task that is not code is done only when the agent reported a result on real tools | merged (#175, #253) |  |
 | WP-05 | T3 | Reports: the result of a task is saved, readable by the next agent and by the founder's note | merged (#186) |  |
@@ -163,7 +186,7 @@ Part C (patents through Lightbringer and founder-executed tools) will open as a 
 | WP-06 | T5 | One hire implementation | merged (#216) |  |
 | WP-06 | T6 | Default skills at hire, at commit and by backfill | merged (#327) |  |
 | WP-06 | T7 | Picker data: suggestions, the body on request, availability | merged (#243) |  |
-| WP-06 | T8 | Measure once on the platform: evidence and starting ratings | waiting | Founder: the measuring run waits for the key to be confirmed, later, on the batch route (Nov 16) |
+| WP-06 | T8 | Measure once on the platform: evidence and starting ratings | waiting | Founder: the measuring run, later, on the batch route (Nov 16); the batch path exists since WP-09 T10 |
 | WP-06 | T9 | Hire writes measured ratings; adding a skill shows its evidence | waiting | T8 |
 | WP-06 | T10 | The scoped per-agent check | merged (#378) |  |
 | WP-06 | T11 | Make an edit live without a run | merged (#378) | kept by the founder, Nov 19: "Make it live without testing"; ratings marked "not tested since the change" |
@@ -184,15 +207,15 @@ Part C (patents through Lightbringer and founder-executed tools) will open as a 
 | WP-08 | T1 | The positioning record, read by every marketing call | merged (#241, #261) |  |
 | WP-08 | T2 | A reply to the project is kept and can be answered | merged (#267) | behind the mail switch; WP-00 S1 and S2 are done, so it can go on |
 | WP-08 | T3 | Write to your followers | merged (#278) |  |
-| WP-08 | T4 | The first post, by tap, with a recorded outcome | not started | #354 made a visited post count (D1); the rest is not checked |
+| WP-08 | T4 | The first post, by tap, with a recorded outcome | partly merged | #354 built it in part (a visited post counts, D1); the rest waits on a session; not ticked in the package file |
 | WP-08 | T5 | The first ten conversations | merged (#354) | as titled in #354: "First ten"; not checked against the diff |
-| WP-08 | T6 | A price, a pay or booking button and "Ask a question" on the page | not started | a WP-00 step (see the package) |
+| WP-08 | T6 | A price, a pay or booking button and "Ask a question" on the page | merged (#411) | a live payment link waits on WP-00 S8 |
 | WP-08 | T7 | The project page for search engines and AI readers | merged (#244) | took migration 0143 |
-| WP-08 | T8 | Two page tools, so the SEO and GEO agents can work on the hosted page | pull request open (#372) | page tools for the SEO and GEO agents, with a suggestion panel |
+| WP-08 | T8 | Two page tools, so the SEO and GEO agents can work on the hosted page | merged (#372) | with a suggestion panel |
 | WP-08 | T9 | The Channel Board a real project sees | merged (#252) |  |
 | WP-08 | T10 | No email without a basis, decided in policy | merged (#269) |  |
 | WP-08 | T11 | Stop showing schedules that nothing runs | merged (#252) |  |
-| WP-08 | T12 | Go-to-market evals, nightly | not started |  |
+| WP-08 | T12 | Go-to-market evals, nightly | partly merged | #354: `evals-go-to-market.yml` runs four suites nightly; the other suites (T2, T3, T6, T8, T10) wait on a session; #459 makes a red night open an issue instead of blocking a deploy |
 | WP-09 | T1 | The ledger says what happened, and the cost report can read it | merged (#251) |  |
 | WP-09 | T2 | Calls before a business exists are booked and capped per account | merged (#251) |  |
 | WP-09 | T3 | The gateway's model calls ask first and book the exact cost | merged (#225) |  |
@@ -202,7 +225,7 @@ Part C (patents through Lightbringer and founder-executed tools) will open as a 
 | WP-09 | T7 | Sessions are told their effort and their limits | merged (#334) |  |
 | WP-09 | T8 | A batch client in `packages/models` | merged (#322) |  |
 | WP-09 | T9 | Training says a true price, checks it against the balance, and grades for less | merged (#330) |  |
-| WP-09 | T10 | Training tests on the batch path | not started |  |
+| WP-09 | T10 | Training tests on the batch path | merged (#408, #414, #419, #438) | half price by default, with the $1.00 target there (D10, D11) |
 | WP-09 | T11 | The first round of a free project fits the allowance | merged (#254) | the report sets the cap later |
 | WP-09 | T12 | The overnight numbers come from the report | merged (#251) | every third night, keep $0.15 |
 | WP-09 | T13 | Zero credits: what stopped, what still works, and a way on that works | merged (#251) | with the markup of #320 |
@@ -262,7 +285,7 @@ Part C (patents through Lightbringer and founder-executed tools) will open as a 
 | WP-13 | T8 | Evals on GLM-5.3 Flash | merged (#298) | platform suites run as the free plan does (#298); the GLM session cost run (#283: $0.0068 a session); #314 followed the Haiku 5.5 result |
 | WP-13 | T9 | The privacy policy names Z.ai | merged (#260) | no special DPA needed (founder, Nov 22): Foundmill relies on Z.ai's published terms (Additional Terms for API Services 3(b), Terms IV.7, and the Data Processing Addendum for API Services); no AI-labeling change; no routing change for finance or legal agents on the free plan |
 | WP-13 | T11 | The api and composer use a founder's own Anthropic key | merged (#286) | the composer needs `COMPOSER_SERVICE_TOKEN_SECRET` (composer and gateway) and `GATEWAY_URL` on Railway |
-| WP-13 | T10 | Switch it on | not started | T4 to T9, T11; setup Z2; no longer waits on Z.ai paperwork (founder, Nov 22) |
+| WP-13 | T10 | Switch it on | not started | T4 to T9 and T11 are merged; waits on setup Z2 (the GLM key on each service, Desktop) and then a session to flip the switch; no longer waits on Z.ai paperwork (founder, Nov 22) |
 | WP-14 | T1 | Resting, and the last task always finishes | merged (#344) | a team out of budget finishes the task it is on; approved numbers: factor 1.5, 50 cents past an empty balance |
 | WP-14 | T2 | Quick fit before the ideas, sharpen after; time and where you live before take charge | merged (#299) |  |
 | WP-14 | T3 | Team budget, outcomes first, on Billing | merged (#352) |  |
@@ -271,7 +294,7 @@ Part C (patents through Lightbringer and founder-executed tools) will open as a 
 | WP-14 | T6 | Named agents on by default for first-time founders | merged (#305) |  |
 | WP-14 | T7 | One style for estimates, one legend | merged (#302) |  |
 | WP-14 | T8 | The chapter report | merged (#297) | a template over records, no model call |
-| WP-14 | T9 | Share a Customer Update as a card | pull request open (#303, draft) | Session 5, after #244 |
+| WP-14 | T9 | Share a Customer Update as a card | merged (#303) |  |
 | WP-14 | T10 | The tour and landing copy | merged (#304) |  |
 | WP-14 | T11 | Commit's defaults and its credits line | merged (#301) |  |
 | WP-14 | T12 | Four measures | merged (#296) | Resting and the shares read zero until T1, T14 and T9 write the events named in `PENDING_SOURCES` |
@@ -279,8 +302,16 @@ Part C (patents through Lightbringer and founder-executed tools) will open as a 
 | WP-14 | T14 | Plans, prices, companies and what each plan includes | merged (#300) | migration 0144 `owner_plans`; one budget per owner and project limits per plan are Session 3's next step (founder, Nov 19) |
 | WP-14 | T15 | The waitlist in batches, and invitations to give | merged (#332) |  |
 
+## What is left before sign-up opens (the founder's steps only)
+
+1. **Spending backstops (WP-00 S13):** the Anthropic Console monthly limit about $750 and the E2B team monthly limit about $100.
+2. **The OpenSRS reseller account** ($95 up front), so Path A domains go live.
+3. **`PLATFORM_SPEND_ALERT_USD` on the Railway api** (for example `50` during the invite phase), so the launch monitor emails about platform spend.
+4. **The production journey test** (#446): a test account's id in `TEST_USER_IDS` on the api, `TEST_OUTBOUND_DOMAINS` on the gateway, then dispatch `journey-production.yml` with a fresh sign-in code (docs/DEPLOY.md, "The production journey").
+5. **Lovable:** the partnership request, so the one-click connect can work. Build with URL works for everyone until then.
+6. **Present the finished product to Luminar**, then **Stripe (WP-00 S8)** last: the $5 Try product and price id, the four billing webhook events, the customer portal in test and live, and Stripe's live-only settings.
+7. **Open the door (WP-00 S5):** the go for `SIGNUP_OPEN` and `PAID_ENTRY`, which Session 11 turns on together.
+
 ## Unknown, for the founder or the session that owns each
 
-- WP-01 T2: whether the nightly lane has made its first real run. WP-01 T8: what became of #38.
-- WP-09 T4: whether the price table and Haiku suites were done beyond the model id.
-- Any production change since Nov 15 beyond the list above.
+- Any production change since Nov 15 beyond the list above, including whether Session 11 set the `sites` variables (WP-00 S9) and Z2 (WP-13 T10).
