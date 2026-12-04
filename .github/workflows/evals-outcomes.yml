@@ -7,6 +7,9 @@
 # only, never on a pull request, and is not a required check. The whole run has one budget, OUTCOME_EVAL_BUDGET_USD = 2
 # (Estimate; founder decision D4, Nov 15, 2026): each session is capped at what is left, a case does not start once
 # it is reached, and the run fails then. A red run opens or updates an issue, like the Nightly lane (nightly.yml).
+# The workflow run always concludes success (Dec 3, 2026 incident): it lands on a main commit, and Railway's Wait for
+# CI skips a deploy while any workflow run on that commit has failed. The job's own check and the Result step still show
+# FAIL with an ::error annotation, and the job output `result` is pass or fail.
 name: Outcome evals (live, nightly)
 
 on:
@@ -27,6 +30,9 @@ jobs:
     name: Outcome evals (live model, $2 budget)
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    continue-on-error: true
+    outputs:
+      result: ${{ steps.result.outputs.result }}
     env:
       CI: true
       APP_ENV: test
@@ -56,3 +62,15 @@ jobs:
         run: |
           echo "The nightly outcome evals failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > body.md
           bash scripts/open-or-update-issue.sh outcome-evals-red "The nightly outcome evals failed" body.md
+      - name: Result
+        id: result
+        if: ${{ always() }}
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ "$JOB_STATUS" = success ]; then echo "result=pass" >> "$GITHUB_OUTPUT"; echo "PASS"; exit 0; fi
+          echo "result=fail" >> "$GITHUB_OUTPUT"
+          echo "::error::FAIL: $GITHUB_WORKFLOW ($JOB_STATUS). The workflow run concludes green so it holds no deploy; read the steps above."
+          echo "### FAIL: $GITHUB_WORKFLOW ($JOB_STATUS)" >> "$GITHUB_STEP_SUMMARY"
+          echo "FAIL"
+          exit 1

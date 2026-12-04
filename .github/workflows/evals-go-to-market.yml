@@ -1,6 +1,9 @@
 # Go-to-market evals against a live model, every night (WP-08 T12; evals/src/go-to-market.ts lists the suites).
 # This calls the Anthropic API on the repository secret ANTHROPIC_API_KEY and costs money: the cap is $2 a night
 # (Estimate; replace it with WP-09's measured number). Run by hand only when the founder asks.
+# The workflow run always concludes success (Dec 3, 2026 incident): it lands on a main commit, and Railway's Wait for
+# CI skips a deploy while any workflow run on that commit has failed. The job's own check and the Result step still show
+# FAIL with an ::error annotation, and the job output `result` is pass or fail.
 name: Go-to-market evals (nightly, live)
 
 on:
@@ -14,12 +17,16 @@ concurrency:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   go-to-market:
     name: Go-to-market evals (live model)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    continue-on-error: true
+    outputs:
+      result: ${{ steps.result.outputs.result }}
     env:
       CI: true
       APP_ENV: test
@@ -46,3 +53,22 @@ jobs:
           src/__tests__/channel-creative.eval.test.ts
           src/__tests__/project-page.eval.test.ts
           --reporter=verbose
+      - name: Open or update the issue
+        if: ${{ failure() && github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "The nightly go-to-market evals failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > body.md
+          bash scripts/open-or-update-issue.sh go-to-market-evals-red "The nightly go-to-market evals failed" body.md
+      - name: Result
+        id: result
+        if: ${{ always() }}
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ "$JOB_STATUS" = success ]; then echo "result=pass" >> "$GITHUB_OUTPUT"; echo "PASS"; exit 0; fi
+          echo "result=fail" >> "$GITHUB_OUTPUT"
+          echo "::error::FAIL: $GITHUB_WORKFLOW ($JOB_STATUS). The workflow run concludes green so it holds no deploy; read the steps above."
+          echo "### FAIL: $GITHUB_WORKFLOW ($JOB_STATUS)" >> "$GITHUB_STEP_SUMMARY"
+          echo "FAIL"
+          exit 1

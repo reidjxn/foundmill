@@ -5,6 +5,9 @@
 # GITHUB_STEP_SUMMARY is the report and becomes the issue's body.
 # The full CI suite (all eight Playwright shards, the Docker image, Storybook) runs nightly from ci.yml's own schedule,
 # not here, so its jobs and required-check names stay in one file; a red nightly CI run alerts through ci-alert.yml.
+# The workflow run always concludes success (Dec 3, 2026 incident): it lands on a main commit, and Railway's Wait for
+# CI skips a deploy while any workflow run on that commit has failed. The job's own check and the Result step still show
+# FAIL with an ::error annotation, and the job output `result` is pass or fail.
 name: Nightly
 
 on:
@@ -21,6 +24,9 @@ jobs:
     name: Production check
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    continue-on-error: true
+    outputs:
+      result: ${{ steps.result.outputs.result }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -34,9 +40,21 @@ jobs:
           if [ -f scripts/check-production.mjs ]; then node scripts/check-production.mjs
           else echo "scripts/check-production.mjs is not written yet (WP-02)" >> "$GITHUB_STEP_SUMMARY"; fi
       - name: Open or update the issue
-        if: ${{ failure() }}
+        if: ${{ failure() && github.event_name == 'schedule' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           { echo "Nightly production check failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; cat "$GITHUB_STEP_SUMMARY" 2>/dev/null || true; } > body.md
           bash scripts/open-or-update-issue.sh nightly-red "The nightly production check failed" body.md
+      - name: Result
+        id: result
+        if: ${{ always() }}
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ "$JOB_STATUS" = success ]; then echo "result=pass" >> "$GITHUB_OUTPUT"; echo "PASS"; exit 0; fi
+          echo "result=fail" >> "$GITHUB_OUTPUT"
+          echo "::error::FAIL: $GITHUB_WORKFLOW ($JOB_STATUS). The workflow run concludes green so it holds no deploy; read the steps above."
+          echo "### FAIL: $GITHUB_WORKFLOW ($JOB_STATUS)" >> "$GITHUB_STEP_SUMMARY"
+          echo "FAIL"
+          exit 1
