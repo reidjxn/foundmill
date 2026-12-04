@@ -1,9 +1,9 @@
 # Go-to-market evals against a live model, every night (WP-08 T12; evals/src/go-to-market.ts lists the suites).
 # This calls the Anthropic API on the repository secret ANTHROPIC_API_KEY and costs money: the cap is $2 a night
 # (Estimate; replace it with WP-09's measured number). Run by hand only when the founder asks.
-# A scheduled run never fails (Dec 3, 2026 incident): it lands on main's head commit, and Railway's Wait for CI skips a
-# deploy while any workflow run on that commit has failed. A red night opens or updates an issue instead. A run started
-# by hand still fails.
+# The workflow run always concludes success (Dec 3, 2026 incident): it lands on a main commit, and Railway's Wait for
+# CI skips a deploy while any workflow run on that commit has failed. The job's own check and the Result step still show
+# FAIL with an ::error annotation, and the job output `result` is pass or fail.
 name: Go-to-market evals (nightly, live)
 
 on:
@@ -24,7 +24,9 @@ jobs:
     name: Go-to-market evals (live model)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    continue-on-error: ${{ github.event_name == 'schedule' }}
+    continue-on-error: true
+    outputs:
+      result: ${{ steps.result.outputs.result }}
     env:
       CI: true
       APP_ENV: test
@@ -42,13 +44,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Fail if the model key is missing (the suites would otherwise skip and look green)
-        id: key
-        continue-on-error: ${{ github.event_name == 'schedule' }}
         run: test -n "$ANTHROPIC_API_KEY" || { echo "ANTHROPIC_API_KEY is not set for this repository"; exit 1; }
       - name: Go-to-market suites against the live model
-        id: suites
-        if: ${{ steps.key.outcome == 'success' }}
-        continue-on-error: ${{ github.event_name == 'schedule' }}
         run: >-
           pnpm --filter @foundmill/evals exec vitest run
           src/__tests__/positioning.eval.test.ts
@@ -57,10 +54,21 @@ jobs:
           src/__tests__/project-page.eval.test.ts
           --reporter=verbose
       - name: Open or update the issue
-        if: ${{ github.event_name == 'schedule' && (failure() || steps.key.outcome == 'failure' || steps.suites.outcome == 'failure') }}
+        if: ${{ failure() && github.event_name == 'schedule' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "::error::The nightly go-to-market evals failed"
-          echo "The nightly go-to-market evals failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" | tee -a "$GITHUB_STEP_SUMMARY" > body.md
+          echo "The nightly go-to-market evals failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > body.md
           bash scripts/open-or-update-issue.sh go-to-market-evals-red "The nightly go-to-market evals failed" body.md
+      - name: Result
+        id: result
+        if: ${{ always() }}
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ "$JOB_STATUS" = success ]; then echo "result=pass" >> "$GITHUB_OUTPUT"; echo "PASS"; exit 0; fi
+          echo "result=fail" >> "$GITHUB_OUTPUT"
+          echo "::error::FAIL: $GITHUB_WORKFLOW ($JOB_STATUS). The workflow run concludes green so it holds no deploy; read the steps above."
+          echo "### FAIL: $GITHUB_WORKFLOW ($JOB_STATUS)" >> "$GITHUB_STEP_SUMMARY"
+          echo "FAIL"
+          exit 1

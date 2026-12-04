@@ -7,6 +7,9 @@
 # (AGENTS_E2E_BUDGET_USD); a full run is two passes, so at most $20. It runs only by hand (workflow_dispatch), never on a
 # pull request or a schedule, and is not a required check. The gate passes when both passes are green: the second runs
 # only after the first passed, so a green run is two consecutive green passes.
+# The workflow run always concludes success (Dec 3, 2026 incident): it lands on a main commit, and Railway's Wait for
+# CI skips a deploy while any workflow run on that commit has failed. The job's own check and the Result step still show
+# FAIL with an ::error annotation, and the job output `result` is pass or fail.
 name: Launch gate - agents end to end (live, by hand)
 
 on:
@@ -34,6 +37,9 @@ jobs:
     name: Agents end to end (live model, $10 a pass)
     runs-on: ubuntu-latest
     timeout-minutes: 240
+    continue-on-error: true
+    outputs:
+      result: ${{ steps.result.outputs.result }}
     env:
       CI: true
       APP_ENV: test
@@ -64,3 +70,15 @@ jobs:
       - name: Pass 2 against the live model (only after pass 1 passed)
         if: ${{ inputs.passes != '1' }}
         run: pnpm --filter @foundmill/evals exec vitest run src/__tests__/agents-e2e.eval.test.ts --reporter=verbose
+      - name: Result
+        id: result
+        if: ${{ always() }}
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ "$JOB_STATUS" = success ]; then echo "result=pass" >> "$GITHUB_OUTPUT"; echo "PASS"; exit 0; fi
+          echo "result=fail" >> "$GITHUB_OUTPUT"
+          echo "::error::FAIL: $GITHUB_WORKFLOW ($JOB_STATUS). The workflow run concludes green so it holds no deploy; read the steps above."
+          echo "### FAIL: $GITHUB_WORKFLOW ($JOB_STATUS)" >> "$GITHUB_STEP_SUMMARY"
+          echo "FAIL"
+          exit 1

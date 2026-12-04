@@ -2,6 +2,9 @@
 # production data. It calls the Anthropic API on the repository secret ANTHROPIC_API_KEY and costs real money (Estimate:
 # about $1.50 a run), so it runs only by hand. It is its own workflow because a batch can take hours and must not hold up
 # the other live evals. A hosted runner stops a job at six hours, so the batch is polled for up to 340 minutes.
+# The workflow run always concludes success (Dec 3, 2026 incident): it lands on a main commit, and Railway's Wait for
+# CI skips a deploy while any workflow run on that commit has failed. The job's own check and the Result step still show
+# FAIL with an ::error annotation, and the job output `result` is pass or fail.
 name: Training evals (live)
 
 on:
@@ -20,6 +23,9 @@ jobs:
     name: Training now and on the batch path (live model)
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    continue-on-error: true
+    outputs:
+      result: ${{ steps.result.outputs.result }}
     env:
       CI: true
       APP_ENV: test
@@ -45,3 +51,15 @@ jobs:
         run: test -n "$ANTHROPIC_API_KEY" || { echo "ANTHROPIC_API_KEY is not set for this repository"; exit 1; }
       - name: Training now and on the batch path (WP-09 T10)
         run: pnpm --filter @foundmill/evals exec vitest run src/__tests__/training-batch.eval.test.ts --reporter=verbose
+      - name: Result
+        id: result
+        if: ${{ always() }}
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ "$JOB_STATUS" = success ]; then echo "result=pass" >> "$GITHUB_OUTPUT"; echo "PASS"; exit 0; fi
+          echo "result=fail" >> "$GITHUB_OUTPUT"
+          echo "::error::FAIL: $GITHUB_WORKFLOW ($JOB_STATUS). The workflow run concludes green so it holds no deploy; read the steps above."
+          echo "### FAIL: $GITHUB_WORKFLOW ($JOB_STATUS)" >> "$GITHUB_STEP_SUMMARY"
+          echo "FAIL"
+          exit 1
