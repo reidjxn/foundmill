@@ -16,9 +16,15 @@ export const REFERENCE_TEST_USAGE = { inputTokens: 4_500, outputTokens: 1_350, c
 /** Per test: the grader's pass over the candidate's answer (Estimate; raised with the candidate's on Nov 24, 2026). */
 export const REFERENCE_GRADE_USAGE = { inputTokens: 2_800, outputTokens: 450, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 };
 
-export function trainingEstimate(input: { tests: number; agentModel: ModelKey; batch: boolean }): { costMinor: number; currency: "USD"; label: "Estimate" } {
-  const opts = { batch: input.batch };
-  const perTest = meter(REFERENCE_TEST_USAGE, MODELS[input.agentModel], opts).costMicroMinor + meter(REFERENCE_GRADE_USAGE, resolveModel("skillGrader").modelId, opts).costMicroMinor;
+/**
+ * `freePlan`: the Try plan runs the answers and the grading on GLM-5.3 Flash (WP-13 T10), with no half price (Z.ai has
+ * no batch API).
+ */
+export function trainingEstimate(input: { tests: number; agentModel: ModelKey; batch: boolean; freePlan?: boolean }): { costMinor: number; currency: "USD"; label: "Estimate" } {
+  const opts = { batch: input.batch && !input.freePlan };
+  const answer = input.freePlan ? MODELS.glm : MODELS[input.agentModel];
+  const grader = input.freePlan ? MODELS.glm : resolveModel("skillGrader").modelId;
+  const perTest = meter(REFERENCE_TEST_USAGE, answer, opts).costMicroMinor + meter(REFERENCE_GRADE_USAGE, grader, opts).costMicroMinor;
   // Rounded up: an Estimate that the run then exceeds would let a run start that the credits cannot finish.
   return { costMinor: Math.ceil((perTest * input.tests) / 1_000_000), currency: "USD", label: "Estimate" };
 }

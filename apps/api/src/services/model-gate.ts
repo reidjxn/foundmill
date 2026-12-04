@@ -18,6 +18,8 @@ export interface ModelGate {
   funding: ModelFundingKind;
   /** Whether choosing this model needs an upgrade or the founder's own key. */
   gated: (modelKey: ModelKey) => boolean;
+  /** Try's lock (WP-13 T10): the team runs on GLM-5.3 Flash only, and training has no half-price batch path. */
+  glmOnly: boolean;
   /** The model the agent's work sessions run on now (what the table and the dialog show as in use). */
   inUse: (stored: ModelKey) => ModelKey;
 }
@@ -28,6 +30,7 @@ export async function modelGateFor(tx: Executor, env: Env, business: Pick<Busine
   const locked = funding === "free_plan" && !unlockedByPack;
   return {
     funding,
+    glmOnly: locked,
     gated: (modelKey) => locked && CLAUDE_ON_PLATFORM_KEY.includes(modelKey),
     // The same rule the orchestrator's `freeSessionModel` applies when a free session starts.
     inUse: (stored) => (funding === "free_plan" ? "glm" : stored),
