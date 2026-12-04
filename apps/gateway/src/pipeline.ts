@@ -690,15 +690,18 @@ async function buildPolicyInput(deps: GatewayDeps, session: SessionToken, req: C
   // Recipients: suppression and untrusted-content checks only matter for tools that contact a third party. A hosted-browser
   // step runs with no approval whatever its class (founder, Nov 23, 2026), so its step hints say nothing about contact;
   // the checks still run from the write tool's own hints, so an address the agent types into a page is refused when it
-  // is suppressed or was first seen in untrusted content (security review of #446). The checks read the step's
-  // arguments: a press on Send carries only a ref, so an address already on the page is not checked here.
+  // is suppressed or was first seen in untrusted content (security review of #446). What the step reaches beyond its
+  // arguments comes from the connector (`stepRecipients`): an uploaded file's text is checked like the arguments; the
+  // recipients the site already holds (the pressed form's values, a picked option's address) against the suppression list.
   const websiteChecks = stepHints !== null && connector.policyHints[tool.name]?.contactsThirdParty === true;
+  const reach = websiteChecks && connector.stepRecipients ? await connector.stepRecipients(tool.name, args, session.businessId).catch(() => "failed" as const) : null;
   let recipient = req.context.recipient;
   let suppressed = false;
   let recipientFirstSeenInUntrusted = false;
   let recipientBasisFound: RecipientBasis | undefined;
   if (toolCtx.contactsThirdParty || websiteChecks) {
-    const found = candidatesFromArgs(args, req.context.recipient);
+    const found = [...candidatesFromArgs(args, req.context.recipient), ...(reach && reach !== "failed" ? candidatesFromContent(reach.chosen) : [])];
+    const onPage = reach && reach !== "failed" ? candidatesFromContent(reach.onPage).filter((c) => c.kind === "email" || c.kind === "phone") : [];
     // On a website, a value counts as a recipient only when it is an email or a phone: a site's own links, and dates or
     // ZIP codes, are not. The untrusted check skips a phone shorter than ten digits (a date, a ZIP+4), an email the agent
     // typed in a step that passed (every read back of the page then shows it), and a founder's own sign-in address.
@@ -709,10 +712,11 @@ async function buildPolicyInput(deps: GatewayDeps, session: SessionToken, req: C
       checked = checked.filter((c) => c.kind !== "email" || !own.has(c.value));
     }
     recipient ??= candidates[0]?.value;
-    suppressed = await anySuppressed(deps, session.businessId, candidates);
+    suppressed = await anySuppressed(deps, session.businessId, [...candidates, ...onPage]);
     // A seeded session whose seed this replica does not hold (restart, another replica) fails closed.
     const seedMissing = session.untrustedSeeded && !(await deps.recipients.isSeeded(sessionKey(session)));
-    recipientFirstSeenInUntrusted = checked.length > 0 && (seedMissing || (await deps.recipients.firstSeenInUntrusted(session.businessId, sessionKey(session), checked)).length > 0);
+    // A step whose reach could not be read (the file could not be fetched) fails closed.
+    recipientFirstSeenInUntrusted = reach === "failed" || (checked.length > 0 && (seedMissing || (await deps.recipients.firstSeenInUntrusted(session.businessId, sessionKey(session), checked)).length > 0));
     // A page signup nobody confirmed (package 1.6, double opt-in) proves nothing about who owns the address: a contact
     // whose only basis it is counts as an address first seen in untrusted content, so the same policy refuses it.
     const emails = checked.filter((c) => c.kind === "email").map((c) => c.value);
@@ -782,13 +786,9 @@ async function foundersEmails(deps: GatewayDeps, businessId: string): Promise<Se
 
 /** The global suppression list is checked before every contact (BUILD §2.3): any hash hit blocks the call. */
 async function anySuppressed(deps: GatewayDeps, businessId: string, candidates: readonly RecipientCandidate[]): Promise<boolean> {
-  for (const c of candidates) {
-    if (c.kind === "url") continue;
-    const hash = hashRecipient(c.kind, c.value);
-    const hit = await repos.channels.isSuppressed(deps.db, businessId, c.kind === "email" ? { emailHash: hash } : { phoneHash: hash });
-    if (hit) return true;
-  }
-  return false;
+  // One query for them all: an uploaded list can hold thousands of addresses.
+  const hashes = (kind: "email" | "phone") => [...new Set(candidates.filter((c) => c.kind === kind).map((c) => hashRecipient(kind, c.value)))];
+  return repos.channels.anySuppressed(deps.db, businessId, { emailHashes: hashes("email"), phoneHashes: hashes("phone") });
 }
 
 interface AuditInput {

@@ -83,6 +83,11 @@ const ops = {
     // The page may have re-rendered since it was read: only the one element that still carries this read's stamp, and
     // still says what was classified, is acted on.
     if ((await page.evaluate(stampedLabel, selector)) !== expect.label) throw fail(409, "the page changed since it was read; read it again");
+    // Who a press would send to, read again now: anyone the recipient check did not see stops it.
+    if (expect.recipients) {
+      const now = await page.evaluate(reachOf, { selector });
+      if (!now || now.capped || now.recipients.some((r) => !expect.recipients.includes(r))) throw fail(409, "who the page would send to changed since it was checked; read it again");
+    }
     const target = page.locator(selector);
     if (action === "fill") await target.fill(value ?? "", { timeout: 15000 });
     else if (action === "upload_file") await target.setInputFiles(file ? { name: file.name, mimeType: "application/octet-stream", buffer: Buffer.from(file.base64, "base64") } : [], { timeout: 15000 });
@@ -92,6 +97,7 @@ const ops = {
     } else await target.click({ timeout: 15000 });
     return { url: await settled() };
   },
+  reach: async ({ index, pick }) => ({ reach: await page.evaluate(reachOf, { selector: '[data-fm-ref="' + stamp + "-" + index + '"]', ...(pick !== undefined ? { pick } : {}) }) }),
   screenshot: async () => ({ png: (await page.screenshot({ type: "png", timeout: 15000 })).toString("base64") }),
   state: async () => ({ state: JSON.stringify(await context.storageState()) }),
 };
@@ -248,6 +254,7 @@ export function createE2bBrowserDriver(config: { apiKey: string; template?: stri
     goto: async (id, url) => (await call<{ url: string }>(id, "goto", { url })).url,
     snapshot: async (id) => (await call<{ snap: RawSnapshot }>(id, "snapshot", { stamp: randomBytes(6).toString("hex") })).snap,
     act: async (id, step) => (await call<{ url: string }>(id, "act", { action: step.action, index: step.index, expect: step.expect, ...(step.value !== undefined ? { value: step.value } : {}), ...(step.file ? { file: { name: step.file.name, base64: Buffer.from(step.file.bytes).toString("base64") } } : {}) })).url,
+    reach: async (id, index, pick) => (await call<{ reach: { recipients: string[]; text: string; capped?: boolean } | null }>(id, "reach", { index, ...(pick !== undefined ? { pick } : {}) })).reach,
     screenshot: async (id) => new Uint8Array(Buffer.from((await call<{ png: string }>(id, "screenshot")).png, "base64")),
     exportState: async (id) => {
       const { state } = await call<{ state: string }>(id, "state");

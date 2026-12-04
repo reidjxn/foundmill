@@ -5,7 +5,7 @@ const toAgentEnvelope = (d: unknown) => envelope(d as Untrusted<unknown>);
 import { makeToolContext, TEST_BUSINESS_ID } from "../../testing/contract-suite";
 import { neverReason, siteStateOf, sitePageVerdict, type BrowserSite } from "../../browser-sites";
 import type { Connector, HumanActionDescriptor, ToolContext } from "../../contract";
-import { BrowserSessions, withBrowserSites, classifyStep, createBrowserConnector, createMockBrowser, hintsForClass, instructionsToAgent, mockBrowserControl, MOCK_BROWSER_SESSIONS, type BrowserStepRecord, type PageElement } from "./index";
+import { BrowserSessions, fileText, recipientsIn, sendCapable, withBrowserSites, classifyStep, createBrowserConnector, createMockBrowser, hintsForClass, instructionsToAgent, mockBrowserControl, MOCK_BROWSER_SESSIONS, type BrowserStepRecord, type PageElement } from "./index";
 
 const SITE: BrowserSite = { key: "acme_admin", name: "Acme Admin", state: "open", hosts: ["app.acme.example.com"], startUrl: "https://app.acme.example.com/", terms: { url: "https://acme.example.com/terms", line: "test", checkedOn: "2026-11-22" } };
 const OTHER = "00000000-0000-4000-8000-0000000000b2";
@@ -134,6 +134,38 @@ describe("the browser connector (recorded pages)", () => {
     for (const t of ["fill", "select", "upload_file", "click"]) expect(connector.policyHints[t]).toEqual({ contactsThirdParty: true, irreversible: true });
     expect(connector.policyHints.request_founder).toEqual({ hardGate: true });
     expect(connector.policyHints.read_page).toEqual({});
+  });
+
+  it("re-checks who a press would send to just before pressing, and stops when the page added someone", async () => {
+    let p = (await page("open_page", { url: "/messages/new" })).content;
+    const reach = await connector.stepRecipients!("click", { ref: ref(p, "Send message") }, TEST_BUSINESS_ID);
+    expect(reach?.onPage).toContain("pat@customer.example");
+    mockBrowserControl.siteSets(TEST_BUSINESS_ID, SITE.key, "to", "gone@outside.example");
+    const r = await call("click", { ref: ref(p, "Send message") });
+    expect(r.ok).toBe(false);
+    expect(JSON.stringify(r.error)).toMatch(/changed since it was checked/);
+    // Checked again after the change, the same press goes.
+    p = (await page("read_page")).content;
+    await connector.stepRecipients!("click", { ref: ref(p, "Send message") }, TEST_BUSINESS_ID);
+    expect((await call("click", { ref: ref(p, "Send message") })).ok).toBe(true);
+  });
+
+  it("checks every press that could send, and lets one that only moves around go", () => {
+    for (const label of ["Next page", "Search", "Filter", "Close", "View all", "2"]) expect(sendCapable("reversible", label), label).toBe(false);
+    for (const label of ["Add to sequence", "Save", "Next: start campaign", "Select and enroll", "Turn on"]) expect(sendCapable("reversible", label), label).toBe(true);
+    expect(sendCapable("outward", "Next")).toBe(true);
+    expect(sendCapable("unknown", "Go")).toBe(true);
+    expect(sendCapable("read", "Send")).toBe(false);
+  });
+
+  it("reads a file's text only when the whole file is plain text", () => {
+    const enc = (s: string) => new TextEncoder().encode(s);
+    expect(fileText(enc("a,b\nc@d.example\n"))).toBe("a,b\nc@d.example\n");
+    expect(fileText(Uint8Array.from([0xff, 0xfe, 0x61, 0x00, 0x40, 0x00]))).toBe("a@");
+    expect(fileText(Uint8Array.from([0x50, 0x4b, 0x03, 0x04, 0x00]))).toBeNull();
+    expect(fileText(Uint8Array.from([...enc("a,b\n"), 0xff]))).toBeNull();
+    expect(fileText(new Uint8Array(2_000_001).fill(0x61))).toBeNull();
+    expect(recipientsIn("To: Pat <Pat@Customer.example>, +1 (415) 555-0134, 2026-11-30")).toEqual(["+14155550134", "20261130", "pat@customer.example"]);
   });
 
   it("completes a three-step setup and reads each change back", async () => {

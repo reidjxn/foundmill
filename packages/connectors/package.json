@@ -31,6 +31,7 @@
   "devDependencies": {
     "vitest": "catalog:",
     "tsx": "catalog:",
-    "@types/seedrandom": "catalog:"
+    "@types/seedrandom": "catalog:",
+    "happy-dom": "catalog:"
   }
 }

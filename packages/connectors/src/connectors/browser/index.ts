@@ -27,6 +27,8 @@ export * from "./sessions";
 export * from "./tools";
 export { createMockBrowser, mockBrowserControl, MOCK_BROWSER_SESSIONS, RECORDED_PAGES, type MockBrowserControl } from "./mock";
 export { PAGE_FUNCTIONS } from "./page-script";
+import { recipientsIn } from "./page-script";
+export { recipientsIn };
 
 /** One step of a session as it is recorded for the founder: what was pressed, in words, how it was classified, and the page before it. */
 export interface BrowserStepRecord {
@@ -67,8 +69,43 @@ export interface BrowserHost {
    * forbidden or a never site (the check is frozen at connect only until then), else null. `simulated`: the mock side.
    */
   siteAllowed?: (host: string, simulated: boolean) => Promise<string | null>;
-  /** One of the project's own files, for `upload_file`. Absent: uploads are not available. */
-  projectFile?: (businessId: string, fileId: string) => Promise<{ name: string; bytes: Uint8Array } | null>;
+  /**
+   * One of the project's own files, for `upload_file`, with where it came from: the founder uploaded it, the team made it,
+   * or it came from untrusted content (an email attachment, a page download), which is never attached. Absent: uploads
+   * are not available.
+   */
+  projectFile?: (businessId: string, fileId: string) => Promise<{ name: string; bytes: Uint8Array; origin: "founder" | "team" | "untrusted" } | null>;
+}
+
+// A press that only moves around or shows something; never one whose label also names a change that could send.
+const VIEW_ONLY = /^\s*(search|filter|sort|next|back|previous|prev|expand|collapse|show|hide|view|open|close|cancel|dismiss|preview|select|edit|more|less|clear filters?|reset filters?|done editing|page \d+|\d+)\b/i;
+const MAY_SEND = /\b(add|enroll|start|enable|turn on|activate|create|save|sequence|campaign|workflow|automation|list|audience)\b/i;
+
+/**
+ * Whether a press gets the recipient checks: anything but a read, except a reversible press that only navigates or
+ * shows something (Next, Search, Filter, Close). A page that shows one unsubscribed person still lets the team move around it.
+ */
+export function sendCapable(cls: StepVerdict["class"], label: string): boolean {
+  if (cls === "read") return false;
+  return !(cls === "reversible" && VIEW_ONLY.test(label) && !MAY_SEND.test(label));
+}
+
+/** The key of one step's recipient check: the read it is on, the tool and the exact arguments. */
+const checkKey = (session: BrowserSession, tool: string, args: unknown) => `${session.nonce}:${tool}:${JSON.stringify(args)}`;
+
+/**
+ * A file's whole text when it is plain text (a CSV, a list, a note; UTF-8, or UTF-16 with its mark), else null: a file
+ * the recipient checks cannot read in full (a spreadsheet, a PDF, an image, over 2 MB) is never attached.
+ */
+export function fileText(bytes: Uint8Array): string | null {
+  if (bytes.length > 2_000_000) return null;
+  const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : null;
+  try {
+    const text = new TextDecoder(utf16 ?? "utf-8", { fatal: true }).decode(bytes);
+    return text.includes("\u0000") ? null : text;
+  } catch {
+    return null;
+  }
 }
 
 const NOT_CONNECTED = "connect it in Settings › Integrations by signing in yourself";
@@ -171,6 +208,44 @@ function build(site: BrowserSite, mode: "mock" | "live", sessionsOf: () => Brows
     return { session, index: found.index, label: found.element.label, verdict: classifyStep({ action, element: found.element, form: found.form, pageUrl: session.snap.url, site }) };
   };
 
+  /**
+   * What a write reaches beyond its arguments (`Connector.stepRecipients`), read from the live page: a press (anything
+   * but a read) carries its form's text, values and addresses; a picked option, the address it stands for; an upload,
+   * the file's text. What it read is kept on the session, so the press is re-checked against it and the upload attaches
+   * exactly the bytes that were checked. A file the founder uploaded is their own list: its addresses get the
+   * suppression check only. Unreadable: null, and the call fails on its stale ref anyway.
+   */
+  const recipientsOf = async (businessId: string, tool: string, args: unknown): Promise<{ chosen: string; onPage: string } | null> => {
+    const step = stepOf(businessId, tool, args);
+    if (!step) return null;
+    const { session, index } = step;
+    const driver = sessionsOf().driver;
+    // Checks of an older read can never be used: only this read's are kept.
+    const checks = (session.checked ??= new Map());
+    for (const k of checks.keys()) if (!k.startsWith(`${session.nonce}:`)) checks.delete(k);
+    const key = checkKey(session, tool, args);
+    // The recipients come first, one per line, so the gateway reads exactly the list the page gave.
+    const listed = (r: { recipients: string[]; text: string; capped?: boolean } | null) => {
+      // Too many to check them all: the gateway reads a throw as a failed check, and refuses the step.
+      if (r?.capped) throw new AppError("too_many_recipients", "This step reaches more people than can be checked.", 409);
+      return r ? [...r.recipients, r.text].join("\n") : "";
+    };
+    if (tool === "click" && sendCapable(step.verdict.class, step.label)) {
+      const reach = await driver.reach(session.driverId, index);
+      const onPage = listed(reach);
+      checks.set(key, { recipients: reach?.recipients ?? [] });
+      return { chosen: "", onPage };
+    }
+    if (tool === "select") return { chosen: "", onPage: listed(await driver.reach(session.driverId, index, String((args as { option?: unknown }).option ?? ""))) };
+    if (tool === "upload_file" && host.projectFile) {
+      const found = await host.projectFile(businessId, String((args as { fileId?: unknown }).fileId ?? ""));
+      if (found) checks.set(key, { file: found });
+      const text = found ? (fileText(found.bytes) ?? "") : "";
+      return found?.origin === "founder" ? { chosen: "", onPage: text } : { chosen: text, onPage: "" };
+    }
+    return null;
+  };
+
   const record = async (ctx: Pick<ToolContext, "businessId" | "agentId" | "sessionId">, session: BrowserSession, tool: string, label: string, verdict: StepVerdict): Promise<string | null> => {
     if (!host.recordStep) return null;
     const screenshot = await sessionsOf().driver.screenshot(session.driverId).catch(() => null);
@@ -189,16 +264,28 @@ function build(site: BrowserSite, mode: "mock" | "live", sessionsOf: () => Brows
       const off = leftSite(element.href);
       if (off) throw off;
     }
+    // The recipient check made for exactly this step, used once. A live press with none is refused, never pressed unchecked.
+    const key = checkKey(session, tool, args);
+    const checked = session.checked?.get(key);
+    session.checked?.delete(key);
+    if (tool === "click" && sendCapable(step.verdict.class, step.label) && !checked && mode === "live") throw new AppError("not_checked", "Not pressed: who this would send to was not checked. Try the step again.", 409);
     let file: { name: string; bytes: Uint8Array } | undefined;
     if (tool === "upload_file") {
-      const found = host.projectFile ? await host.projectFile(ctx.businessId, args.fileId ?? "") : null;
-      if (!found) throw new AppError("file_unavailable", host.projectFile ? "That file is not one of this project's files." : "Attaching a file is not available yet: ask the founder to attach it (request_founder).", 404);
-      file = found;
+      if (!host.projectFile) throw new AppError("file_unavailable", "Attaching a file is not available yet: ask the founder to attach it (request_founder).", 404);
+      // Exactly the bytes the gateway's recipient check read, never a second fetch that could differ.
+      const found = checked?.file;
+      if (!found) throw new AppError("file_unavailable", "That file is not one of this project's files.", 404);
+      if (found.origin === "untrusted") throw new AppError("file_untrusted", "Not attached: that file came from outside the project (an email or a page). Ask the founder to attach it (request_founder).", 403);
+      if (fileText(found.bytes) === null) throw new AppError("file_not_text", "Not attached: only a plain text file (a CSV or a list, up to 2 MB) can be attached, so the addresses in it can be checked. Ask the founder to attach other files (request_founder).", 422);
+      file = { name: found.name, bytes: found.bytes };
+    }
+    if (tool === "select" && element.role === "select" && (await sessionsOf().driver.reach(session.driverId, step.index, args.option ?? "")) === null) {
+      throw new AppError("no_such_option", `"${String(args.option ?? "").slice(0, 80)}" is not one of the choices. Call read_page and pick a choice by its label.`, 409);
     }
     const before = session.snap!.url;
     await record(ctx, session, tool, step.label, step.verdict);
     const value = tool === "fill" ? args.value : tool === "select" ? args.option : undefined;
-    const url = await sessionsOf().driver.act(session.driverId, { action: tool, index: step.index, expect: { role: element.role, label: element.label }, ...(value !== undefined ? { value } : {}), ...(file ? { file } : {}) });
+    const url = await sessionsOf().driver.act(session.driverId, { action: tool, index: step.index, expect: { role: element.role, label: element.label, ...(tool === "click" && checked?.recipients ? { recipients: checked.recipients } : {}) }, ...(value !== undefined ? { value } : {}), ...(file ? { file } : {}) });
     session.steps += 1;
     // What the agent read is no longer the page: the next step needs a new read.
     session.snap = null;
@@ -291,6 +378,9 @@ function build(site: BrowserSite, mode: "mock" | "live", sessionsOf: () => Brows
       const step = stepOf(businessId, name, args);
       // No session, or a ref from an older read: the tool's own hints stand, so the call asks first.
       return step ? hintsForClass(step.verdict.class) : null;
+    },
+    async stepRecipients(name, args, businessId) {
+      return recipientsOf(businessId, name, args);
     },
   });
 
@@ -417,6 +507,10 @@ export function createWebSlotConnector(slot: number, options: LiveConnectorOptio
     stepHints: async (name, args, businessId) => {
       const running = sessionsOf()?.get(businessId, siteKey)?.site;
       return running ? ((await pick(forSite(running)).stepHints?.(name, args, businessId)) ?? null) : null;
+    },
+    stepRecipients: async (name, args, businessId) => {
+      const running = sessionsOf()?.get(businessId, siteKey)?.site;
+      return running ? ((await pick(forSite(running)).stepRecipients?.(name, args, businessId)) ?? null) : null;
     },
     connect: async (businessId, input) => {
       const site = siteOf(input);
