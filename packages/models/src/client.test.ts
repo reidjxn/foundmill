@@ -177,7 +177,7 @@ describe("LiveModelClient.complete", () => {
       expect((call.body.output_config as { format?: unknown } | undefined)?.format).toBeUndefined();
       expect(call.body.tool_choice).toEqual({ type: "tool", name: RESPOND_TOOL });
       expect((call.body.tools as { name: string; input_schema: { properties: object } }[]).map((t) => [t.name, Object.keys(t.input_schema.properties)])).toEqual([[RESPOND_TOOL, ["subject"]]]);
-      expect((call.body.system as { text: string }[]).map((b) => b.text.split("\n")[0])).toEqual(["House rules block"]);
+      expect((call.body.system as { text: string }[]).map((b) => b.text.split("\n")[0])).toEqual(["House rules block", "## Answering"]);
       // Z.ai takes effort low, high or max only (code 1210): a medium route goes as high.
       await client.complete({ route: "departmentLead", freePlan: true, messages: [{ role: "user", content: "x" }] });
       expect((calls[1]!.body.output_config as { effort?: string }).effort).toBe("high");

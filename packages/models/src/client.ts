@@ -233,6 +233,18 @@ interface CallPlan {
  */
 export const RESPOND_TOOL = "respond";
 
+/**
+ * What a model without structured outputs is told beside the respond tool (GLM-5.3 Flash; the WP-13 T10 gate runs,
+ * Dec 7, 2026: Inbox notes named people by first name or without their record, a reply invented a figure, and
+ * foundations left required fields out). Paid routes never get it.
+ */
+export const RESPOND_TOOL_NOTES = [
+  "## Answering",
+  `- Put your whole answer in the ${RESPOND_TOOL} tool's input. Fill every field the schema requires; never leave one out or empty.`,
+  "- When the inputs write a person, company or record as [[ent:<id>|Name]], write it the same way, with the full name. Never a first name alone, and never the name without its mention.",
+  "- Use only figures that appear in the inputs. Leave out a figure you would have to guess, or label it Estimate.",
+].join("\n");
+
 /** Mutable per-call state shared by the retry loop: fast mode can be switched off after a 429 or a refused beta. */
 interface AttemptState {
   fast: boolean;
@@ -432,7 +444,7 @@ export class LiveModelClient implements ModelClient {
     const respondTool = toolMode && !caps.structuredOutput && req.schema !== undefined;
     const output = req.schema && !respondTool ? (caps.structuredOutput ? structuredOutputFor(req.schema) : promptOutputFor(req.schema)) : undefined;
     if (output?.kind === "prompt") this.opts.logger?.debug({ route: req.route, gaps: output.gaps.slice(0, 5) }, "schema not expressible as structured output; sending it in the system prompt instead");
-    const systemBlocks = output?.kind === "prompt" ? [...systemTexts(req.system), output.instruction] : req.system;
+    const systemBlocks = output?.kind === "prompt" ? [...systemTexts(req.system), output.instruction] : respondTool ? [...systemTexts(req.system), RESPOND_TOOL_NOTES] : req.system;
     const system = buildSystem(systemBlocks, req.cacheSystem);
     const base: Omit<Anthropic.MessageCreateParamsNonStreaming, "messages"> = {
       model: resolution.modelId,
