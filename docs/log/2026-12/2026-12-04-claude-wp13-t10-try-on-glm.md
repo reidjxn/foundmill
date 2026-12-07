@@ -32,7 +32,10 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
   - `evals-agents-e2e.yml` has a `plan` input (`platform` or `try`). It passes the `ZAI_API_KEY` secret on both plans, because a platform run has one free-plan case. On a Try run the job fails early if the key is missing.
   - `evals-free-plan.yml` now runs on GLM, with the same check on the key.
 - **Docs.** The founder's answers are recorded in FOUNDMILL.md (the entry-plan paragraph) and in WP-13, whose T10 is rewritten.
-- **The privacy policy.** The founder approved the wording on Dec 7, 2026, and it is used word for word. Z.ai's processor detail now reads: "The AI model that runs your project's AI work (your agents, Inbox notes, ideas and drafts) while your project is on the Try plan. Web search uses Anthropic." `PRIVACY_UPDATED` is Dec 7, 2026. "Singapore." stays at the end, as every processor line ends with where it processes.
+- **The privacy policy.** Z.ai's processor detail uses the wording the founder approved on Dec 7, 2026:
+  - "The AI model that runs your project's AI work (your agents, Inbox notes, ideas and drafts) while your project is on the Try plan. Web search uses Anthropic."
+  - "Singapore." stays at the end, as every processor line ends with where it processes.
+  - `PRIVACY_UPDATED` is Dec 7, 2026.
 
 ## Decisions
 - **No fallback to Anthropic, anywhere.** A live free call with no Z.ai client is refused with a plain sentence instead of being moved. Mock mode keeps working without a key, so `MODEL_MODE=mock` still runs the golden path.
