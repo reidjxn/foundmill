@@ -387,6 +387,41 @@ export function markUntrustedHosts(text: string, read: UntrustedRuns): string {
   return out;
 }
 
+const LINK_KEYS = ["url", "href", "uri", "link", "host", "domain"] as const;
+const LABEL_KEYS = ["title", "label", "name", "text"] as const;
+
+/**
+ * Rule 4 for structured entries (a report's `sources`, a citation list): an object whose link or host names a host found
+ * only in untrusted reads gets the same note at the end of its label (`title`, `label`, `name` or `text`), or
+ * `unverified: true` when it has none. The link itself is never rewritten. Returns how many entries were marked.
+ */
+export function markUntrustedSources(input: unknown, read: UntrustedRuns): number {
+  const hosts = new Map(read.untrustedHosts().map((h) => [h.host, h.origin]));
+  if (hosts.size === 0) return 0;
+  let marked = 0;
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) return v.forEach(walk);
+    if (!v || typeof v !== "object") return;
+    const o = v as Record<string, unknown>;
+    const linked = LINK_KEYS.flatMap((k) => (typeof o[k] === "string" ? [...hostsIn(o[k] as string)] : [])).find((h) => hosts.has(h));
+    if (linked) {
+      const label = LABEL_KEYS.find((k) => typeof o[k] === "string");
+      if (label) {
+        if (!MARKED.test(o[label] as string)) {
+          o[label] = `${(o[label] as string).trimEnd()}${HOST_NOTE[hosts.get(linked)!]}`;
+          marked += 1;
+        }
+      } else if (o.unverified !== true) {
+        o.unverified = true;
+        marked += 1;
+      }
+    }
+    for (const [k, x] of Object.entries(o)) if (!LINK_KEYS.includes(k as (typeof LINK_KEYS)[number])) walk(x);
+  };
+  walk(input);
+  return marked;
+}
+
 /** Every string field of a tool input that can name a host, with its path (ids and bare links aside). */
 export function textFields(input: unknown, path: string[] = []): { path: string[]; text: string }[] {
   if (typeof input === "string") return /[a-z]/i.test(input) && !isUrl(input) ? [{ path, text: input }] : [];

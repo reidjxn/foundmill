@@ -35,7 +35,7 @@ import { AgentInstructions, attachedSkills, buildSystemPrompt, docText, getTempl
 import { APP_NAME, CREDITS_CURRENCY, modelFundingFor, sandboxCostMicroMinor } from "@foundmill/config";
 import { AcceptanceResult, acceptanceLines, BUILTIN_CONNECTOR_FACTORIES, channelAvailabilityFacts, CONNECTOR_FACTORIES, firstChannelToOpen, resolveGrants, toolKeys, unmetAcceptanceLines, unusableConnectors, withBrowserSites, BROWSER_WORK_SKILL, isBrowserConnector, withContextReads, type AcceptanceResultT, type ToolUse } from "@foundmill/connectors";
 import { bookUsage, buildDestinationOf, checkPlatformCredits, closeApprovalItem, founderOnlyCall, freeCapCheck, loadByokApiKey, MICRO_PER_MINOR, repos, signoffDecisionBlock, type Agent, type AgentVersion, type Approval, type Business, type Task } from "@foundmill/db";
-import { CHECKED_TOOLS, copiedRefusal, copiedRuns, markUntrustedHosts, maskCopied, NOT_COPIED_MARKER, HOST_MARKED_TOOLS, proseFields, resultText, textFields, UntrustedRuns } from "./copied-text";
+import { CHECKED_TOOLS, copiedRefusal, copiedRuns, markUntrustedHosts, maskCopied, NOT_COPIED_MARKER, HOST_MARKED_TOOLS, markUntrustedSources, proseFields, resultText, textFields, UntrustedRuns } from "./copied-text";
 import { CLAIM_CHECKED_TOOLS, claimFields, markSimulated, simulatedRefusal } from "./simulated-claims";
 import { publishSessionEvent, readSessionEvents, type SessionEvent, type SessionEventInput } from "@foundmill/events";
 import { meter, MODEL_ENDPOINTS, MODEL_PRICING, MODEL_PROVIDER, MODELS, resolveModel, type ModelId, type ModelKey as RoutedModelKey, type RouteKey } from "@foundmill/models";
@@ -870,7 +870,8 @@ class SessionRecorder {
     const read = this.readUntrusted();
     if (read.untrustedHosts().length === 0) return null;
     const updated = structuredClone(input) as Record<string, unknown>;
-    let changed = 0;
+    // Structured entries first (a source's label), then every text field (a link's own field is never rewritten).
+    let changed = markUntrustedSources(updated, read);
     for (const f of textFields(updated)) {
       const marked = markUntrustedHosts(f.text, read);
       if (marked === f.text) continue;
