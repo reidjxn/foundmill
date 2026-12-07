@@ -131,13 +131,27 @@ export interface ModelCapabilities {
    * format" block (client.ts): Z.ai's endpoint ignores the format and answers in prose (WP-13 T1, Nov 16, 2026).
    */
   structuredOutput: boolean;
+  /**
+   * The effort levels the model takes, when not all of them. Z.ai refuses any other with code 1210 ("always engages in
+   * thinking ... please use low, high, or max"; the WP-13 T10 gate run, Dec 7, 2026).
+   */
+  efforts?: readonly Effort[];
 }
 export const MODEL_CAPABILITIES: Record<ModelKey, ModelCapabilities> = {
   opus: { effort: true, fastMode: true, temperature: false, structuredOutput: true },
   sonnet: { effort: true, fastMode: false, temperature: false, structuredOutput: true },
   haiku: { effort: true, fastMode: false, temperature: false, structuredOutput: true },
-  glm: { effort: true, fastMode: false, temperature: true, structuredOutput: false },
+  glm: { effort: true, fastMode: false, temperature: true, structuredOutput: false, efforts: ["low", "high", "max"] },
 };
+
+const EFFORT_ORDER: readonly Effort[] = ["low", "medium", "high", "xhigh", "max"];
+
+/** The effort a model takes for the one asked: unchanged, or the next level up it accepts (GLM: medium → high). */
+export function fitEffort(effort: Effort, modelKey: ModelKey): Effort {
+  const allowed = MODEL_CAPABILITIES[modelKey].efforts;
+  if (!allowed || allowed.includes(effort)) return effort;
+  return EFFORT_ORDER.slice(EFFORT_ORDER.indexOf(effort)).find((e) => allowed.includes(e)) ?? allowed[allowed.length - 1]!;
+}
 
 /** Beta header for Opus fast mode (Claude API only; not Bedrock, Vertex or Foundry). */
 export const FAST_MODE_BETA = "fast-mode-2026-02-01";
@@ -355,7 +369,7 @@ export function resolveModel(route: RouteKey, override?: ModelKey, options: Reso
   const moved = saver !== null && RANK[saver] < RANK[modelKey];
   if (moved) modelKey = saver;
   const caps = MODEL_CAPABILITIES[modelKey];
-  const effort = def.effort && caps.effort ? def.effort : undefined;
+  const effort = def.effort && caps.effort ? fitEffort(def.effort, modelKey) : undefined;
   const resolution: RouteResolution = { route, modelKey, modelId: MODELS[modelKey], locked, warning, batch: def.batch === true, maxTokens: maxTokensFor(def.maxTokens, modelKey, effort) };
   if (moved) resolution.lowCredits = true;
   if (effort) resolution.effort = effort;

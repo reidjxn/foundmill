@@ -49,7 +49,7 @@ import { parseJsonLoose } from "./json";
 import { MockModelClient, type MockModelClientOptions } from "./mock";
 import { type MeterResult, type ModelPrice, ZERO_USAGE, addUsage, estimateTokens, meter, meterWebSearch, priceForServed, sumMeters } from "./pricing";
 import { RateLimiter, backoffWithJitter, parseRateLimitHeaders } from "./rate-limit";
-import { FAST_MODE_BETA, MODELS, MODEL_CAPABILITIES, SERVER_FALLBACK_BETA, SERVER_FALLBACK_KEYS, type RouteResolution, resolveModel } from "./routing";
+import { FAST_MODE_BETA, MODELS, MODEL_CAPABILITIES, SERVER_FALLBACK_BETA, fitEffort, SERVER_FALLBACK_KEYS, type RouteResolution, resolveModel } from "./routing";
 import { type StreamCallArgs, type StreamCallResult, StreamInterruptedError, runStructuredStream } from "./structured-stream";
 import type {
   BatchItem,
@@ -415,7 +415,7 @@ export class LiveModelClient implements ModelClient {
       ...(system ? { system } : {}),
     };
     const wanted = req.effort ?? resolution.effort;
-    const effort = wanted && caps.effort ? wanted : undefined;
+    const effort = wanted && caps.effort ? fitEffort(wanted, resolution.modelKey) : undefined;
     if (wanted && !effort) this.opts.logger?.debug({ route: req.route, model: resolution.modelId }, "effort dropped: this model has no effort parameter");
     const outputConfig: Anthropic.OutputConfig = {};
     if (output?.kind === "format") outputConfig.format = output.format;

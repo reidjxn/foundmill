@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FREE_PLAN_HAIKU_ROUTES, ALWAYS_THINKS, IMAGE_MODELS, VIDEO_MODELS, LOW_EFFORT_MAX_TOKENS, MODELS, MODEL_CAPABILITIES, PLAIN_MAX_TOKENS, ROUTES, THINKING_MAX_TOKENS, lowCreditsModel, maxTokensFor, resolveModel, routeAcceptsImages, type RouteKey, MODEL_ENDPOINTS, MODEL_PROVIDER } from "./routing";
+import { FREE_PLAN_HAIKU_ROUTES, ALWAYS_THINKS, IMAGE_MODELS, VIDEO_MODELS, LOW_EFFORT_MAX_TOKENS, MODELS, MODEL_CAPABILITIES, PLAIN_MAX_TOKENS, ROUTES, THINKING_MAX_TOKENS, fitEffort, lowCreditsModel, maxTokensFor, resolveModel, routeAcceptsImages, type RouteKey, MODEL_ENDPOINTS, MODEL_PROVIDER } from "./routing";
 
 describe("routing (BUILD §10.1)", () => {
   it("MODELS and ROUTES are exactly the spec table", () => {
@@ -127,7 +127,7 @@ describe("routing (BUILD §10.1)", () => {
       opus: { effort: true, fastMode: true, temperature: false, structuredOutput: true },
       sonnet: { effort: true, fastMode: false, temperature: false, structuredOutput: true },
       haiku: { effort: true, fastMode: false, temperature: false, structuredOutput: true },
-      glm: { effort: true, fastMode: false, temperature: true, structuredOutput: false },
+      glm: { effort: true, fastMode: false, temperature: true, structuredOutput: false, efforts: ["low", "high", "max"] },
     });
   });
 
@@ -141,6 +141,9 @@ describe("routing (BUILD §10.1)", () => {
       expect([session.modelKey, session.modelId, session.warning, session.lowCredits, session.speed]).toEqual(["glm", MODELS.glm, undefined, undefined, undefined]);
     }
     expect(resolveModel("ideation", undefined, { freePlan: true }).effort).toBe("low");
+    // Z.ai takes low, high or max only (code 1210 otherwise, the T10 gate run): a medium route runs at high on GLM.
+    for (const route of Object.keys(ROUTES) as RouteKey[]) expect([undefined, "low", "high", "max"]).toContain(resolveModel(route, undefined, { freePlan: true }).effort);
+    expect([fitEffort("medium", "glm"), fitEffort("xhigh", "glm"), fitEffort("low", "glm"), fitEffort("medium", "opus")]).toEqual(["high", "max", "low", "medium"]);
     // The readers, the agents, the notes and the planners of a free account run on GLM too (founder, Dec 4, 2026).
     for (const route of ["quarantinedReader", "worker", "departmentLead", "conversation", "inboxComposer", "planCompiler", "skillGrader"] as const) expect(resolveModel(route, undefined, { freePlan: true }).modelKey).toBe("glm");
     expect([MODEL_PROVIDER.glm, MODEL_PROVIDER.haiku, MODEL_ENDPOINTS.zai.baseURL]).toEqual(["zai", "anthropic", "https://api.z.ai/api/anthropic"]);
