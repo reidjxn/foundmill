@@ -55,6 +55,10 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
   - It answers the Inbox notes' naming failures, the conversation's invented figure and foundations' missing fields.
   - Paid routes never get it. It sits in the client because the client already adds the "## Response format" block for the same purpose.
 
+- **A GLM session is told to finish.** The agents gate run on Try's routing (Dec 7, 2026; run 47801589650) passed 57 of 58 sessions and every utility golden task, for $0.69 (Estimate). The one failure, quality.incoming_check, read the same evidence again and retried pages that had failed, then ran out of the eval's 10-minute case deadline before saving its report.
+  - GLM sessions now get a short "## Finishing the task" block after their instructions: read once, say a failed page once and move on, and save and complete once the evidence is in (`GLM_SESSION_NOTES`). Paid sessions never get it.
+  - The case deadline is unchanged (Session 1: not raised unless the paid route is near it too).
+
 ## Decisions
 - **No fallback to Anthropic, anywhere.** A live free call with no Z.ai client is refused with a plain sentence instead of being moved. Mock mode keeps working without a key, so `MODEL_MODE=mock` still runs the golden path.
 - **Try has no half-price training check** (Session 1's ask, the same day). Since D11 (#438), checks default to the half-price batch path, and Z.ai has no batch API. So on Try:

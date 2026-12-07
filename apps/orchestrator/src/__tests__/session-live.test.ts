@@ -32,7 +32,7 @@ import { makeToolContext } from "@foundmill/connectors/testing/contract-suite";
 import { MIN_SESSION_CAP_MINOR } from "../cycle-contract";
 import { UNDER_FLOOR_SUMMARY } from "../activities/session-budget";
 import { openAgentSession } from "../activities/dispatch";
-import { ACCEPTANCE_BRIEF, ACCEPTANCE_BRIEF_SAMPLE, REPORT_TURN, ACCEPTANCE_EGRESS, ACCEPTANCE_FALLBACK_COMMAND, NO_REPORT_REASON, ACCEPTANCE_RUN_LOG, classifyTurnEnd, createSessionActivities, TASK_CLOSING_LINE, FREE_PLAN_SWITCH_NOTE, freeSessionModel, lastAttemptNote, NO_CHANGES_REASON, NO_CHANGES_TURN, NOT_VERIFIED_NOTE, SANDBOX_TTL_MINUTES, sessionSystemPrompt } from "../activities/session";
+import { ACCEPTANCE_BRIEF, ACCEPTANCE_BRIEF_SAMPLE, REPORT_TURN, ACCEPTANCE_EGRESS, ACCEPTANCE_FALLBACK_COMMAND, NO_REPORT_REASON, ACCEPTANCE_RUN_LOG, classifyTurnEnd, createSessionActivities, TASK_CLOSING_LINE, FREE_PLAN_SWITCH_NOTE, freeSessionModel, GLM_SESSION_NOTES, lastAttemptNote, NO_CHANGES_REASON, NO_CHANGES_TURN, NOT_VERIFIED_NOTE, SANDBOX_TTL_MINUTES, sessionSystemPrompt } from "../activities/session";
 import { connectSubject, handOffSubject } from "../activities/hand-off";
 import { SessionDrain } from "../drain";
 import { emitEvent } from "../events";
@@ -2914,6 +2914,8 @@ describe("runAgentSession (live runner): a free business's session (WP-13 T4)", 
     expect(options.maxBudgetUsd).toBeUndefined();
     expect(options.env).toMatchObject({ ANTHROPIC_BASE_URL: MODEL_ENDPOINTS.zai.baseURL, ANTHROPIC_AUTH_TOKEN: ZAI_KEY, ANTHROPIC_DEFAULT_OPUS_MODEL: MODELS.glm, ANTHROPIC_DEFAULT_SONNET_MODEL: MODELS.glm, ANTHROPIC_DEFAULT_HAIKU_MODEL: MODELS.glm, ANTHROPIC_SMALL_FAST_MODEL: MODELS.glm, CLAUDE_CODE_SUBAGENT_MODEL: MODELS.glm });
     expect(options.env.ANTHROPIC_API_KEY).toBeUndefined();
+    // A GLM session is told to read once and finish (the Dec 7, 2026 gate run); a paid session is not.
+    expect(String((calls[0]!.options as { systemPrompt: string }).systemPrompt).endsWith(GLM_SESSION_NOTES)).toBe(true);
     expect(JSON.stringify(options.env)).not.toContain(MODEL_KEY);
     // The SDK's own costUSD (9.99) is not used: 2,000 in and 400 out at GLM's list price.
     expect(result.costMicroMinor).toBe(meter({ inputTokens: 2_000, outputTokens: 400, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 }, MODELS.glm).costMicroMinor);

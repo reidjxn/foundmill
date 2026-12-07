@@ -271,6 +271,18 @@ interface SdkAssistantUsage {
  * the SDK does not know its price and reports an Opus-class `costUSD` for it (measured Nov 16, 2026: 35 times GLM's).
  */
 /** What a free session says when someone asks it to move to a Claude model (WP-13). */
+/**
+ * What a GLM-5.3 Flash session is told after its instructions (WP-13 T10; the Dec 7, 2026 gate run on Try's routing:
+ * quality.incoming_check read the same evidence again, retried pages that had failed, and ran out of time before it
+ * saved its report). Paid sessions never get it.
+ */
+export const GLM_SESSION_NOTES = [
+  "## Finishing the task",
+  "- Read what you need once. Do not fetch a page or read a report again after you have it.",
+  "- When a page fails to load, say so once and move on. Do not keep trying other copies of it.",
+  "- Once the evidence for the task is in, save your report and complete the task. A finished task that names an honest gap is better than an unfinished one.",
+].join("\n");
+
 export const FREE_PLAN_SWITCH_NOTE = "On the free plan this session stays on its model. Claude models come with a paid plan, or with your own Anthropic key.";
 
 /**
@@ -1769,6 +1781,7 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
   // Everything that can fail without a workspace runs before one exists (no restored code left on disk, no token).
   const systemPrompt = sessionSystemPrompt({ business: live.business, instructions: instructionsFor(live.version, live.template), description: live.template.description, briefText: live.briefText, skills: live.skills, task, toolRefs: grants.toolRefs, preloadAlways: skillsPreloadFor({ mode: deps.env.SKILLS_PRELOAD, businessId: live.business.id, taskKind: task.kind }) === "on" });
   if (!hasClubRulesPrefix(systemPrompt)) throw new Error("house rules missing from the system prompt");
+  const sessionPrompt = launch.modelKey === "glm" ? `${systemPrompt}\n\n${GLM_SESSION_NOTES}` : systemPrompt;
   const policy = sdkToolPolicyFor(task.kind, grants.mcpTools);
   const sdk = await import("@anthropic-ai/claude-agent-sdk");
   // SEC-3: the SDK process lives in a private per-session workspace (cwd, HOME, TMPDIR), with a from-scratch environment
@@ -2249,7 +2262,7 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
     q = sdk.query({
       prompt: queue.messages(),
       options: {
-        systemPrompt,
+        systemPrompt: sessionPrompt,
         model: launch.modelId,
         mcpServers,
         tools: policy.tools,
