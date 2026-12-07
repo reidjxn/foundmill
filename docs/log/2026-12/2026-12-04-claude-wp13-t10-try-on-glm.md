@@ -32,6 +32,7 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
   - `evals-agents-e2e.yml` has a `plan` input (`platform` or `try`). It passes the `ZAI_API_KEY` secret on both plans, because a platform run has one free-plan case. On a Try run the job fails early if the key is missing.
   - `evals-free-plan.yml` now runs on GLM, with the same check on the key.
 - **Docs.** The founder's answers are recorded in FOUNDMILL.md (the entry-plan paragraph) and in WP-13, whose T10 is rewritten.
+- **The privacy policy.** The founder approved the wording on Dec 7, 2026, and it is used word for word. Z.ai's processor detail now reads: "The AI model that runs your project's AI work (your agents, Inbox notes, ideas and drafts) while your project is on the Try plan. Web search uses Anthropic." `PRIVACY_UPDATED` is Dec 7, 2026. "Singapore." stays at the end, as every processor line ends with where it processes.
 
 ## Decisions
 - **No fallback to Anthropic, anywhere.** A live free call with no Z.ai client is refused with a plain sentence instead of being moved. Mock mode keeps working without a key, so `MODEL_MODE=mock` still runs the golden path.
@@ -47,12 +48,11 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
   - `agent-profile.spec.ts` is unchanged: its seeded project is on a paid plan, so the half-price button stays there. The api's training test covers Try's single "Run now".
 
 ## Not done
-- **The live gate on GLM.** Session 1 dispatches `evals-free-plan.yml` and `evals-agents-e2e.yml` with `plan=try` once the founder adds the repository secret `ZAI_API_KEY` (the eval key).
+- **The live gate on GLM.** Session 1 dispatches `evals-free-plan.yml` and `evals-agents-e2e.yml` with `plan=try` on this branch; the repository secret `ZAI_API_KEY` (a separate eval key) is in place since Dec 7, 2026.
   - Estimated cost: $1 to $3 for the free-plan suites, and $1 to $2.50 a pass for the agents (Estimate).
 - **D5 (`glmMax`, the full GLM-5.3 for readers).** Built only if the injection suites fail on GLM-5.3 Flash.
 - **Z2 in production (founder only, Railway).**
   - Set `ZAI_API_KEY` on api, composer and gateway.
   - Remove `FREE_SESSION_MODEL` from the orchestrator if it is set.
   - Until the key is on a service, that service refuses Try's AI calls in live mode. So set the key before deploying this change.
-- **The privacy policy line** (`apps/web/content/legal/privacy.ts`, the Z.ai processor detail): it says Z.ai serves "your agents' work" on the free plan, and Z.ai now serves all of a Try project's AI. The founder approves the new words.
 - **Copy and comments that still say a free account runs on Haiku 5.5.** These are in the config pricing comment, the db funding comment and the shared constants comment. They are not user-facing, so they are left for the next change in those files.
