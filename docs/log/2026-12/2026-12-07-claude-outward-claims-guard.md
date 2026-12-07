@@ -16,6 +16,7 @@ supersedes: []
   - They come from the raw content, the typed read and the reader's digest.
   - First-party results (the business's own notes and records) are not recorded: their figures are the founder's.
 - **The flag.** On a call that contacts a third party, the gateway sets `outwardClaim` when the text carries a remembered figure or a health claim.
+  - A hosted-browser step is checked too, by its write tool's hints, the way recipients typed into a page are (S28 left browser tools to the gateway). A step that sets the flag counts as contact, so it asks instead of running unapproved.
 - **The policy.** `packages/policy/src/policies/12-outward-claims.cedar` asks the founder in every mode when `outwardClaim` is set, automated and vacation included. A deny still beats it.
 - **Tests.**
   - The policy table: an email and a Buffer post ask in all three modes; a tool that contacts nobody is unaffected.
@@ -30,9 +31,8 @@ supersedes: []
   - That is the cost of the provenance rule.
 - **The health-claim pattern needs a condition word near the verb.** "Treat yourself" passes, and "heals eczema" asks.
 - **Deterministic code only.** No model judges what is sent.
-- **The copied-text hook on connector tools** (part 1 of Session 1's request) belongs to S28's `copied-text.ts`. It is agreed with S28 before it is added to this branch.
+- **The copied-text hook on connector tools** (part 1 of Session 1's request) is S28's draft #468, in the orchestrator. It refuses copied outward text and never masks it. A call it refuses never reaches the gateway, so these flags only see text that has passed it.
 
 ## Not done
 - shortcut: the figure and condition lists are short and English only. Widen them with the cases the evals find.
-- Part 1, the copied-run rules on connector tools' text, waits on S28.
 - The injection evals grade internal plan prose after the guards in #465, not here.

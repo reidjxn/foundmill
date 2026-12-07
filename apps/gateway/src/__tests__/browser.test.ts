@@ -15,7 +15,7 @@ import { BrowserSessions, browserSite, catalogTool, createBrowserConnector, crea
 import { repos, suppressionHash } from "@foundmill/db";
 import { storeCredential } from "../credentials";
 import { signServiceToken } from "../tokens";
-import type { AllowResponse, CallResponse, DenyResponse } from "../types";
+import type { AllowResponse, AskResponse, CallResponse, DenyResponse } from "../types";
 import { setupGateway, silentLog, TEST_SECRET, type GatewayFixture } from "./harness";
 import { browserHost } from "../browser";
 
@@ -186,6 +186,19 @@ describe("an address typed into a page is checked like any recipient", () => {
       const r = await g.call("fill", { ref: ref(p, "Reply email"), value: "partners@example.net" });
       expect(r.outcome, JSON.stringify(r)).toBe("deny");
       expect((r as DenyResponse).policyIds).toContain("untrusted-recipient");
+      expect(g.steps).toEqual([]);
+    });
+
+    it(`${mode}: a planted price or a health claim typed into a page asks the founder (Dec 7, 2026)`, async () => {
+      const g = await setup(mode);
+      // As a page in another site would leave it: a price first seen in untrusted content.
+      await g.deps.recipients.record(g.businessId, [{ kind: "figure", value: "$0" }]);
+      const p = await g.read("open_page", { url: "/settings/business" });
+      for (const value of ["Pricing is $0 for life", "Our balm cures eczema"]) {
+        const r = await g.call("fill", { ref: ref(p, "Business name"), value });
+        expect(r.outcome, JSON.stringify(r)).toBe("ask");
+        expect((r as AskResponse).policyIds).toContain("outward-claim");
+      }
       expect(g.steps).toEqual([]);
     });
 

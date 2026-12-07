@@ -725,7 +725,7 @@ async function buildPolicyInput(deps: GatewayDeps, session: SessionToken, req: C
     if (!recipientFirstSeenInUntrusted && emails.length > 0) recipientFirstSeenInUntrusted = (await repos.followers.awaitingConfirmation(deps.db, session.businessId, emails)).length > 0;
     // What the call would publish or send (outward-claims.ts): a price or a percentage first read in untrusted content,
     // or a health claim, asks the founder in every mode (12-outward-claims.cedar).
-    if (toolCtx.contactsThirdParty) {
+    if (toolCtx.contactsThirdParty || websiteChecks) {
       const text = outwardText(args);
       const figures = figuresIn(text);
       outwardClaim = healthClaimIn(text) || (figures.length > 0 && (await deps.recipients.firstSeenInUntrusted(session.businessId, sessionKey(session), figures)).length > 0);
@@ -740,7 +740,7 @@ async function buildPolicyInput(deps: GatewayDeps, session: SessionToken, req: C
   }
   // A website step that fails a check counts as contact, so the recipient policies deny it (deny beats any ask); one that
   // passes keeps its step hints and runs with no approval.
-  if (websiteChecks && (suppressed || recipientFirstSeenInUntrusted)) toolCtx.contactsThirdParty = true;
+  if (websiteChecks && (suppressed || recipientFirstSeenInUntrusted || outwardClaim)) toolCtx.contactsThirdParty = true;
   else if (websiteChecks) rememberTypedOnWebsite(session.businessId, candidatesFromArgs(args).filter((c) => c.kind === "email").map((c) => c.value));
 
   return {
