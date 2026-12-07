@@ -78,6 +78,7 @@ export const CEDAR_SCHEMA: SchemaJson<string> = {
               amountMinor: long,
               recipient: { ...str, required: false },
               recipientFirstSeenInUntrusted: bool,
+              outwardClaim: bool,
               recipientCountry: { ...str, required: false },
               localTimeAtRecipient: { ...str, required: false },
               suppressed: bool,

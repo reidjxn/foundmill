@@ -806,6 +806,16 @@ class SessionRecorder {
    * refusal the first time, and the input with every copied run masked after that.
    */
   async checkCopied(toolName: string, input: unknown): Promise<{ deny: string } | { updatedInput: Record<string, unknown> } | null> {
+    // Text that leaves the project (an email, a post, a campaign): the same copied-run rules on every text field, refused
+    // every time and never masked, since a marker inside a customer's email or a public post is worse than a rewrite.
+    const outward = /^mcp__(.+?)__(.+)$/.exec(toolName);
+    if (outward && outward[1] !== "platform" && input && typeof input === "object" && outwardTool(outward[1]!, outward[2]!)) {
+      const read = this.readUntrusted();
+      const runs = textFields(input).flatMap((f) => copiedRuns(f.text, read));
+      if (runs.length === 0) return null;
+      await this.publishRaw({ kind: "note", at: this.deps.clock.now().toISOString(), source: "system", level: "warn", text: `Refused ${outward[1]}.${outward[2]}: it repeated text from a page or tool word for word in something that leaves the project; the agent is asked to write it again.` });
+      return { deny: copiedRefusal(runs) };
+    }
     const m = /^mcp__platform__(.+)$/.exec(toolName);
     if (!m || !CHECKED_TOOLS.has(m[1]!) || !input || typeof input !== "object") return null;
     const read = this.readUntrusted();
@@ -3074,6 +3084,30 @@ function notSwitchedOnDeny(text: string): boolean {
   const m = /"policyIds"\s*:\s*\[([^\]]*)\]/.exec(text);
   const ids = m ? [...m[1]!.matchAll(/"([^"]+)"/g)].map((x) => x[1]!) : [];
   return ids.length > 0 && ids.every((id) => NOT_SWITCHED_ON_POLICY_IDS.has(id));
+}
+
+/**
+ * Whether a connector's tool sends or publishes outside the project (its `policyHints` say it contacts a third party):
+ * an email, a post, a campaign. The hosted browser's tools are left out: their hints are set per page at the gateway, and
+ * copying a page's text into a form is ordinary browser work. Unknown tools are not outward here (the gateway decides).
+ */
+const outwardTools = new Map<string, boolean>();
+export function outwardTool(connectorKey: string, tool: string): boolean {
+  const key = `${connectorKey}.${tool}`;
+  let out = outwardTools.get(key);
+  if (out === undefined) {
+    out = false;
+    if (!isBrowserConnector(connectorKey)) {
+      const factory = (CONNECTOR_FACTORIES as Record<string, (() => { policyHints: Record<string, { contactsThirdParty?: boolean } | undefined> }) | undefined>)[connectorKey] ?? (BUILTIN_CONNECTOR_FACTORIES as Record<string, (() => { policyHints: Record<string, { contactsThirdParty?: boolean } | undefined> }) | undefined>)[connectorKey];
+      try {
+        out = factory?.().policyHints?.[tool]?.contactsThirdParty === true;
+      } catch {
+        out = false;
+      }
+    }
+    outwardTools.set(key, out);
+  }
+  return out;
 }
 
 /** A connector's display name for the founder, or its key when the catalog does not know it. */

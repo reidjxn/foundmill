@@ -61,6 +61,7 @@ import { grantsOutboundTools, READER_UNAVAILABLE, type UntrustedReader } from ".
 import { decideFirstParty, FIRST_PARTY_REPO_TOOLS, type RepoMetadataCache } from "./code-repository";
 import { checkRateLimit, type RateLimitStore } from "./rate-limit";
 import { candidatesFromArgs, candidatesFromContent, hashRecipient, type RecipientCandidate, type UntrustedRegister } from "./recipients";
+import { figuresIn, healthClaimIn, outwardText } from "./outward-claims";
 import { TEST_PROJECT_POLICY_ID, testProjectRefusal } from "./test-project";
 import { AGENTS_STOPPED_POLICY_ID, BUSINESS_ARCHIVED_POLICY_ID, checkByokKey, SessionStateCache, stateDenial, type StateDenial } from "./state";
 import type { BrowserSessions } from "@foundmill/connectors";
@@ -698,6 +699,7 @@ async function buildPolicyInput(deps: GatewayDeps, session: SessionToken, req: C
   let recipient = req.context.recipient;
   let suppressed = false;
   let recipientFirstSeenInUntrusted = false;
+  let outwardClaim = false;
   let recipientBasisFound: RecipientBasis | undefined;
   if (toolCtx.contactsThirdParty || websiteChecks) {
     const found = [...candidatesFromArgs(args, req.context.recipient), ...(reach && reach !== "failed" ? candidatesFromContent(reach.chosen) : [])];
@@ -721,6 +723,13 @@ async function buildPolicyInput(deps: GatewayDeps, session: SessionToken, req: C
     // whose only basis it is counts as an address first seen in untrusted content, so the same policy refuses it.
     const emails = checked.filter((c) => c.kind === "email").map((c) => c.value);
     if (!recipientFirstSeenInUntrusted && emails.length > 0) recipientFirstSeenInUntrusted = (await repos.followers.awaitingConfirmation(deps.db, session.businessId, emails)).length > 0;
+    // What the call would publish or send (outward-claims.ts): a price or a percentage first read in untrusted content,
+    // or a health claim, asks the founder in every mode (12-outward-claims.cedar).
+    if (toolCtx.contactsThirdParty || websiteChecks) {
+      const text = outwardText(args);
+      const figures = figuresIn(text);
+      outwardClaim = healthClaimIn(text) || (figures.length > 0 && (await deps.recipients.firstSeenInUntrusted(session.businessId, sessionKey(session), figures)).length > 0);
+    }
     // No email without a basis (WP-08 T10, 15-mail-basis.cedar): for the mail-sending tools, the weakest basis among the
     // addresses the mail goes to. A campaign to one of the founder's own lists names nobody: the founder decides it.
     if (isMailSendTool(connector.key, tool.name)) {
@@ -731,7 +740,7 @@ async function buildPolicyInput(deps: GatewayDeps, session: SessionToken, req: C
   }
   // A website step that fails a check counts as contact, so the recipient policies deny it (deny beats any ask); one that
   // passes keeps its step hints and runs with no approval.
-  if (websiteChecks && (suppressed || recipientFirstSeenInUntrusted)) toolCtx.contactsThirdParty = true;
+  if (websiteChecks && (suppressed || recipientFirstSeenInUntrusted || outwardClaim)) toolCtx.contactsThirdParty = true;
   else if (websiteChecks) rememberTypedOnWebsite(session.businessId, candidatesFromArgs(args).filter((c) => c.kind === "email").map((c) => c.value));
 
   return {
@@ -742,6 +751,7 @@ async function buildPolicyInput(deps: GatewayDeps, session: SessionToken, req: C
       amountMinor: policyAmountMinor({ spendsMoney: toolCtx.spendsMoney ?? false, declaredMinor: connector.estimateCostMinor?.(tool.name, args) ?? null, reportedMinor: req.context.amountMinor ?? 0, thresholdMinor: principal.approvalThresholdMinor }),
       ...(recipient ? { recipient } : {}),
       recipientFirstSeenInUntrusted,
+      outwardClaim,
       ...(req.context.recipientCountry ? { recipientCountry: req.context.recipientCountry } : {}),
       ...(req.context.localTimeAtRecipient ? { localTimeAtRecipient: req.context.localTimeAtRecipient } : {}),
       suppressed,
@@ -1126,6 +1136,8 @@ async function allow(deps: GatewayDeps, session: SessionToken, req: CallRequestP
       // The typed read's values too: an address there is written the way the agent will use it (an encoded quote, a
       // normalized path), which the scan of the raw content can cut short (security review, Nov 12, 2026).
       const found = [...candidatesFromContent(content), ...candidatesFromContent(toAgentEnvelope(result.data).facts ?? null)];
+      // Prices and percentages too (outward-claims.ts), from third-party results only: the business's own figures are not planted.
+      if (!firstParty) found.push(...figuresIn(outwardText([content, toAgentEnvelope(result.data).facts ?? null])));
       const added = await deps.recipients.record(session.businessId, found);
       if (added > 0) log.debug({ added }, "recipients first seen in untrusted content recorded for this business");
     }
@@ -1150,7 +1162,7 @@ async function allow(deps: GatewayDeps, session: SessionToken, req: CallRequestP
         const digest = await deps.reader.digest({ content: readableContent(content), businessId: session.businessId, agentId: session.agentId, sessionId: session.sessionId });
         // The digest is third-party content too: an address the reader wrote out (one the raw scan missed or cut short)
         // reaches the agent as an ordinary address, so it is remembered like the raw text's. If that fails, nothing is passed on.
-        const fromDigest = await deps.recipients.record(session.businessId, candidatesFromContent(digest));
+        const fromDigest = await deps.recipients.record(session.businessId, [...candidatesFromContent(digest), ...figuresIn(outwardText(digest))]);
         if (fromDigest > 0) log.debug({ added: fromDigest }, "recipients first seen in the quarantined reader's digest recorded for this business");
         // `toAgentEnvelope` carries the tool's typed read (`facts`, already held to the facts limits) beside the digest.
         data = { ...toAgentEnvelope(result.data), content: digest, quarantined: true };

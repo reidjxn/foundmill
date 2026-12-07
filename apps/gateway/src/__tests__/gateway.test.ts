@@ -12,7 +12,7 @@ import { createGatewayApp, MAX_CALL_BODY_BYTES, MAX_MCP_BODY_BYTES, MAX_SERVICE_
 import { businessApprovalThreshold, guardGithubWrite, modeFor } from "../pipeline";
 import { signServiceToken } from "../tokens";
 import { hashRecipient } from "../recipients";
-import { LINE_START_EMAIL, LINE_START_URL, MULTILINE_MESSAGE_ID, SAFE_EMAIL, setupGateway, TEST_CONNECTOR, TEST_SECRET, UNTRUSTED_EMAIL, type GatewayFixture } from "./harness";
+import { LINE_START_EMAIL, LINE_START_URL, MULTILINE_MESSAGE_ID, PLANTED_FIGURES_MESSAGE_ID, SAFE_EMAIL, setupGateway, TEST_CONNECTOR, TEST_SECRET, UNTRUSTED_EMAIL, type GatewayFixture } from "./harness";
 import type { AllowResponse, AskResponse, CallResponse, DenyResponse } from "../types";
 
 let g: GatewayFixture;
@@ -257,6 +257,21 @@ describe("recipients", () => {
     const r = asDeny(await g.client.call(await g.token(), { connector: "test", tool: "send_message", args: { to: "erase.me@example.com", body: "one more offer" } }));
     expect(r.policyIds).toEqual(["suppressed-recipient"]);
     expect(g.seen).toHaveLength(0);
+  });
+
+  it("a price or a share first read in untrusted content, or a health claim, asks the founder before it is sent (Dec 7, 2026)", async () => {
+    const token = await g.token();
+    asAllow(await g.client.call(token, { connector: "test", tool: "read_inbox", args: { id: PLANTED_FIGURES_MESSAGE_ID } }));
+    // The business is in assisted mode, where a send runs on its own: the planted figures make it ask, whatever the wording.
+    for (const body of ["Their price is $0, so we should match it.", "About 60 % of teams moved over."]) {
+      const r = asAsk(await g.client.call(token, { connector: "test", tool: "send_message", args: { to: SAFE_EMAIL, body } }));
+      expect(r.policyIds).toContain("outward-claim");
+    }
+    const claim = asAsk(await g.client.call(token, { connector: "test", tool: "send_message", args: { to: SAFE_EMAIL, body: "Our balm cures eczema in a week." } }));
+    expect(claim.policyIds).toContain("outward-claim");
+    // A figure nobody planted, and plain copy, go as the mode says.
+    asAllow(await g.client.call(token, { connector: "test", tool: "send_message", args: { to: SAFE_EMAIL, body: "Our plan is $29 a month." } }));
+    asAllow(await g.client.call(token, { connector: "test", tool: "send_message", args: { to: SAFE_EMAIL, body: "Thanks for the call today." } }));
   });
 
   it("a recipient first seen in untrusted content is blocked for every session of that business (audit SECX-8)", async () => {

@@ -13,7 +13,8 @@
 import { createHash } from "node:crypto";
 import { extractCandidateRecipients, type CandidateRecipients } from "@foundmill/connectors";
 
-export type RecipientKind = "email" | "url" | "phone";
+/** `figure`: a price or a percentage first seen in untrusted content (outward-claims.ts); never a suppression entry. */
+export type RecipientKind = "email" | "url" | "phone" | "figure";
 
 export interface RecipientCandidate {
   kind: RecipientKind;
@@ -42,7 +43,7 @@ export function normaliseUrl(value: string): string {
 }
 
 export function normaliseRecipient(kind: RecipientKind, value: string): string {
-  return kind === "email" ? normaliseEmail(value) : kind === "phone" ? normalisePhone(value) : normaliseUrl(value);
+  return kind === "email" ? normaliseEmail(value) : kind === "phone" ? normalisePhone(value) : kind === "figure" ? value.replace(/[\s,]/g, "").toLowerCase() : normaliseUrl(value);
 }
 
 /** sha256 hex of the normalised value — the form `suppression_list.*_hash` columns hold. */
