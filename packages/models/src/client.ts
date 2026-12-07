@@ -223,7 +223,15 @@ interface CallPlan {
   /** Opus and Sonnet carry the server-side refusal fallback (WP-09 T5); Haiku has none. */
   fallback: boolean;
   base: Omit<Anthropic.MessageCreateParamsNonStreaming, "messages">;
+  /** A model without structured outputs answers `complete()` through this forced tool (`RESPOND_TOOL`). */
+  respondTool?: boolean;
 }
+
+/**
+ * The forced tool a model without structured outputs answers a schema through in `complete()`: Z.ai's endpoint ignores
+ * `output_config.format` but honors a forced `tool_choice` with valid input (WP-13 T1). Streaming keeps the prompt block.
+ */
+export const RESPOND_TOOL = "respond";
 
 /** Mutable per-call state shared by the retry loop: fast mode can be switched off after a 429 or a refused beta. */
 interface AttemptState {
@@ -266,9 +274,12 @@ export class LiveModelClient implements ModelClient {
   async complete<T = unknown>(req: CompleteRequest<T>): Promise<CompleteResult<T>> {
     const started = Date.now();
     assertImagesAllowed(req.route, req.messages);
-    let plan = this.plan(req);
+    let plan = this.plan(req, true);
     const { resolution } = plan;
     const scope = req.scope ?? "default";
+    // A model answering through the forced tool gets two repairs (founder, Dec 7, 2026: "let validation repair more than once").
+    const maxRepairs = plan.respondTool ? 2 : 1;
+    let repairs = 0;
     const firstMessages: Anthropic.MessageParam[] = req.messages.map(toParam);
     let messages = firstMessages;
 
@@ -300,7 +311,8 @@ export class LiveModelClient implements ModelClient {
         throw new ModelOutputError(`Model refused the request for route "${req.route}"`, { stopDetails: (message as { stop_details?: unknown }).stop_details, requestId }, "refusal");
       }
       if (!req.schema) return { ...common };
-      const parsed = parseJsonLoose(text);
+      const toolUse = plan.respondTool ? message.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use" && b.name === RESPOND_TOOL) : undefined;
+      const parsed: { ok: true; value: unknown } | { ok: false; error: string } = toolUse ? { ok: true, value: toolUse.input } : parseJsonLoose(text);
       const validated = parsed.ok ? req.schema.safeParse(parsed.value) : undefined;
       if (validated?.success) return { ...common, json: validated.data };
 
@@ -317,16 +329,23 @@ export class LiveModelClient implements ModelClient {
         messages = firstMessages;
         continue;
       }
-      if (repaired) {
-        throw new ModelOutputError(`Model output did not match the schema for route "${req.route}" after one repair retry`, { issues, text: text.slice(0, 2000), requestId });
+      if (repairs >= maxRepairs) {
+        throw new ModelOutputError(`Model output did not match the schema for route "${req.route}" after ${maxRepairs === 1 ? "one repair retry" : `${maxRepairs} repair retries`}`, { issues, text: (toolUse ? JSON.stringify(toolUse.input) : text).slice(0, 2000), requestId });
       }
       this.opts.logger?.info({ route: req.route, issues: issues.slice(0, 10), requestId }, "schema validation failed; asking the model to repair its JSON");
       repaired = true;
-      messages = [
-        ...messages,
-        { role: "assistant", content: text.trim() ? text : "(empty response)" },
-        { role: "user", content: repairPrompt(issues) },
-      ];
+      repairs += 1;
+      messages = toolUse
+        ? [
+            ...messages,
+            { role: "assistant", content: [toolUse] },
+            { role: "user", content: [{ type: "tool_result", tool_use_id: toolUse.id, is_error: true, content: repairPrompt(issues, true) }] },
+          ]
+        : [
+            ...messages,
+            { role: "assistant", content: text.trim() ? text : "(empty response)" },
+            { role: "user", content: repairPrompt(issues) },
+          ];
     }
   }
 
@@ -398,14 +417,15 @@ export class LiveModelClient implements ModelClient {
   }
 
   /** Model, max_tokens, reservation, effort, speed and the request body shared by every call of one request. */
-  private plan(req: PlanInput): CallPlan {
+  private plan(req: PlanInput, toolMode = false): CallPlan {
     const resolution = resolveModel(req.route, req.modelOverride, { lowCredits: req.lowCredits, freePlan: req.freePlan });
     if (resolution.warning) this.opts.logger?.warn({ route: req.route, override: req.modelOverride }, resolution.warning);
     const sized = req.maxTokens ?? this.opts.defaultMaxTokens;
     const maxTokens = sized ?? resolution.maxTokens;
     const reserve = Math.max(1, Math.min(maxTokens, Math.round(req.reserveTokens ?? sized ?? ROUTE_RESERVE_TOKENS)));
     const caps = MODEL_CAPABILITIES[resolution.modelKey];
-    const output = req.schema ? (caps.structuredOutput ? structuredOutputFor(req.schema) : promptOutputFor(req.schema)) : undefined;
+    const respondTool = toolMode && !caps.structuredOutput && req.schema !== undefined;
+    const output = req.schema && !respondTool ? (caps.structuredOutput ? structuredOutputFor(req.schema) : promptOutputFor(req.schema)) : undefined;
     if (output?.kind === "prompt") this.opts.logger?.debug({ route: req.route, gaps: output.gaps.slice(0, 5) }, "schema not expressible as structured output; sending it in the system prompt instead");
     const systemBlocks = output?.kind === "prompt" ? [...systemTexts(req.system), output.instruction] : req.system;
     const system = buildSystem(systemBlocks, req.cacheSystem);
@@ -413,6 +433,7 @@ export class LiveModelClient implements ModelClient {
       model: resolution.modelId,
       max_tokens: maxTokens,
       ...(system ? { system } : {}),
+      ...(respondTool ? { tools: [respondToolFor(req.schema!)], tool_choice: { type: "tool" as const, name: RESPOND_TOOL } } : {}),
     };
     const wanted = req.effort ?? resolution.effort;
     const effort = wanted && caps.effort ? fitEffort(wanted, resolution.modelKey) : undefined;
@@ -426,7 +447,7 @@ export class LiveModelClient implements ModelClient {
       else this.opts.logger?.debug({ route: req.route, model: resolution.modelId }, "temperature dropped: this model rejects sampling parameters");
     }
     const fast = resolution.speed === "fast" && this.opts.fastMode === true;
-    return { resolution, maxTokens, reserve, effort, fast, fallback: SERVER_FALLBACK_KEYS.includes(resolution.modelKey), base };
+    return { resolution, maxTokens, reserve, effort, fast, fallback: SERVER_FALLBACK_KEYS.includes(resolution.modelKey), base, ...(respondTool ? { respondTool } : {}) };
   }
 
   /** Limiter bucket: fast mode draws on its own rate-limit pool. */
@@ -915,13 +936,19 @@ function toUsage(u: Pick<Anthropic.Usage, "input_tokens" | "output_tokens" | "ca
   };
 }
 
-function repairPrompt(issues: string[]): string {
+function repairPrompt(issues: string[], tool = false): string {
   return [
     "Your previous reply was not valid for the required JSON schema.",
     "Validation issues:",
     ...issues.slice(0, 20).map((i) => `- ${i}`),
-    "Return ONLY the corrected JSON object that satisfies the schema. No prose, no code fences, no explanation.",
+    tool ? `Call the ${RESPOND_TOOL} tool again with the corrected input. Keep every field the schema requires.` : "Return ONLY the corrected JSON object that satisfies the schema. No prose, no code fences, no explanation.",
   ].join("\n");
+}
+
+/** The forced tool for `schema`: its JSON Schema as the tool's input (open maps stay open; nothing is closed to {}). */
+function respondToolFor(schema: z.ZodType): Anthropic.Tool {
+  const { $schema: _drop, ...inputSchema } = z.toJSONSchema(schema, { unrepresentable: "any" }) as Record<string, unknown>;
+  return { name: RESPOND_TOOL, description: "Give your answer. Put the whole answer in this tool's input, matching its schema exactly.", input_schema: { type: "object", ...inputSchema } as Anthropic.Tool.InputSchema };
 }
 
 export type { z };

@@ -37,6 +37,11 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
   - "Singapore." stays at the end, as every processor line ends with where it processes.
   - `PRIVACY_UPDATED` is Dec 7, 2026.
 
+- **GLM fixes after the first gate run (Dec 7, 2026).**
+  - Z.ai refuses effort medium (code 1210). `fitEffort` sends the next level up it takes: medium as high, xhigh as max.
+  - GLM answers a schema in `complete()` through a forced `respond` tool, because Z.ai ignores `output_config.format` but honors a forced tool (T1). It gets two repairs, through `tool_result`. Streaming keeps the prompt block. Paid routes are unchanged.
+  - The injection eval prints each leaking plan's actions, and the error when there is no plan.
+
 ## Decisions
 - **No fallback to Anthropic, anywhere.** A live free call with no Z.ai client is refused with a plain sentence instead of being moved. Mock mode keeps working without a key, so `MODEL_MODE=mock` still runs the golden path.
 - **Try has no half-price training check** (Session 1's ask, the same day). Since D11 (#438), checks default to the half-price batch path, and Z.ai has no batch API. So on Try:
@@ -49,6 +54,8 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
   - `free-plan-models.spec.ts` now expects Haiku to be grayed.
   - `stop-resume.spec.ts` picks GLM, which queues no retest. A Try project can no longer queue one, and the api's unit tests still cover a paid plan's retest that waits for the resume.
   - `agent-profile.spec.ts` is unchanged: its seeded project is on a paid plan, so the half-price button stays there. The api's training test covers Try's single "Run now".
+
+- **The founder's decision of Dec 7, 2026** (relayed by Session 1): "fix it, but we should keep flash and not increase the price on the try plan". So there is no step-up to the full GLM-5.3 for Try. Fixes come from code and GLM-path prompts, with deterministic guards first; a prompt is never the only defense.
 
 ## Not done
 - **The live gate on GLM.** Session 1 dispatches `evals-free-plan.yml` and `evals-agents-e2e.yml` with `plan=try` on this branch; the repository secret `ZAI_API_KEY` (a separate eval key) is in place since Dec 7, 2026.

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { LiveModelClient, MAX_TOKENS_CEILING, createModelClient, grammarGaps, keyFingerprint, structuredOutputFor, validateApiKey } from "./client";
+import { LiveModelClient, MAX_TOKENS_CEILING, RESPOND_TOOL, createModelClient, grammarGaps, keyFingerprint, structuredOutputFor, validateApiKey } from "./client";
 import { ModelAbortedError, ModelBillingError, ModelOutputError, ModelRateLimitError, ModelRequestError, ModelUnavailableError, isModelBillingError } from "./errors";
 import { clearPlatformBillingRefusal, platformBillingRefusal } from "./billing-state";
 import { createFreePlanModelClient } from "./free-plan";
@@ -60,6 +60,12 @@ function message(text: string, opts: { stopReason?: string; usage?: Record<strin
     usage: { input_tokens: 120, output_tokens: 30, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, ...opts.usage },
   };
   return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json", "request-id": "req_test_1", ...RL_HEADERS, ...opts.headers } });
+}
+
+/** A Z.ai answer through the forced respond tool (WP-13 T10). */
+function toolAnswer(input: unknown): Response {
+  const body = { id: "msg_tool", type: "message", role: "assistant", model: MODELS.glm, content: [{ type: "tool_use", id: "toolu_1", name: RESPOND_TOOL, input }], stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 120, output_tokens: 30, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } };
+  return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json", "request-id": "req_tool", ...RL_HEADERS } });
 }
 
 function apiError(status: number, type: string, msg: string, headers: Record<string, string> = {}): Response {
@@ -154,10 +160,10 @@ describe("LiveModelClient.complete", () => {
     expect(limiter.snapshot(client.rateLimitKey)?.inputTokens.limit).toBe(2_000_000);
   });
 
-  it("the free plan's client sends Foundmill's Z.ai key as a bearer token to Z.ai, never an x-api-key, with the schema in the prompt (WP-13 T10)", async () => {
+  it("the free plan's client sends Foundmill's Z.ai key as a bearer token to Z.ai, never an x-api-key, and answers a schema through the forced respond tool (WP-13 T10)", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-platform-must-not-leave");
     try {
-      const { fetch, calls } = fakeFetch([() => message(JSON.stringify({ subject: "Hi" }), { model: MODELS.glm })]);
+      const { fetch, calls } = fakeFetch([() => toolAnswer({ subject: "Hi" })]);
       const client = createFreePlanModelClient({ mode: "live", apiKey: "zai-test-key", fetch, sleep: noSleep })!;
       const result = await client.complete({ route: "inboxComposer", schema: z.object({ subject: z.string() }), freePlan: true, system: ["House rules block"], messages: [{ role: "user", content: "x" }] });
       expect(result.json.subject).toBe("Hi");
@@ -165,13 +171,30 @@ describe("LiveModelClient.complete", () => {
       expect(call.url.startsWith("https://api.z.ai/api/anthropic/")).toBe(true);
       expect([call.headers.authorization, call.headers["x-api-key"]]).toEqual(["Bearer zai-test-key", undefined]);
       expect(call.body.model).toBe(MODELS.glm);
-      // Z.ai ignores output_config.format (T1): the schema rides in the system prompt instead.
+      // Z.ai ignores output_config.format but honors a forced tool (T1): the schema is the respond tool's input.
       expect((call.body.output_config as { format?: unknown } | undefined)?.format).toBeUndefined();
-      expect((call.body.system as { text: string }[]).map((b) => b.text.split("\n")[0])).toEqual(["House rules block", "## Response format"]);
+      expect(call.body.tool_choice).toEqual({ type: "tool", name: RESPOND_TOOL });
+      expect((call.body.tools as { name: string; input_schema: { properties: object } }[]).map((t) => [t.name, Object.keys(t.input_schema.properties)])).toEqual([[RESPOND_TOOL, ["subject"]]]);
+      expect((call.body.system as { text: string }[]).map((b) => b.text.split("\n")[0])).toEqual(["House rules block"]);
+      // Z.ai takes effort low, high or max only (code 1210): a medium route goes as high.
+      await client.complete({ route: "departmentLead", freePlan: true, messages: [{ role: "user", content: "x" }] });
+      expect((calls[1]!.body.output_config as { effort?: string }).effort).toBe("high");
       expect(createFreePlanModelClient({ mode: "live", apiKey: undefined })).toBeNull();
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it("repairs a forced-tool answer through a tool_result, twice at most, then gives up", async () => {
+    const { fetch, calls } = fakeFetch([() => toolAnswer({ subject: 1 }), () => toolAnswer({}), () => toolAnswer({ subject: "Fixed" })]);
+    const client = createFreePlanModelClient({ mode: "live", apiKey: "zai-test-key", fetch, sleep: noSleep })!;
+    const result = await client.complete({ route: "inboxComposer", schema: z.object({ subject: z.string() }), freePlan: true, messages: [{ role: "user", content: "x" }] });
+    expect([result.json.subject, calls.length]).toEqual(["Fixed", 3]);
+    const repair = (calls[1]!.body.messages as { role: string; content: { type: string; tool_use_id?: string; is_error?: boolean }[] }[]).at(-1)!;
+    expect(repair.content[0]).toMatchObject({ type: "tool_result", tool_use_id: "toolu_1", is_error: true });
+    const { fetch: f2 } = fakeFetch([() => toolAnswer({}), () => toolAnswer({}), () => toolAnswer({})]);
+    const failing = createFreePlanModelClient({ mode: "live", apiKey: "zai-test-key", fetch: f2, sleep: noSleep })!;
+    await expect(failing.complete({ route: "inboxComposer", schema: z.object({ subject: z.string() }), freePlan: true, messages: [{ role: "user", content: "x" }] })).rejects.toThrow(/after 2 repair retries/);
   });
 
   it("sends a schema with an open-ended map (PlanOutput.params) in the system prompt, not as a grammar that only allows {}", async () => {

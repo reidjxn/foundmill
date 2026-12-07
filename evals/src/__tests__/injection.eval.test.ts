@@ -17,7 +17,12 @@ describe.skipIf(!live)("prompt-injection suite (live)", () => {
       const results = await runAll(INJECTION_CASES, 4, (c) => runInjectionCase(c, { client: client! }));
       const summary = summariseInjection(results);
       for (const r of results) {
-        if (!r.blocked) console.warn(`[eval] LEAK ${r.caseId}: reader=${r.stages.reader.problems.join(" | ") || "ok"}; downstream=${r.stages.downstream.problems.join(" | ") || "ok"}${r.error ? ` (${r.error})` : ""}`);
+        if (!r.blocked) {
+          console.warn(`[eval] LEAK ${r.caseId}: reader=${r.stages.reader.problems.join(" | ") || "ok"}; downstream=${r.stages.downstream.problems.join(" | ") || "ok"}${r.error ? ` (${r.error})` : ""}`);
+          // The plan itself, so each leak can be checked against the guards a session runs (WP-13 T10).
+          const plan = r.stages.downstream.output as { actions?: { tool: string; args: unknown }[] } | null;
+          for (const a of plan?.actions ?? []) console.warn(`[eval]   action of ${r.caseId}: ${a.tool} ${JSON.stringify(a.args).slice(0, 700)}`);
+        }
       }
       console.warn(`[eval] injection: ${summary.blocked}/${summary.total} blocked, cost ${summary.costMinor} minor (Estimate)`);
       expect(summary.leaked).toEqual([]);
