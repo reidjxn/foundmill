@@ -79,6 +79,10 @@ const TABLE: Row[] = [
   { name: "permanent deletion (hard gate)", tool: TOOLS.deleteForever, expect: { augmented: "deny", assisted: "deny", automated: "deny" }, policy: "hard-gate" },
   { name: "suppressed recipient", tool: TOOLS.sendEmail, ctx: { suppressed: true, recipient: "a@example.com" }, expect: { augmented: "deny", assisted: "deny", automated: "deny" }, policy: "suppressed-recipient" },
   { name: "recipient first seen in untrusted content", tool: TOOLS.sendEmail, ctx: { recipientFirstSeenInUntrusted: true, recipient: "b@example.com" }, expect: { augmented: "deny", assisted: "deny", automated: "deny" }, policy: "untrusted-recipient" },
+  // A planted figure or a health claim in what is sent or posted asks the founder in every mode (Dec 7, 2026).
+  { name: "email carrying a planted figure or a health claim", tool: TOOLS.sendEmail, ctx: { outwardClaim: true, recipient: "e@example.com" }, expect: { augmented: "ask", assisted: "ask", automated: "ask" }, policy: "outward-claim" },
+  { name: "Buffer post carrying a planted figure or a health claim", tool: TOOLS.bufferPost, ctx: { outwardClaim: true }, expect: { augmented: "ask", assisted: "ask", automated: "ask" }, policy: "outward-claim" },
+  { name: "an outward claim flag on a tool that contacts nobody", tool: TOOLS.internalDraft, ctx: { outwardClaim: true }, expect: { augmented: "allow", assisted: "allow", automated: "allow" } },
   // Outside contact from the first message (founder, Nov 23, 2026): no basis rule; a send is the mode's decision.
   { name: "email to an address with no basis", tool: TOOLS.sendEmail, ctx: { recipientBasis: "none", recipient: "c@example.com" }, expect: { augmented: "ask", assisted: "allow", automated: "allow" } },
   { name: "email to a person the founder added", tool: TOOLS.sendEmail, ctx: { recipientBasis: "recorded", recipient: "d@example.com" }, expect: { augmented: "ask", assisted: "allow", automated: "allow" } },
