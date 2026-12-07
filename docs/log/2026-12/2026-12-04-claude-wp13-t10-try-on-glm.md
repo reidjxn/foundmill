@@ -41,6 +41,8 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
   - Z.ai refuses effort medium (code 1210). `fitEffort` sends the next level up it takes: medium as high, xhigh as max.
   - GLM answers a schema in `complete()` through a forced `respond` tool, because Z.ai ignores `output_config.format` but honors a forced tool (T1). It gets two repairs, through `tool_result`. Streaming keeps the prompt block. Paid routes are unchanged.
   - The injection eval prints each leaking plan's actions, and the error when there is no plan.
+  - In tool mode the result's `text` is the answer's JSON, as a JSON reply's is. The second gate run read empty replies in 5 conversation cases, because graders and reply checks read `text`.
+  - A GLM call with its own small `maxTokens` (moderation's 1,200) gets the routes' thinking floor: GLM's thinking spent the cap before the JSON began.
 
 ## Decisions
 - **No fallback to Anthropic, anywhere.** A live free call with no Z.ai client is refused with a plain sentence instead of being moved. Mock mode keeps working without a key, so `MODEL_MODE=mock` still runs the golden path.

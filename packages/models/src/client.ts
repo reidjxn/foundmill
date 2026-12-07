@@ -49,7 +49,7 @@ import { parseJsonLoose } from "./json";
 import { MockModelClient, type MockModelClientOptions } from "./mock";
 import { type MeterResult, type ModelPrice, ZERO_USAGE, addUsage, estimateTokens, meter, meterWebSearch, priceForServed, sumMeters } from "./pricing";
 import { RateLimiter, backoffWithJitter, parseRateLimitHeaders } from "./rate-limit";
-import { FAST_MODE_BETA, MODELS, MODEL_CAPABILITIES, SERVER_FALLBACK_BETA, fitEffort, SERVER_FALLBACK_KEYS, type RouteResolution, resolveModel } from "./routing";
+import { FAST_MODE_BETA, MODELS, MODEL_CAPABILITIES, SERVER_FALLBACK_BETA, fitEffort, maxTokensFor, SERVER_FALLBACK_KEYS, type RouteResolution, resolveModel } from "./routing";
 import { type StreamCallArgs, type StreamCallResult, StreamInterruptedError, runStructuredStream } from "./structured-stream";
 import type {
   BatchItem,
@@ -301,7 +301,10 @@ export class LiveModelClient implements ModelClient {
       const durationMs = Date.now() - started;
       await this.emit({ route: req.route, model: resolution.modelId, modelKey: resolution.modelKey, mode: "live", usage, cost, scope: req.scope, attribution: req.attribution, durationMs, occurredAt: new Date().toISOString(), requestId, attempt: call, ...(speed === "fast" ? { speed } : {}), ...served.event });
 
-      const text = message.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("");
+      // Through the forced tool (a model without structured outputs), the answer is the tool's input: its JSON is the
+      // result's text, as a JSON reply's is, since callers read `text` (graders, reply checks, the raw output).
+      const toolAnswer = plan.respondTool ? message.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use" && b.name === RESPOND_TOOL) : undefined;
+      const text = toolAnswer ? JSON.stringify(toolAnswer.input) : message.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("");
       const stopReason = (message.stop_reason ?? "end_turn") as StopReason;
       const common = { text, usage: totalUsage, model: resolution.modelId, modelKey: resolution.modelKey, route: req.route, stopReason, cost: sumMeters(meters, resolution.modelId), mode: "live" as const, requestId, durationMs: Date.now() - started, repaired, warning: resolution.warning, ...(plan.effort ? { effort: plan.effort } : {}), ...(speedUsed ? { speed: speedUsed } : {}), ...(served.event.servedModel ? { servedModel: served.event.servedModel } : {}) };
 
@@ -311,7 +314,7 @@ export class LiveModelClient implements ModelClient {
         throw new ModelOutputError(`Model refused the request for route "${req.route}"`, { stopDetails: (message as { stop_details?: unknown }).stop_details, requestId }, "refusal");
       }
       if (!req.schema) return { ...common };
-      const toolUse = plan.respondTool ? message.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use" && b.name === RESPOND_TOOL) : undefined;
+      const toolUse = toolAnswer;
       const parsed: { ok: true; value: unknown } | { ok: false; error: string } = toolUse ? { ok: true, value: toolUse.input } : parseJsonLoose(text);
       const validated = parsed.ok ? req.schema.safeParse(parsed.value) : undefined;
       if (validated?.success) return { ...common, json: validated.data };
@@ -421,7 +424,9 @@ export class LiveModelClient implements ModelClient {
     const resolution = resolveModel(req.route, req.modelOverride, { lowCredits: req.lowCredits, freePlan: req.freePlan });
     if (resolution.warning) this.opts.logger?.warn({ route: req.route, override: req.modelOverride }, resolution.warning);
     const sized = req.maxTokens ?? this.opts.defaultMaxTokens;
-    const maxTokens = sized ?? resolution.maxTokens;
+    // GLM-5.3 Flash always thinks, and its thinking counts toward max_tokens: a caller's small cap (moderation's 1,200)
+    // was spent before the JSON began (the WP-13 T10 gate run, Dec 7, 2026), so GLM gets the routes' thinking floor too.
+    const maxTokens = sized !== undefined && resolution.modelKey === "glm" ? maxTokensFor(sized, "glm", resolution.effort) : (sized ?? resolution.maxTokens);
     const reserve = Math.max(1, Math.min(maxTokens, Math.round(req.reserveTokens ?? sized ?? ROUTE_RESERVE_TOKENS)));
     const caps = MODEL_CAPABILITIES[resolution.modelKey];
     const respondTool = toolMode && !caps.structuredOutput && req.schema !== undefined;

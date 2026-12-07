@@ -167,6 +167,8 @@ describe("LiveModelClient.complete", () => {
       const client = createFreePlanModelClient({ mode: "live", apiKey: "zai-test-key", fetch, sleep: noSleep })!;
       const result = await client.complete({ route: "inboxComposer", schema: z.object({ subject: z.string() }), freePlan: true, system: ["House rules block"], messages: [{ role: "user", content: "x" }] });
       expect(result.json.subject).toBe("Hi");
+      // Callers read `text` (graders, reply checks): it is the answer's JSON, as a JSON reply's would be.
+      expect(JSON.parse(result.text)).toEqual({ subject: "Hi" });
       const call = calls[0]!;
       expect(call.url.startsWith("https://api.z.ai/api/anthropic/")).toBe(true);
       expect([call.headers.authorization, call.headers["x-api-key"]]).toEqual(["Bearer zai-test-key", undefined]);
@@ -179,6 +181,9 @@ describe("LiveModelClient.complete", () => {
       // Z.ai takes effort low, high or max only (code 1210): a medium route goes as high.
       await client.complete({ route: "departmentLead", freePlan: true, messages: [{ role: "user", content: "x" }] });
       expect((calls[1]!.body.output_config as { effort?: string }).effort).toBe("high");
+      // A caller's small cap gets GLM's thinking floor (moderation's 1,200 ran out before the JSON began).
+      await client.complete({ route: "moderation", freePlan: true, maxTokens: 1200, messages: [{ role: "user", content: "x" }] });
+      expect(calls[2]!.body.max_tokens).toBeGreaterThanOrEqual(8000);
       expect(createFreePlanModelClient({ mode: "live", apiKey: undefined })).toBeNull();
     } finally {
       vi.unstubAllEnvs();
