@@ -89,6 +89,11 @@ export const CallContext = z.object({
   amountMinor: minorUnits.default(0),
   recipient: z.string().min(1).optional(),
   recipientFirstSeenInUntrusted: z.boolean().default(false),
+  /**
+   * Set by the gateway on an outward call (WP-13 T10 follow-up, Dec 7, 2026): its text carries a price or a percentage
+   * first seen in untrusted content, or a health claim (`outward-claims.ts`). The founder is asked, in every mode.
+   */
+  outwardClaim: z.boolean().default(false),
   recipientCountry: z.string().length(2).optional(),
   /** ISO 8601 local time at the recipient, when known. Informational for now; reserved for quiet-hours rules. */
   localTimeAtRecipient: z.string().min(1).optional(),

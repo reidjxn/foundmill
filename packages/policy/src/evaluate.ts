@@ -79,6 +79,7 @@ export function toContext(input: EvaluateInput): Record<string, CedarValueJson> 
   const ctx: Record<string, CedarValueJson> = {
     amountMinor: c.amountMinor,
     recipientFirstSeenInUntrusted: c.recipientFirstSeenInUntrusted,
+    outwardClaim: c.outwardClaim,
     suppressed: c.suppressed,
     holidayActive: c.holidayActive ?? input.business.holidayActive,
     kitMode: c.kitMode,
