@@ -190,6 +190,24 @@ describe("LiveModelClient.complete", () => {
     }
   });
 
+  it("a streamed schema on GLM goes through the forced respond tool and delivers its elements in order", async () => {
+    const { fetch, calls } = fakeFetch([() => toolAnswer({ items: ["a", "b"] })]);
+    const client = createFreePlanModelClient({ mode: "live", apiKey: "zai-test-key", fetch, sleep: noSleep })!;
+    const seen: string[] = [];
+    const result = await client.streamStructured!({
+      route: "foundations",
+      freePlan: true,
+      schema: z.object({ items: z.array(z.string()) }),
+      elementPath: "items",
+      elementSchema: z.string(),
+      onElement: ({ value }) => void seen.push(value),
+      messages: [{ role: "user", content: "x" }],
+    });
+    expect(seen).toEqual(["a", "b"]);
+    expect(result.elements).toEqual(["a", "b"]);
+    expect(calls[0]!.body.tool_choice).toEqual({ type: "tool", name: RESPOND_TOOL });
+  });
+
   it("repairs a forced-tool answer through a tool_result, twice at most, then gives up", async () => {
     const { fetch, calls } = fakeFetch([() => toolAnswer({ subject: 1 }), () => toolAnswer({}), () => toolAnswer({ subject: "Fixed" })]);
     const client = createFreePlanModelClient({ mode: "live", apiKey: "zai-test-key", fetch, sleep: noSleep })!;

@@ -50,7 +50,7 @@ import { MockModelClient, type MockModelClientOptions } from "./mock";
 import { type MeterResult, type ModelPrice, ZERO_USAGE, addUsage, estimateTokens, meter, meterWebSearch, priceForServed, sumMeters } from "./pricing";
 import { RateLimiter, backoffWithJitter, parseRateLimitHeaders } from "./rate-limit";
 import { FAST_MODE_BETA, MODELS, MODEL_CAPABILITIES, SERVER_FALLBACK_BETA, fitEffort, maxTokensFor, SERVER_FALLBACK_KEYS, type RouteResolution, resolveModel } from "./routing";
-import { type StreamCallArgs, type StreamCallResult, StreamInterruptedError, runStructuredStream } from "./structured-stream";
+import { type StreamCallArgs, type StreamCallResult, StreamInterruptedError, runStructuredStream, streamByComplete } from "./structured-stream";
 import type {
   BatchItem,
   BatchItemResult,
@@ -372,6 +372,9 @@ export class LiveModelClient implements ModelClient {
   async streamStructured<T, E>(req: StreamStructuredRequest<T, E>): Promise<StreamStructuredResult<T, E>> {
     assertImagesAllowed(req.route, req.messages);
     const plan = this.plan(req);
+    // A model without structured outputs (GLM-5.3 Flash) answers a schema reliably only through the forced respond tool,
+    // which `complete()` uses with its repairs; the elements then arrive together (the WP-13 T10 gate run, Dec 8, 2026).
+    if (!MODEL_CAPABILITIES[plan.resolution.modelKey].structuredOutput) return streamByComplete(this, req);
     const scope = req.scope ?? "default";
     return runStructuredStream(req, {
       mode: "live",

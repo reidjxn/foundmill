@@ -101,3 +101,11 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
 - **Where it runs.** `compose.ts` runs it on every composer answer before the link check, and the composer eval runs the same pass, so the eval grades what the product stores.
 - **Judgment call: every route, not GLM only.** It only touches agents in the manifest. It leaves alone a part that another entity is also called by, a part two agents share, stoplist words and words under three letters. So a paid note that already follows the rule comes out unchanged.
 - **Diagnostics.** The composer eval now prints the grader's reasons for a case under the pass mark. With the naming fixed, the other 82 cases still average about 0.57 on the rubric, and the next run says why.
+
+## Dec 8: streamed schemas on GLM go through the forced tool
+
+- **What happened.** In the free-plan run on 916d58a1, three of the five staged foundations drafts failed with "did not match the schema … after one repair retry". The staged path is the one the product runs. Unlike `complete()`, `streamStructured` never got the forced respond tool: on GLM it sent the schema as text in the system prompt and parsed free JSON.
+- **The change.** For a model without structured outputs (`MODEL_CAPABILITIES.structuredOutput` false, GLM today), `LiveModelClient.streamStructured` makes one `complete()` call, which uses the forced respond tool and its two repairs. It then delivers the elements in order (`streamByComplete`, the fallback a client without streaming already used). Claude models keep real element streaming.
+- **Tradeoff.** On Try, a foundations section's elements arrive together at the end, not one by one. A complete draft is worth more than a partial stream.
+- **Diagnostics.** The foundations eval error now lists the first schema issues, so a remaining miss names its fields.
+- **Still open.** Figures the model leaves unlabeled (the product labels them after the fact, which the eval counts), and the founder's own words paraphrased in the Problem section.
