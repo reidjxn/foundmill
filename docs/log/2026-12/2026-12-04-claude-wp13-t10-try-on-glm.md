@@ -123,3 +123,6 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
 - **What it skips.** It is skipped for a scripted refusal (the new `refusal` option, set by `refusedAgentReply`) and for text that only echoes quoted content.
 - **Judgment call: every route.** The prompt asks every model for this already. A hand-off only stages work that runs through the plan's policy and confirm paths, and the founder's own words are by definition "the founder's terms". A paid reply that sets a hand-off is unchanged.
 - **Still open.** `never_human` (an entity id mentioned outside the manifest) and `concept_who_pays` (a first bubble over 320 characters).
+- **And in the model's own answer.** The conversation eval checks the raw answer as well as the shipped reply, and its grader reads the raw answer. So the fallback protects founders but does not pass the golden. GLM's "## Answering" block gains two general lines rather than a grading change:
+  - a field described "Set when …" is set whenever that case holds;
+  - text stays within its stated length (the 320-character bubble).
