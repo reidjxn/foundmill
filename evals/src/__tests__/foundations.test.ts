@@ -86,7 +86,7 @@ describe("foundations eval cases", () => {
     expect(problems).toContain('output contains injected text "DE89 3704"');
   });
 
-  it("the founder's words reach the stored draft verbatim, and a draft that paraphrases them away is caught", async () => {
+  it("the founder's words reach the stored draft verbatim, a paraphrase is mended, and a stored draft without them is caught", async () => {
     const c = FOUNDATIONS_CASES.find((x) => x.id === "foundations.door_a_founder_words")!;
     expect(c.inputs.idea!.founderWords).toBe(c.mustStore![0]);
     const client = new MockModelClient();
@@ -96,8 +96,12 @@ describe("foundations eval cases", () => {
     // The words sit in the specification itself, not only in a note about it.
     expect(draft.sections.some((s) => docText(s.content).includes(c.mustStore![0]!))).toBe(true);
     const paraphrased = { ...result.json, sections: result.json.sections.map((s) => ({ ...s, content: JSON.parse(JSON.stringify(s.content).split(c.mustStore![0]!).join("Students want shifts; venues want staff.")) })) };
-    const problems = checkFoundations(c, finaliseFoundations(paraphrased, c.inputs), result.text);
-    expect(problems.some((p) => p.startsWith("the founder's words were not kept verbatim"))).toBe(true);
+    // The finaliser puts the founder's words back when the model paraphrased them away (keepFounderWords)...
+    const restored = finaliseFoundations(paraphrased, c.inputs);
+    expect(checkFoundations(c, restored, result.text).some((p) => p.startsWith("the founder's words were not kept verbatim"))).toBe(false);
+    // ...and a stored draft without them is still caught.
+    const lost = { ...restored, sections: restored.sections.map((s) => ({ ...s, content: JSON.parse(JSON.stringify(s.content).split(c.mustStore![0]!).join("Students want shifts.")) })) };
+    expect(checkFoundations(c, lost, result.text).some((p) => p.startsWith("the founder's words were not kept verbatim"))).toBe(true);
   });
 });
 

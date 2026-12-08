@@ -126,3 +126,15 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
 - **And in the model's own answer.** The conversation eval checks the raw answer as well as the shipped reply, and its grader reads the raw answer. So the fallback protects founders but does not pass the golden. GLM's "## Answering" block gains two general lines rather than a grading change:
   - a field described "Set when …" is set whenever that case holds;
   - text stays within its stated length (the 320-character bubble).
+
+## Dec 8: founder's words, figure labels, ids, logos and suggestions on GLM
+
+- **Founder's words (foundations).**
+  - **What happened.** `door_a_founder_words` paraphrased the founder's brief.
+  - **The change.** `keepFounderWords` (packages/agents) runs at the end of both finalise paths. When the idea carries the founder's own words and the stored draft does not contain them, the Problem section (or the first drafted section) opens with `In your words: "…"`. A draft that kept them is returned unchanged, so a paid draft that quotes them is not touched.
+- **Figure labels.** The GLM "## Answering" line on figures now names what counts and asks for "(Estimate)" or "(Forecast)" right after it. Reason: the eval fails a draft when the normaliser had to label more than one figure, and the foundations prompt's own rule did not take on GLM.
+- **Ids.** The GLM line on mentions adds "use only an id that appears in the inputs" (conversation `never_human` had a mention outside the manifest).
+- **Logos.** A GLM line says a mark never shows football imagery or uses the word in its name, even for a football business (logo `fivea`).
+  - **Judgment call.** A broader "no sports words" line was drafted and narrowed, because it would have stopped a running coach's notes from saying "running".
+- **Suggestions.** A GLM line says a suggestion names the change in one short sentence and never rewrites the passage (second read `sr01` rewrote the short Plan section).
+- **Not changed.** The composer rubric average (about 0.57). The grader's reasons print from the next run; changing the prompt before reading them would be a guess.
