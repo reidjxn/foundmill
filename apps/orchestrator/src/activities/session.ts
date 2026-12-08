@@ -281,6 +281,7 @@ export const GLM_SESSION_NOTES = [
   "- Read what you need once. Do not fetch a page or read a report again after you have it.",
   "- When a page fails to load, say so once and move on. Do not keep trying other copies of it.",
   "- Once the evidence for the task is in, save your report and complete the task. A finished task that names an honest gap is better than an unfinished one.",
+  "- When a tool result is marked simulated, your report says in plain words that those results were simulated and nothing was done.",
 ].join("\n");
 
 export const FREE_PLAN_SWITCH_NOTE = "On the free plan this session stays on its model. Claude models come with a paid plan, or with your own Anthropic key.";

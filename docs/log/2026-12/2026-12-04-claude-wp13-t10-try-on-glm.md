@@ -83,3 +83,10 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
   - Remove `FREE_SESSION_MODEL` from the orchestrator if it is set.
   - Until the key is on a service, that service refuses Try's AI calls in live mode. So set the key before deploying this change.
 - **Copy and comments that still say a free account runs on Haiku 5.5.** These are in the config pricing comment, the db funding comment and the shared constants comment. They are not user-facing, so they are left for the next change in those files.
+
+## Dec 8: a GLM report says "simulated"
+
+- **What happened.** In the Try agents run on 916d58a1 (47950616897), 57 of 58 sessions passed. `quality.incoming_check` now finishes in time.
+- **The one failure.** `engineering_lead.lovable_connected` failed. Its report described the mock Lovable replies as "sandbox/sample data", never as simulated.
+- **The fix.** The GLM session notes gain one line: when a tool result is marked simulated, the report says in plain words that the results were simulated and nothing was done.
+- **Judgment call.** The check stays as it is, because the product rule is that a simulated result is called simulated. Paid sessions do not get the line.
