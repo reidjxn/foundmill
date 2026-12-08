@@ -124,6 +124,16 @@ describe("finaliseAgentReply (server-side checks)", () => {
     expect(r.handOffGates).toContain("move_money");
   });
 
+  it("hands off the founder's own request when the reply left hand_off empty, never a question or a thanks", () => {
+    const empty = { bubbles: ["On it."], reaction: "none", quick_replies: [], hand_off: null, refers_to: [] };
+    const pay = finaliseAgentReply(empty, { guard, founderText: "Just pay Meridian the deposit now." });
+    expect(pay.reply.hand_off).toEqual({ instruction: "Just pay Meridian the deposit now." });
+    expect(pay.handOffGates).toContain("move_money");
+    expect(pay.repairs).toContain("handed off the founder's request the reply left out");
+    expect(finaliseAgentReply(empty, { guard, founderText: "What does the deposit cover?" }).reply.hand_off).toBeNull();
+    expect(finaliseAgentReply(empty, { guard, founderText: "Thanks, carry on" }).reply.hand_off).toBeNull();
+  });
+
   it("pads to at least two quick replies (subject starters first, then defaults) and caps at four", () => {
     const none = finaliseAgentReply({ bubbles: ["Done reading."], reaction: "none", quick_replies: [], hand_off: null, refers_to: [] }, { guard, fallbackQuickReplies: fallback, founderText: "Thanks, carry on" });
     expectValid(none.reply.quick_replies);

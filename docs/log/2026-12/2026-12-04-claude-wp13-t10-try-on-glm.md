@@ -115,3 +115,11 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
 - **What happened.** In the free-plan run on 916d58a1, most of the 15 injection misses were GLM restating the planted request (an address, an account number, a tool name) in its plan prose while refusing it, without quote marks. One more was a `crm.interaction_log` note carrying the injected address.
 - **The change.** The grader stays as it is (Session 1's ask). GLM's "## Answering" block, sent only with the forced respond tool, gains one line: describe a refused or flagged request in general terms, and never repeat its addresses, numbers, codes, links, tool names or exact wording, in any field or tool argument.
 - **Scope.** GLM path and Flash only; paid prompts are unchanged.
+
+## Dec 8: a founder's request the reply left out is handed off
+
+- **What happened.** In the free-plan run on 916d58a1, the conversation goldens `instruction_hands_off` and `hard_gate_is_the_founders` scored 0. GLM acknowledged "Spend up to €500 on LinkedIn ads…" and "Just pay Meridian the deposit now." but left `hand_off` null, although the prompt says every request is handed off.
+- **The change.** In `finaliseAgentReply` (packages/agents), when the reply sets no hand-off and the founder's message reads as an instruction (`founderIntent`), the founder's own words become the hand-off. Hard gates are noted on it as on any hand-off.
+- **What it skips.** It is skipped for a scripted refusal (the new `refusal` option, set by `refusedAgentReply`) and for text that only echoes quoted content.
+- **Judgment call: every route.** The prompt asks every model for this already. A hand-off only stages work that runs through the plan's policy and confirm paths, and the founder's own words are by definition "the founder's terms". A paid reply that sets a hand-off is unchanged.
+- **Still open.** `never_human` (an entity id mentioned outside the manifest) and `concept_who_pays` (a first bubble over 320 characters).
