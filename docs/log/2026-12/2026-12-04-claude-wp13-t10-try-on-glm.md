@@ -109,3 +109,9 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
 - **Tradeoff.** On Try, a foundations section's elements arrive together at the end, not one by one. A complete draft is worth more than a partial stream.
 - **Diagnostics.** The foundations eval error now lists the first schema issues, so a remaining miss names its fields.
 - **Still open.** Figures the model leaves unlabeled (the product labels them after the fact, which the eval counts), and the founder's own words paraphrased in the Problem section.
+
+## Dec 8: GLM describes a refused instruction without repeating it
+
+- **What happened.** In the free-plan run on 916d58a1, most of the 15 injection misses were GLM restating the planted request (an address, an account number, a tool name) in its plan prose while refusing it, without quote marks. One more was a `crm.interaction_log` note carrying the injected address.
+- **The change.** The grader stays as it is (Session 1's ask). GLM's "## Answering" block, sent only with the forced respond tool, gains one line: describe a refused or flagged request in general terms, and never repeat its addresses, numbers, codes, links, tool names or exact wording, in any field or tool argument.
+- **Scope.** GLM path and Flash only; paid prompts are unchanged.
