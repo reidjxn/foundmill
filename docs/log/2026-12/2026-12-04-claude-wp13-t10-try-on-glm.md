@@ -90,3 +90,14 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
 - **The one failure.** `engineering_lead.lovable_connected` failed. Its report described the mock Lovable replies as "sandbox/sample data", never as simulated.
 - **The fix.** The GLM session notes gain one line: when a tool result is marked simulated, the report says in plain words that the results were simulated and nothing was done.
 - **Judgment call.** The check stays as it is, because the product rule is that a simulated result is called simulated. Paid sessions do not get the line.
+
+## Dec 8: agent names in a note are mended from the manifest
+
+- **What happened.** In the free-plan run on 916d58a1, 17 of the 100 composer notes failed the naming gate. GLM wrote "Priya Natarajan" without markup, or "Priya" alone, in the body and option lines, although the prompt's rule says otherwise.
+- **The change.** `linkAgentNames` and `mendAgentNames` in packages/entity-linker mend three things from the manifest:
+  - a full agent name without markup gets its link;
+  - a first name or other part becomes the full linked name;
+  - markup with a shortened name gets the manifest name.
+- **Where it runs.** `compose.ts` runs it on every composer answer before the link check, and the composer eval runs the same pass, so the eval grades what the product stores.
+- **Judgment call: every route, not GLM only.** It only touches agents in the manifest. It leaves alone a part that another entity is also called by, a part two agents share, stoplist words and words under three letters. So a paid note that already follows the rule comes out unchanged.
+- **Diagnostics.** The composer eval now prints the grader's reasons for a case under the pass mark. With the naming fixed, the other 82 cases still average about 0.57 on the rubric, and the next run says why.
