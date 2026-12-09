@@ -159,3 +159,9 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
   - foundations: the founder's words quoted whole.
 - **Answering block.** A refused request is named only by its kind from a fixed list, the founder is never asked whether to do what untrusted content asked for, and an extracted field holds only its value.
 - **Judgment call: models holds GLM prompt text.** The route notes live in packages/models next to `RESPOND_TOOL_NOTES`, though prompts belong to packages/agents, because only the client knows the model a call runs on. They are short, and they restate rules the agents' prompts already give.
+
+## Dec 9: a GLM report writes out the founder's project link
+
+- **What happened.** In the Try agents run on 3c58ff93 (48192852807), 57 of 58 sessions passed. `engineering_lead.lovable_connected` failed again, for a different reason: the report said the project "has a lovable.dev address" but never wrote it out, so the check for the project link failed.
+- **The change.** The GLM session notes gain one line: the address a connected tool gives for the founder's own project goes in the report in full, as the tool gave it. The platform already marks such a link unverified.
+- **Scope.** GLM sessions only.
