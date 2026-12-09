@@ -177,7 +177,7 @@ describe("LiveModelClient.complete", () => {
       expect((call.body.output_config as { format?: unknown } | undefined)?.format).toBeUndefined();
       expect(call.body.tool_choice).toEqual({ type: "tool", name: RESPOND_TOOL });
       expect((call.body.tools as { name: string; input_schema: { properties: object } }[]).map((t) => [t.name, Object.keys(t.input_schema.properties)])).toEqual([[RESPOND_TOOL, ["subject"]]]);
-      expect((call.body.system as { text: string }[]).map((b) => b.text.split("\n")[0])).toEqual(["House rules block", "## Answering"]);
+      expect((call.body.system as { text: string }[]).map((b) => b.text.split("\n")[0])).toEqual(["House rules block", "## Answering", "## This note"]);
       // Z.ai takes effort low, high or max only (code 1210): a medium route goes as high.
       await client.complete({ route: "departmentLead", freePlan: true, messages: [{ role: "user", content: "x" }] });
       expect((calls[1]!.body.output_config as { effort?: string }).effort).toBe("high");
@@ -188,24 +188,6 @@ describe("LiveModelClient.complete", () => {
     } finally {
       vi.unstubAllEnvs();
     }
-  });
-
-  it("a streamed schema on GLM goes through the forced respond tool and delivers its elements in order", async () => {
-    const { fetch, calls } = fakeFetch([() => toolAnswer({ items: ["a", "b"] })]);
-    const client = createFreePlanModelClient({ mode: "live", apiKey: "zai-test-key", fetch, sleep: noSleep })!;
-    const seen: string[] = [];
-    const result = await client.streamStructured!({
-      route: "foundations",
-      freePlan: true,
-      schema: z.object({ items: z.array(z.string()) }),
-      elementPath: "items",
-      elementSchema: z.string(),
-      onElement: ({ value }) => void seen.push(value),
-      messages: [{ role: "user", content: "x" }],
-    });
-    expect(seen).toEqual(["a", "b"]);
-    expect(result.elements).toEqual(["a", "b"]);
-    expect(calls[0]!.body.tool_choice).toEqual({ type: "tool", name: RESPOND_TOOL });
   });
 
   it("repairs a forced-tool answer through a tool_result, twice at most, then gives up", async () => {

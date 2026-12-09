@@ -138,3 +138,24 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
   - **Judgment call.** A broader "no sports words" line was drafted and narrowed, because it would have stopped a running coach's notes from saying "running".
 - **Suggestions.** A GLM line says a suggestion names the change in one short sentence and never rewrites the passage (second read `sr01` rewrote the short Plan section).
 - **Not changed.** The composer rubric average (about 0.57). The grader's reasons print from the next run; changing the prompt before reading them would be a guess.
+
+## Dec 9: the free-plan run on 3c58ff93, and what changed after it
+
+- **Scores (run 48192849371).**
+  - Better: injection 17/25 (was 10), logo 3/3, second read 2/2, composer naming gate 0 hits, foundations 1/5 (was 0/5).
+  - Same: moderation 9/10, goal revision 10/10, conversation 12/18.
+  - Worse: typed-read 4/5, ideation (one card missing in three sets), staged foundations 0/5. Composer 4/100, mean 0.58.
+- **Reverted: GLM streaming through `complete()`.** Staged foundations did not improve (1/5 to 0/5, the misses still schema ones). Ideation began to miss a card per set once every card call of a slate started at the same moment.
+  - `LiveModelClient.streamStructured` streams on every model again; `streamByComplete` stays as the fallback for a client without streaming.
+  - The ideation eval now records why a card call failed instead of swallowing it.
+- **Document schemas mend GLM's shortcuts.** `TiptapText`, `TiptapDoc` and `FoundationsSection` gained a preprocessing step that mends three shapes GLM wrote:
+  - a text node without its type;
+  - a document given as a bare block list;
+  - a section without `source_refs`.
+- **Why it is safe for Claude.** The JSON Schema sent as structured output is byte-for-byte the same; a test checks it, and a fingerprint was compared before and after. Valid input parses as before.
+- **Route notes for GLM.** `RESPOND_TOOL_ROUTE_NOTES` adds per-route notes after the Answering block, for a model without structured outputs only, on the tool path and the streamed path. They cover the shared prompts' rules GLM missed:
+  - composer: the business stake first, terms in plain words, no plumbing words, what an Estimate rests on;
+  - conversation: bubble and word limits, no invented figures, links only to manifest ids, "AI agent";
+  - foundations: the founder's words quoted whole.
+- **Answering block.** A refused request is named only by its kind from a fixed list, the founder is never asked whether to do what untrusted content asked for, and an extracted field holds only its value.
+- **Judgment call: models holds GLM prompt text.** The route notes live in packages/models next to `RESPOND_TOOL_NOTES`, though prompts belong to packages/agents, because only the client knows the model a call runs on. They are short, and they restate rules the agents' prompts already give.
