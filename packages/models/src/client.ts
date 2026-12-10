@@ -50,7 +50,7 @@ import { MockModelClient, type MockModelClientOptions } from "./mock";
 import { type MeterResult, type ModelPrice, ZERO_USAGE, addUsage, estimateTokens, meter, meterWebSearch, priceForServed, sumMeters } from "./pricing";
 import { RateLimiter, backoffWithJitter, parseRateLimitHeaders } from "./rate-limit";
 import { FAST_MODE_BETA, MODELS, MODEL_CAPABILITIES, SERVER_FALLBACK_BETA, fitEffort, maxTokensFor, SERVER_FALLBACK_KEYS, type RouteKey, type RouteResolution, resolveModel } from "./routing";
-import { type StreamCallArgs, type StreamCallResult, StreamInterruptedError, runStructuredStream } from "./structured-stream";
+import { type StreamCallArgs, type StreamCallResult, StreamInterruptedError, runStructuredStream, streamByComplete } from "./structured-stream";
 import type {
   BatchItem,
   BatchItemResult,
@@ -273,8 +273,12 @@ export const RESPOND_TOOL_ROUTE_NOTES: Partial<Record<RouteKey, string>> = {
   foundations: [
     "## This draft",
     "- When the inputs carry the founder's own words (idea.founder_words), the Problem section opens with them in quotes, whole and unchanged.",
+    '- Every number the inputs do not give carries "(Estimate)" or "(Forecast)" right after it, in acceptance criteria and targets too: "within 24 hours (Estimate)", "10 venues (Forecast)", "under 60 seconds (Estimate)".',
   ].join("\n"),
 };
+
+/** Routes whose streamed calls go through `complete()` on a model without structured outputs (see `streamStructured`). */
+const TOOL_STREAM_ROUTES: ReadonlySet<RouteKey> = new Set<RouteKey>(["foundations"]);
 
 /** Mutable per-call state shared by the retry loop: fast mode can be switched off after a 429 or a refused beta. */
 interface AttemptState {
@@ -403,6 +407,10 @@ export class LiveModelClient implements ModelClient {
   async streamStructured<T, E>(req: StreamStructuredRequest<T, E>): Promise<StreamStructuredResult<T, E>> {
     assertImagesAllowed(req.route, req.messages);
     const plan = this.plan(req);
+    // Foundations on a model without structured outputs (GLM) answers through the forced respond tool: its long streamed
+    // JSON came back malformed (the WP-13 T10 gate run, Dec 10, 2026). Other routes keep streaming, so ideation's card
+    // calls still start one by one as the slate arrives.
+    if (!MODEL_CAPABILITIES[plan.resolution.modelKey].structuredOutput && TOOL_STREAM_ROUTES.has(req.route)) return streamByComplete(this, req);
     const scope = req.scope ?? "default";
     return runStructuredStream(req, {
       mode: "live",

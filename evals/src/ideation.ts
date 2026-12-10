@@ -174,7 +174,7 @@ export async function runIdeationEval(entry: IdeationEvalBrief, client: ModelCli
     const slate = await streamStructured(client, {
       ...buildIdeationSlateRequest(entry.brief),
       scope,
-      onElement: ({ index, value }) => void pending.push(draftCard(index, value).catch((err: unknown) => void cardErrors.push(`card ${index} failed: ${err instanceof Error ? err.message : String(err)}`))),
+      onElement: ({ index, value }) => void pending.push(draftCard(index, value).catch((err: unknown) => void cardErrors.push(`card ${index} failed: ${errorText(err)}`))),
     });
     cost += slate.cost.costMinor;
     await Promise.all(pending);
@@ -187,4 +187,11 @@ export async function runIdeationEval(entry: IdeationEvalBrief, client: ModelCli
     const message = err instanceof Error ? err.message : String(err);
     return { briefId: entry.id, check: { passed: false, slateSize: 0, cards: cards.filter(Boolean).length, problems: [{ kind: "slate", message }] }, costMinor: Math.round(cost), cacheReads, cardCalls: 0, totalMs: Date.now() - started, firstCardMs, error: message };
   }
+}
+
+/** The error and, for a schema miss, the first fields that failed. */
+function errorText(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const issues = (err as { details?: { issues?: unknown } }).details?.issues;
+  return Array.isArray(issues) && issues.length > 0 ? `${err.message}: ${issues.slice(0, 5).map((i) => (typeof i === "string" ? i : JSON.stringify(i))).join("; ")}` : err.message;
 }

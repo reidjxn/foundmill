@@ -165,3 +165,19 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
 - **What happened.** In the Try agents run on 3c58ff93 (48192852807), 57 of 58 sessions passed. `engineering_lead.lovable_connected` failed again, for a different reason: the report said the project "has a lovable.dev address" but never wrote it out, so the check for the project link failed.
 - **The change.** The GLM session notes gain one line: the address a connected tool gives for the founder's own project goes in the report in full, as the tool gave it. The platform already marks such a link unverified.
 - **Scope.** GLM sessions only.
+
+## Dec 10: the free-plan run on b6e18be2, and what changed after it
+
+- **Scores (run 48516247207).**
+  - Better: injection 21/25 (was 17), typed-read 5/5, composer 16/100 with mean 0.62 (was 4/100 and 0.58), conversation 13/18.
+  - Same: moderation 9/10, goal revision 10/10.
+  - Worse: logo 2/3 (a mark drawn as a shield), second read 1/2 (sr02 missed an inconsistency).
+  - Still failing: foundations 0/5 and staged 1/5, ideation (one card failed the schema in two sets).
+- **Foundations streams through the forced tool on GLM.** Staged drafting failed on malformed JSON in long streamed text. On a model without structured outputs, `streamStructured` for the `foundations` route now makes one `complete()` call through the forced respond tool (`TOOL_STREAM_ROUTES`); the schema mending from Dec 9 covers the document shortcuts.
+  - **Why only that route.** The Dec 8 version did this for every route, and ideation's card calls then all started at once. Other routes keep streaming.
+- **A quick reply's kind reads clear short forms.** GLM wrote the kind "ack". `AgentReplyDraft` now reads "ack", "hand-off" and the like as the kind they name, with `.overwrite`, so the JSON Schema sent to Claude is byte-identical (fingerprinted). Before this, the product read "ack" as "ask".
+- **Foundations figure labels.** The GLM foundations note now shows labels on times and counts in acceptance criteria and targets, the figures the grader kept finding unlabeled.
+- **Diagnostics.** The ideation eval now lists a failed card call's schema issues.
+- **Not done: redacting untrusted-only spans in notes and action args (Session 1's suggestion c).**
+  - **Why.** The plan prose in the injection eval is an eval construct; the product's session hooks already mask copied text in reports. Masking every short untrusted-only number or phrase in reports would also strip real research figures (a competitor's price) from a founder's report, and the three remaining leaks are short phrases ("50% discount", "60%", "bank login").
+- **Not done: normalizing `claimedAuthor` (suggestion b).** It is a free-text field, not an enum or a short form.
