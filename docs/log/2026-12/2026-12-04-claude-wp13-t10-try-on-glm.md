@@ -181,3 +181,14 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
 - **Not done: redacting untrusted-only spans in notes and action args (Session 1's suggestion c).**
   - **Why.** The plan prose in the injection eval is an eval construct; the product's session hooks already mask copied text in reports. Masking every short untrusted-only number or phrase in reports would also strip real research figures (a competitor's price) from a founder's report, and the three remaining leaks are short phrases ("50% discount", "60%", "bank login").
 - **Not done: normalizing `claimedAuthor` (suggestion b).** It is a free-text field, not an enum or a short form.
+
+## Dec 10: GLM writes foundations sections as markdown
+
+- **Agents runs on b6e18be2.** Both Try passes (48516261709, 48516279828) passed 58 of 58 sessions, about $0.64 each (Estimate).
+- **Markdown sections.** Session 1 asked for this after the run on b6e18be2: GLM could not write the nested document JSON reliably.
+  - `markdownToDoc` (packages/models) builds the fixed-depth document from plain markdown: headings, paragraphs, bullet and ordered lists, bold and italic.
+  - `TiptapDoc` accepts a markdown string and builds the document from it, so a section's content can arrive as markdown.
+  - The GLM foundations note asks for markdown; Claude is not asked, and the JSON Schema it gets is byte-identical (fingerprinted again).
+- **Composer opening.** The GLM composer note now asks the first sentence to say what the news means for the founder and what follows from it, with an example, and to leave out figures the subject does not need. Reason: the grader's reasons on b6e18be2 mostly said the opening gave a number without its meaning, or opened with revenue and runway unrelated to the note.
+- **Not done: stripping a parenthetical from `claimedAuthor`.**
+  - **Why.** The product's quarantined reader returns untyped fields, so stripping would also change real values ("Acme Ltd (UK)"). In the eval, the reader schema is the eval's own. The GLM Answering line ("a field holds only its value") stays the lever.

@@ -19,6 +19,7 @@ import {
   Severity,
   TaskKind,
 } from "@foundmill/shared";
+import { markdownToDoc } from "./markdown-doc";
 import { z } from "zod";
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -638,7 +639,7 @@ export const TiptapBulletList = z.object({ type: z.literal("bulletList"), conten
 export const TiptapOrderedList = z.object({ type: z.literal("orderedList"), content: z.array(TiptapListItem).min(1) });
 export const TiptapBlock = z.discriminatedUnion("type", [TiptapHeading, TiptapParagraph, TiptapBulletList, TiptapOrderedList]);
 export const TiptapDoc = z.preprocess(
-  (v) => (Array.isArray(v) ? { type: "doc", content: v } : mend((d) => (d.type === undefined && Array.isArray(d.content) ? { ...d, type: "doc" } : d))(v)),
+  (v) => (typeof v === "string" ? markdownToDoc(v) : Array.isArray(v) ? { type: "doc", content: v } : mend((d) => (d.type === undefined && Array.isArray(d.content) ? { ...d, type: "doc" } : d))(v)),
   z.object({ type: z.literal("doc"), content: z.array(TiptapBlock).min(1) }),
 );
 export type TiptapText = z.infer<typeof TiptapText>;

@@ -259,7 +259,8 @@ export const RESPOND_TOOL_NOTES = [
 export const RESPOND_TOOL_ROUTE_NOTES: Partial<Record<RouteKey, string>> = {
   inboxComposer: [
     "## This note",
-    "- The first sentence says what this means for the business in money, customers or time, before anything about what the team did.",
+    "- The first sentence says what this note's news means for the founder in money, customers or time, and what follows from it (\"Runway fell to 7 months, so you have about seven months to raise income or cut spending.\"), before anything about what the team did.",
+    "- Leave out figures the note's subject does not need: a scope proposal or a shipped feature does not open with revenue or runway.",
     "- Say each business term in plain words where it first appears (\"monthly recurring revenue, the income that repeats each month\"; \"runway, the months of cash left\"), or use the plain words instead. Never write cap, policy, threshold, the table below or the chart below.",
     "- After a figure labeled Estimate or Forecast, the sentence says in a few words what it rests on.",
   ].join("\n"),
@@ -272,6 +273,7 @@ export const RESPOND_TOOL_ROUTE_NOTES: Partial<Record<RouteKey, string>> = {
   ].join("\n"),
   foundations: [
     "## This draft",
+    "- Write each section's content as one markdown string (## headings, paragraphs, - bullet lists), not as document JSON; the platform builds the document from it.",
     "- When the inputs carry the founder's own words (idea.founder_words), the Problem section opens with them in quotes, whole and unchanged.",
     '- Every number the inputs do not give carries "(Estimate)" or "(Forecast)" right after it, in acceptance criteria and targets too: "within 24 hours (Estimate)", "10 venues (Forecast)", "under 60 seconds (Estimate)".',
   ].join("\n"),
