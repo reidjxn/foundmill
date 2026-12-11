@@ -213,3 +213,12 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
 - **What happened.** In the Try agents run on e89dc682 (48678477419), 57 of 58 sessions passed, and `lovable_connected` missed the project link again. This time the first `save_report` was refused for copying the tool's prose word for word. GLM's rewrite then dropped the link with it ("that is the complete address the tool returned").
 - **Not the cause.** The copied-text check already blanks links in what an agent writes, and the host marker keeps the whole link before its "(unverified, from a tool result)" note.
 - **The change.** The GLM session notes gain one line: when a save is refused for copied text, rewrite only the copied words, and keep every link, id and figure as it was.
+
+## Dec 11: a saved report keeps the founder's project link, deterministically
+
+- **What happened.** The Try agents runs on e89dc682 were 57/58 and 58/58. `lovable_connected` still misses now and then on GLM, because the report leaves out the project link.
+- **The change.** Session 1 asked for a deterministic fix.
+  - The session records every Lovable project link (`https://lovable.dev/projects/…`) in a successful `lovable_mcp` result (`projectLinksIn`, apps/orchestrator `project-links.ts`).
+  - In the PreToolUse hook, after the host marking, `save_report` gets a line "Lovable project link: … (unverified, from a tool result)" for each recorded link its `bodyMd` lacks.
+- **Judgment call: every route.** The link is first-party data from the founder's own connected tool, and a report that already carries it is unchanged.
+- **Scope.** Lovable project links only, the one first-party link a check depends on today; widening it to other tools waits for a need.

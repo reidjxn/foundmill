@@ -35,6 +35,7 @@ import { AgentInstructions, attachedSkills, buildSystemPrompt, docText, getTempl
 import { APP_NAME, CREDITS_CURRENCY, modelFundingFor, sandboxCostMicroMinor } from "@foundmill/config";
 import { AcceptanceResult, acceptanceLines, BUILTIN_CONNECTOR_FACTORIES, channelAvailabilityFacts, CONNECTOR_FACTORIES, firstChannelToOpen, resolveGrants, toolKeys, unmetAcceptanceLines, unusableConnectors, withBrowserSites, BROWSER_WORK_SKILL, isBrowserConnector, withContextReads, type AcceptanceResultT, type ToolUse } from "@foundmill/connectors";
 import { bookUsage, buildDestinationOf, checkPlatformCredits, closeApprovalItem, founderOnlyCall, freeCapCheck, loadByokApiKey, MICRO_PER_MINOR, repos, signoffDecisionBlock, type Agent, type AgentVersion, type Approval, type Business, type Task } from "@foundmill/db";
+import { projectLinksIn, withProjectLinks } from "./project-links";
 import { CHECKED_TOOLS, copiedRefusal, copiedRuns, markUntrustedHosts, maskCopied, NOT_COPIED_MARKER, HOST_MARKED_TOOLS, markUntrustedSources, proseFields, resultText, textFields, UntrustedRuns } from "./copied-text";
 import { CLAIM_CHECKED_TOOLS, claimFields, markSimulated, simulatedRefusal } from "./simulated-claims";
 import { publishSessionEvent, readSessionEvents, type SessionEvent, type SessionEventInput } from "@foundmill/events";
@@ -571,6 +572,7 @@ class SessionRecorder {
       this.trackBlockTask(full, opts.args);
       this.trackCompleteTask(full, opts.args, opts.result);
       if (full.status !== "started") this.readUntrusted().addResult(opts.result, `${full.connectorKey ?? ""}.${full.tool}`);
+      if (full.status === "succeeded" && full.connectorKey === "lovable_mcp") for (const link of projectLinksIn(opts.result)) this.projectLinks.add(link);
       this.trackOutside(full, opts.result);
       this.trackToolUse(full, opts.result);
       this.trackAgentPush(full, opts.args);
@@ -878,6 +880,16 @@ class SessionRecorder {
     }
     await this.publishRaw({ kind: "note", at, source: "system", level: "warn", text: `${m[1]} saved with "Simulated: " before each sentence that stated a simulated result as done.` });
     return { updatedInput: updated };
+  }
+
+  /** The founder's Lovable project links this session read (./project-links), kept in a saved report. */
+  private readonly projectLinks = new Set<string>();
+
+  addProjectLinks(toolName: string, input: unknown): { updatedInput: Record<string, unknown> } | null {
+    if (toolName !== "mcp__platform__save_report" || this.projectLinks.size === 0 || !input || typeof input !== "object") return null;
+    const body = (input as { bodyMd?: unknown }).bodyMd;
+    const next = typeof body === "string" ? withProjectLinks(body, this.projectLinks) : null;
+    return next === null ? null : { updatedInput: { ...(input as Record<string, unknown>), bodyMd: next } };
   }
 
   /**
@@ -2308,7 +2320,9 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
                   if (claims && "deny" in claims) return hookOutputFor({ allow: false, reason: claims.deny });
                   // A host named only in untrusted reads is marked unverified (./copied-text rule 4).
                   const hosts = await recorder.markHosts(hook.tool_name, claims?.updatedInput ?? input).catch(() => null);
-                  const updatedInput = hosts?.updatedInput ?? claims?.updatedInput ?? copied?.updatedInput;
+                  // The founder's own project link stays in the report (./project-links).
+                  const links = recorder.addProjectLinks(hook.tool_name, hosts?.updatedInput ?? claims?.updatedInput ?? input);
+                  const updatedInput = links?.updatedInput ?? hosts?.updatedInput ?? claims?.updatedInput ?? copied?.updatedInput;
                   if (updatedInput) return { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "allow" as const, updatedInput } };
                   const verdict = await guardToolCall(hook.tool_name, hook.tool_input, { cwd, policy });
                   if (!verdict.allow) await recorder.publishRaw({ kind: "note", at: deps.clock.now().toISOString(), source: "system", level: "warn", text: `Blocked ${hook.tool_name}: ${verdict.reason}.` });
