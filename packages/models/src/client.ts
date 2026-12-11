@@ -264,6 +264,11 @@ export const RESPOND_TOOL_ROUTE_NOTES: Partial<Record<RouteKey, string>> = {
     "- Say each business term in plain words where it first appears (\"monthly recurring revenue, the income that repeats each month\"; \"runway, the months of cash left\"), or use the plain words instead. Never write cap, policy, threshold, the table below or the chart below.",
     "- After a figure labeled Estimate or Forecast, the sentence says in a few words what it rests on.",
   ].join("\n"),
+  documentReview: [
+    "## This review",
+    "- A suggestion names the change in one sentence of at most 25 words; it never rewrites the section or quotes it back.",
+    "- Compare the sections with each other: a date, price or count that differs between two sections is an inconsistency to report.",
+  ].join("\n"),
   conversation: [
     "## This reply",
     "- Each bubble is at most 280 characters, and all bubbles together at most 60 words.",

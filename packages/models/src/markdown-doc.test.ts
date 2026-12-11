@@ -17,6 +17,12 @@ describe("markdownToDoc", () => {
     expect(TiptapDoc.safeParse(doc).success).toBe(true);
   });
 
+  it("always builds a document the schema accepts, whatever the markdown (nested and mixed lists, tables, quotes, stray markers)", () => {
+    for (const md of ["- a\n  - b\n- c", "Intro\n- a\n- b\nAfter", "## H\n1. x\n- y", "- **bold** item\n\n  continued", "---", "| a | b |\n|---|---|\n| 1 | 2 |", "> quote", "```\ncode\n```", "- ", "**", "* * *"]) {
+      expect(TiptapDoc.safeParse(markdownToDoc(md)).success, md).toBe(true);
+    }
+  });
+
   it("lets a section's content arrive as markdown, and still refuses an empty one", () => {
     const section = FoundationsSection.parse({ section: "Pricing", content: "One plan: €49 a month (Estimate).", source_refs: [] });
     expect(section.content).toEqual({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "One plan: €49 a month (Estimate)." }] }] });
