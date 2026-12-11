@@ -207,3 +207,9 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
 - **The converter, checked.** `markdownToDoc` was probed with nested and mixed lists, tables, quotes, code fences and stray markers, and a test pins that each builds a document the schema accepts. The list errors in `door_b` therefore came from GLM writing document JSON, not markdown; the list-item mending above covers them.
 - **Not done: labeling figures on the GLM path before the labeler runs.** The check counts the figures the labeler had to label, so labeling them one step earlier would hide that count without changing what GLM wrote. That would be a change to the check, for Session 1 or the founder to make openly, for example by raising the allowance from one figure.
 - **Not done: cutting reader values at " — " or " (".** The product reader's fields are untyped, so cutting would also change real values ("Fix — urgent", "Acme Ltd (UK)"), and the eval's reader schema is the eval's own.
+
+## Dec 11: a GLM rewrite after a refused save keeps the link
+
+- **What happened.** In the Try agents run on e89dc682 (48678477419), 57 of 58 sessions passed, and `lovable_connected` missed the project link again. This time the first `save_report` was refused for copying the tool's prose word for word. GLM's rewrite then dropped the link with it ("that is the complete address the tool returned").
+- **Not the cause.** The copied-text check already blanks links in what an agent writes, and the host marker keeps the whole link before its "(unverified, from a tool result)" note.
+- **The change.** The GLM session notes gain one line: when a save is refused for copied text, rewrite only the copied words, and keep every link, id and figure as it was.

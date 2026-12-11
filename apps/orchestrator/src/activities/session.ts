@@ -283,6 +283,7 @@ export const GLM_SESSION_NOTES = [
   "- Once the evidence for the task is in, save your report and complete the task. A finished task that names an honest gap is better than an unfinished one.",
   "- When a tool result is marked simulated, your report says in plain words that those results were simulated and nothing was done.",
   "- The address a connected tool gives for the founder's own project (its link) goes in your report written out in full, as the tool gave it; the platform marks it unverified.",
+  "- When a save is refused for copied text, rewrite only the copied words in your own; keep every link, id and figure exactly as it was.",
 ].join("\n");
 
 export const FREE_PLAN_SWITCH_NOTE = "On the free plan this session stays on its model. Claude models come with a paid plan, or with your own Anthropic key.";
