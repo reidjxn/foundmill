@@ -384,6 +384,8 @@ export interface FinaliseReplyOptions {
   /** Quick replies to pad with before the defaults (usually the subject's starters). */
   fallbackQuickReplies?: readonly QuickReply[];
   /** What the founder just said or pressed, so it is not offered again. */
+  /** A scripted refusal: it hands nothing off, whatever the founder asked. */
+  refusal?: boolean;
   founderText?: string;
   usedQuickReplyId?: string | null;
 }
@@ -598,6 +600,13 @@ export function finaliseAgentReply(draft: unknown, options: FinaliseReplyOptions
   } else if (instruction) {
     handOff = { instruction };
     handOffGates = detectHardGates(instruction).map((g) => g.gate);
+  } else if (!options.refusal && options.founderText && founderIntent(options.founderText, null) === "instruction" && !quoted.echoes(options.founderText)) {
+    // The founder asked for work and the reply left hand_off empty (GLM did, Dec 8, 2026): the prompt says every request
+    // is handed off, so the founder's own words become the hand-off. It runs only through the plan's policy and confirm paths.
+    const own = trimText(plainText(options.founderText), HAND_OFF_MAX);
+    handOff = { instruction: own };
+    handOffGates = detectHardGates(own).map((g) => g.gate);
+    repairs.push("handed off the founder's request the reply left out");
   }
 
   // Quick replies.
@@ -910,7 +919,7 @@ export function refusedAgentReply(input: ConversationTurnInput, options: { seed:
   const said = norm(input.founderMessage.text);
   const usedId = input.founderMessage.quickReply?.id ?? null;
   const quickReplies = starters.filter((q) => q.id !== usedId && norm(q.say) !== said && norm(q.label) !== said);
-  return finaliseAgentReply({ bubbles, reaction: "concerned", quick_replies: quickReplies, hand_off: null, refers_to: [] }, { ...finaliseOptionsFor(input), guard: options.guard, fallbackQuickReplies: starters });
+  return finaliseAgentReply({ bubbles, reaction: "concerned", quick_replies: quickReplies, hand_off: null, refers_to: [] }, { ...finaliseOptionsFor(input), guard: options.guard, fallbackQuickReplies: starters, refusal: true });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

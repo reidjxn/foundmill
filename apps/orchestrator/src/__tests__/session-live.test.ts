@@ -32,7 +32,7 @@ import { makeToolContext } from "@foundmill/connectors/testing/contract-suite";
 import { MIN_SESSION_CAP_MINOR } from "../cycle-contract";
 import { UNDER_FLOOR_SUMMARY } from "../activities/session-budget";
 import { openAgentSession } from "../activities/dispatch";
-import { ACCEPTANCE_BRIEF, ACCEPTANCE_BRIEF_SAMPLE, REPORT_TURN, ACCEPTANCE_EGRESS, ACCEPTANCE_FALLBACK_COMMAND, NO_REPORT_REASON, ACCEPTANCE_RUN_LOG, classifyTurnEnd, createSessionActivities, TASK_CLOSING_LINE, FREE_PLAN_SWITCH_NOTE, freeSessionModel, lastAttemptNote, NO_CHANGES_REASON, NO_CHANGES_TURN, NOT_VERIFIED_NOTE, SANDBOX_TTL_MINUTES, sessionSystemPrompt } from "../activities/session";
+import { ACCEPTANCE_BRIEF, ACCEPTANCE_BRIEF_SAMPLE, REPORT_TURN, ACCEPTANCE_EGRESS, ACCEPTANCE_FALLBACK_COMMAND, NO_REPORT_REASON, ACCEPTANCE_RUN_LOG, classifyTurnEnd, createSessionActivities, TASK_CLOSING_LINE, FREE_PLAN_SWITCH_NOTE, freeSessionModel, GLM_SESSION_NOTES, lastAttemptNote, NO_CHANGES_REASON, NO_CHANGES_TURN, NOT_VERIFIED_NOTE, SANDBOX_TTL_MINUTES, sessionSystemPrompt } from "../activities/session";
 import { connectSubject, handOffSubject } from "../activities/hand-off";
 import { SessionDrain } from "../drain";
 import { emitEvent } from "../events";
@@ -2879,7 +2879,7 @@ describe("runAgentSession (live runner): a free business's session (WP-13 T4)", 
   const ZAI_KEY = "zai-test-key-" + "z".repeat(32);
   let glmActs: ReturnType<typeof createSessionActivities>;
   beforeAll(() => {
-    glmActs = createSessionActivities({ ...liveDeps, env: { ...liveDeps.env, ZAI_API_KEY: ZAI_KEY, FREE_SESSION_MODEL: "glm" } });
+    glmActs = createSessionActivities({ ...liveDeps, env: { ...liveDeps.env, ZAI_API_KEY: ZAI_KEY } });
   });
   beforeEach(async () => {
     await resumeBusinessAgents(t.db, t.businessId);
@@ -2914,6 +2914,8 @@ describe("runAgentSession (live runner): a free business's session (WP-13 T4)", 
     expect(options.maxBudgetUsd).toBeUndefined();
     expect(options.env).toMatchObject({ ANTHROPIC_BASE_URL: MODEL_ENDPOINTS.zai.baseURL, ANTHROPIC_AUTH_TOKEN: ZAI_KEY, ANTHROPIC_DEFAULT_OPUS_MODEL: MODELS.glm, ANTHROPIC_DEFAULT_SONNET_MODEL: MODELS.glm, ANTHROPIC_DEFAULT_HAIKU_MODEL: MODELS.glm, ANTHROPIC_SMALL_FAST_MODEL: MODELS.glm, CLAUDE_CODE_SUBAGENT_MODEL: MODELS.glm });
     expect(options.env.ANTHROPIC_API_KEY).toBeUndefined();
+    // A GLM session is told to read once and finish (the Dec 7, 2026 gate run); a paid session is not.
+    expect(String((calls[0]!.options as { systemPrompt: string }).systemPrompt).endsWith(GLM_SESSION_NOTES)).toBe(true);
     expect(JSON.stringify(options.env)).not.toContain(MODEL_KEY);
     // The SDK's own costUSD (9.99) is not used: 2,000 in and 400 out at GLM's list price.
     expect(result.costMicroMinor).toBe(meter({ inputTokens: 2_000, outputTokens: 400, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 }, MODELS.glm).costMicroMinor);
@@ -2935,7 +2937,7 @@ describe("runAgentSession (live runner): a free business's session (WP-13 T4)", 
   });
 
   it("does not start while the month's free-plan cap is held, and says why and what keeps the founder going (WP-13 T6)", async () => {
-    const held = createSessionActivities({ ...liveDeps, env: { ...liveDeps.env, FREE_PLAN_MONTHLY_CAP_CENTS: 0 } });
+    const held = createSessionActivities({ ...liveDeps, env: { ...liveDeps.env, ZAI_API_KEY: ZAI_KEY, FREE_PLAN_MONTHLY_CAP_CENTS: 0 } });
     const { input, launch } = await start(held);
     calls.length = 0;
     const result = await held.runAgentSession(input, launch);
@@ -2951,18 +2953,14 @@ describe("runAgentSession (live runner): a free business's session (WP-13 T4)", 
     expect(paid.launch.freePlan).toBeUndefined();
   });
 
-  it("runs on the agent's own model on the platform key by default (WP-13 T8), Haiku 5.5 or GLM only when chosen, and refuses a switch to Opus", async () => {
-    const { launch } = await start(acts);
-    const agent = await repos.agents.get(t.db, t.businessId, t.workerId);
-    expect(launch).toMatchObject({ modelKey: agent.modelKey, freePlan: true });
-    expect(launch.modelKey).not.toBe("haiku");
-    expect(freeSessionModel("worker", "opus", { FREE_SESSION_MODEL: "routed" }).modelKey).toBe("opus");
-    expect(freeSessionModel("worker", "opus", { FREE_SESSION_MODEL: "haiku" }).modelKey).toBe("haiku");
-    // GLM without Foundmill's Z.ai key falls back to the agent's own model, never to Haiku 5.5.
-    expect(freeSessionModel("worker", "opus", { FREE_SESSION_MODEL: "glm" }).modelKey).toBe("opus");
-    expect(freeSessionModel("worker", "glm", { FREE_SESSION_MODEL: "routed", ZAI_API_KEY: "k" }).modelKey).toBe("glm");
-    expect(freeSessionModel("worker", "haiku", { FREE_SESSION_MODEL: "routed" }).modelKey).toBe("haiku");
-    expect(freeSessionModel("worker", "opus", { FREE_SESSION_MODEL: "glm", ZAI_API_KEY: "k" }).modelKey).toBe("glm");
+  it("runs on GLM-5.3 Flash whatever the agent's stored model (founder, Dec 4, 2026: Try is GLM-only), and without Foundmill's Z.ai key never starts on Anthropic", async () => {
+    const { input, launch } = await start(acts);
+    expect(launch).toMatchObject({ modelKey: "glm", modelId: MODELS.glm, freePlan: true });
+    expect(freeSessionModel("worker").modelKey).toBe("glm");
+    calls.length = 0;
+    const result = await acts.runAgentSession(input, launch);
+    expect(calls).toHaveLength(0);
+    expect(result).toMatchObject({ outcome: "blocked", blockedReason: "credential", reason: expect.stringContaining("ZAI_API_KEY") });
     expect(FREE_PLAN_SWITCH_NOTE).toMatch(/paid plan/);
   });
 });

@@ -3,7 +3,7 @@ import { enforceModelFunding, type ModelFunding } from "./free-plan";
 import { MockModelClient } from "./mock";
 import { WEB_SEARCH_USD_PER_SEARCH } from "./pricing";
 import { MODELS, resolveModel, type RouteKey } from "./routing";
-import type { UsageEvent } from "./types";
+import type { ModelClient, UsageEvent } from "./types";
 
 const fundingBy = (map: Record<string, ModelFunding>) => async (a?: { businessId?: string }) => map[a?.businessId ?? "none"] ?? "free_plan";
 const ask = (businessId?: string, route: RouteKey = "conversation") => ({ route, attribution: businessId ? { businessId, kind: "x" } : undefined, messages: [{ role: "user" as const, content: "x" }] });
@@ -11,15 +11,32 @@ const ask = (businessId?: string, route: RouteKey = "conversation") => ({ route,
 describe("who pays decides the model (WP-13)", () => {
   const funding = fundingBy({ free: "free_plan", pro: "paid_plan", own: "own_key" });
 
-  it("runs a free account's allowed routes on Haiku 5.5, a signed-out visitor's too, and its other routes and a paid plan's as routed", async () => {
-    const events: UsageEvent[] = [];
-    const client = enforceModelFunding(new MockModelClient({ onUsage: (e) => void events.push(e) }), funding);
+  it("runs every free call on the free-plan client on GLM-5.3 Flash, a signed-out visitor's too, and a paid plan's as routed on Anthropic (founder, Dec 4, 2026)", async () => {
+    const anthropic: UsageEvent[] = [];
+    const glm: UsageEvent[] = [];
+    const client = enforceModelFunding(new MockModelClient({ onUsage: (e) => void anthropic.push(e) }), funding, { freePlan: new MockModelClient({ onUsage: (e) => void glm.push(e) }) });
     await client.complete(ask("free", "ideation"));
     await client.complete(ask(undefined, "founderTitle"));
-    await client.complete(ask("free", "planCompiler"));
+    await client.complete(ask("free", "quarantinedReader"));
     await client.complete(ask("pro", "planCompiler"));
-    expect(events.map((e) => [e.route, e.model])).toEqual([["ideation", MODELS.haiku], ["founderTitle", MODELS.haiku], ["planCompiler", MODELS.opus], ["planCompiler", MODELS.opus]]);
-    expect(MODELS.haiku).toBe("claude-haiku-5-5");
+    expect(glm.map((e) => [e.route, e.model])).toEqual([["ideation", MODELS.glm], ["founderTitle", MODELS.glm], ["quarantinedReader", MODELS.glm]]);
+    expect(anthropic.map((e) => [e.route, e.model])).toEqual([["planCompiler", MODELS.opus]]);
+  });
+
+  it("refuses a live free call when there is no free-plan client, never moving it to Anthropic; a mock client serves it on GLM", async () => {
+    const sent: unknown[] = [];
+    const live = { mode: "live" as const, complete: async (r: unknown) => void sent.push(r) } as unknown as ModelClient;
+    await expect(enforceModelFunding(live, funding).complete(ask("free"))).rejects.toMatchObject({ code: "not_funded", reason: "free_unavailable" });
+    expect(sent).toHaveLength(0);
+    const events: UsageEvent[] = [];
+    await enforceModelFunding(new MockModelClient({ onUsage: (e) => void events.push(e) }), funding).complete(ask("free"));
+    expect(events.map((e) => e.model)).toEqual([MODELS.glm]);
+  });
+
+  it("refuses a free batch on a live free-plan client (Z.ai has no batch API) before anything is sent", async () => {
+    const live = { mode: "live" as const, complete: async () => ({}) } as unknown as ModelClient;
+    const client = enforceModelFunding(new MockModelClient(), funding, { freePlan: live });
+    await expect(client.submitBatch!([{ customId: "a", request: ask("free") }])).rejects.toMatchObject({ reason: "free_batch" });
   });
 
   it("refuses, before anything is spent, a business on its own key", async () => {

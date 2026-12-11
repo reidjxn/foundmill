@@ -35,6 +35,7 @@ import { AgentInstructions, attachedSkills, buildSystemPrompt, docText, getTempl
 import { APP_NAME, CREDITS_CURRENCY, modelFundingFor, sandboxCostMicroMinor } from "@foundmill/config";
 import { AcceptanceResult, acceptanceLines, BUILTIN_CONNECTOR_FACTORIES, channelAvailabilityFacts, CONNECTOR_FACTORIES, firstChannelToOpen, resolveGrants, toolKeys, unmetAcceptanceLines, unusableConnectors, withBrowserSites, BROWSER_WORK_SKILL, isBrowserConnector, withContextReads, type AcceptanceResultT, type ToolUse } from "@foundmill/connectors";
 import { bookUsage, buildDestinationOf, checkPlatformCredits, closeApprovalItem, founderOnlyCall, freeCapCheck, loadByokApiKey, MICRO_PER_MINOR, repos, signoffDecisionBlock, type Agent, type AgentVersion, type Approval, type Business, type Task } from "@foundmill/db";
+import { projectLinksIn, withProjectLinks } from "./project-links";
 import { CHECKED_TOOLS, copiedRefusal, copiedRuns, markUntrustedHosts, maskCopied, NOT_COPIED_MARKER, HOST_MARKED_TOOLS, markUntrustedSources, proseFields, resultText, textFields, UntrustedRuns } from "./copied-text";
 import { CLAIM_CHECKED_TOOLS, claimFields, markSimulated, simulatedRefusal } from "./simulated-claims";
 import { publishSessionEvent, readSessionEvents, type SessionEvent, type SessionEventInput } from "@foundmill/events";
@@ -271,20 +272,30 @@ interface SdkAssistantUsage {
  * the SDK does not know its price and reports an Opus-class `costUSD` for it (measured Nov 16, 2026: 35 times GLM's).
  */
 /** What a free session says when someone asks it to move to a Claude model (WP-13). */
+/**
+ * What a GLM-5.3 Flash session is told after its instructions (WP-13 T10; the Dec 7, 2026 gate run on Try's routing:
+ * quality.incoming_check read the same evidence again, retried pages that had failed, and ran out of time before it
+ * saved its report). Paid sessions never get it.
+ */
+export const GLM_SESSION_NOTES = [
+  "## Finishing the task",
+  "- Read what you need once. Do not fetch a page or read a report again after you have it.",
+  "- When a page fails to load, say so once and move on. Do not keep trying other copies of it.",
+  "- Once the evidence for the task is in, save your report and complete the task. A finished task that names an honest gap is better than an unfinished one.",
+  "- When a tool result is marked simulated, your report says in plain words that those results were simulated and nothing was done.",
+  "- The address a connected tool gives for the founder's own project (its link) goes in your report written out in full, as the tool gave it; the platform marks it unverified.",
+  "- When a save is refused for copied text, rewrite only the copied words in your own; keep every link, id and figure exactly as it was.",
+].join("\n");
+
 export const FREE_PLAN_SWITCH_NOTE = "On the free plan this session stays on its model. Claude models come with a paid plan, or with your own Anthropic key.";
 
 /**
- * The model a free business's session runs on (WP-13; founder, Nov 16, 2026): the agent's own choice when it is one of
- * the free plan's two (Haiku 5.5 or GLM-5.3 Flash), else `FREE_SESSION_MODEL`. GLM needs Foundmill's Z.ai key; without it
- * the session runs on the agent's own model.
+ * The model a free business's session runs on (WP-13; founder, Dec 4, 2026: Try is GLM-only): GLM-5.3 Flash on
+ * Foundmill's Z.ai key, whatever the agent's stored choice, which is kept for after an upgrade. Without the key the
+ * session is blocked (`resolveApiKey`), never run on Anthropic.
  */
-export function freeSessionModel(route: RouteKey, agentModel: RoutedModelKey, env: { FREE_SESSION_MODEL: "routed" | "haiku" | "glm"; ZAI_API_KEY?: string }) {
-  const chosen = agentModel === "glm" || agentModel === "haiku" ? agentModel : env.FREE_SESSION_MODEL;
-  if (chosen === "glm" && env.ZAI_API_KEY) return resolveModel(route, "glm");
-  if (chosen === "haiku") return resolveModel(route, "haiku");
-  // `routed` (the default since WP-13 T8, Nov 17, 2026): the agent's own model, as a paid plan runs it. Haiku 5.5 leaked
-  // half of the planted instructions in the injection suites, so a free session no longer drops to it by default.
-  return resolveModel(route, agentModel);
+export function freeSessionModel(route: RouteKey) {
+  return resolveModel(route, "glm");
 }
 
 const MODEL_KEY_OF_ID = new Map<string, RoutedModelKey>((Object.entries(MODELS) as [RoutedModelKey, string][]).map(([key, id]) => [id, key]));
@@ -561,6 +572,7 @@ class SessionRecorder {
       this.trackBlockTask(full, opts.args);
       this.trackCompleteTask(full, opts.args, opts.result);
       if (full.status !== "started") this.readUntrusted().addResult(opts.result, `${full.connectorKey ?? ""}.${full.tool}`);
+      if (full.status === "succeeded" && full.connectorKey === "lovable_mcp") for (const link of projectLinksIn(opts.result)) this.projectLinks.add(link);
       this.trackOutside(full, opts.result);
       this.trackToolUse(full, opts.result);
       this.trackAgentPush(full, opts.args);
@@ -870,6 +882,16 @@ class SessionRecorder {
     return { updatedInput: updated };
   }
 
+  /** The founder's Lovable project links this session read (./project-links), kept in a saved report. */
+  private readonly projectLinks = new Set<string>();
+
+  addProjectLinks(toolName: string, input: unknown): { updatedInput: Record<string, unknown> } | null {
+    if (toolName !== "mcp__platform__save_report" || this.projectLinks.size === 0 || !input || typeof input !== "object") return null;
+    const body = (input as { bodyMd?: unknown }).bodyMd;
+    const next = typeof body === "string" ? withProjectLinks(body, this.projectLinks) : null;
+    return next === null ? null : { updatedInput: { ...(input as Record<string, unknown>), bodyMd: next } };
+  }
+
   /**
    * Rule 4 of ./copied-text: in a report (save_report, complete_task), a host named only in this session's untrusted results gets
    * " (unverified, from search results)" in each sentence that names it without marking it. Never refused.
@@ -1013,7 +1035,7 @@ export function createSessionActivities(deps: OrchestratorDeps) {
       // Who pays decides the model (WP-13): a business not on a paid plan runs its sessions on the free plan's session model.
       const freePlan = modelFundingFor({ planTier: business.planTier, modelBilling: business.modelBilling }) === "free_plan";
       const lowCredits = !freePlan && business.modelBilling !== "byok" && !sessionKeepsModelOnLowCredits({ module: template.module, toolRefs: grants.toolRefs }) && (await checkPlatformCredits(deps.db, input.businessId, { live: mode !== "mock", now: deps.clock.now() })).low;
-      const model = freePlan ? freeSessionModel(route, agent.modelKey, deps.env) : resolveModel(route, agent.modelKey, { lowCredits });
+      const model = freePlan ? freeSessionModel(route) : resolveModel(route, agent.modelKey, { lowCredits });
       // AC-11.6.6: the sandbox environment is asserted before anything is created.
       const env = buildSandboxEnv({ businessId: input.businessId, agentId: agent.id, taskId: task.id, sessionId: input.sessionId, gatewayUrl: deps.gateway.baseUrl });
       const pool = provider instanceof MockSandboxProvider ? provider.recordings : RECORDINGS;
@@ -1732,10 +1754,10 @@ export function classifyTurnEnd(result: SdkTurnResult, apiError: { kind: string 
 
 async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder, ctx: RunnerContext, live: LiveContext): Promise<RunOutcome> {
   const { input, launch, task, agent } = ctx;
-  // A free session runs on the platform's key (Anthropic for Haiku 5.5, Z.ai for GLM) whatever the business's billing.
+  // A free session runs on Foundmill's Z.ai key (GLM-5.3 Flash) whatever the business's billing.
   const key = await live.resolveApiKey(input.businessId, launch.freePlan ? "credits" : live.business.modelBilling, launch.modelKey);
   if (!key.apiKey) {
-    const reason = live.business.modelBilling === "byok" ? "no live Anthropic key for this business: set one in Settings → Keys" : "no Anthropic key: connect one in Settings or set the platform key";
+    const reason = launch.freePlan ? "Foundmill's Z.ai key (ZAI_API_KEY) is not set on this service" : live.business.modelBilling === "byok" ? "no live Anthropic key for this business: set one in Settings → Keys" : "no Anthropic key: connect one in Settings or set the platform key";
     return { outcome: "blocked", reason, blockedReason: "credential", approvalId: null, summary: "Blocked: no model credential.", providerSessionId: null };
   }
   // The platform key's ceiling (SEC2 S2, ./session-credits): a session on it starts only while the credits allow a live
@@ -1774,6 +1796,7 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
   // Everything that can fail without a workspace runs before one exists (no restored code left on disk, no token).
   const systemPrompt = sessionSystemPrompt({ business: live.business, instructions: instructionsFor(live.version, live.template), description: live.template.description, briefText: live.briefText, skills: live.skills, task, toolRefs: grants.toolRefs, preloadAlways: skillsPreloadFor({ mode: deps.env.SKILLS_PRELOAD, businessId: live.business.id, taskKind: task.kind }) === "on" });
   if (!hasClubRulesPrefix(systemPrompt)) throw new Error("house rules missing from the system prompt");
+  const sessionPrompt = launch.modelKey === "glm" ? `${systemPrompt}\n\n${GLM_SESSION_NOTES}` : systemPrompt;
   const policy = sdkToolPolicyFor(task.kind, grants.mcpTools);
   const sdk = await import("@anthropic-ai/claude-agent-sdk");
   // SEC-3: the SDK process lives in a private per-session workspace (cwd, HOME, TMPDIR), with a from-scratch environment
@@ -2254,7 +2277,7 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
     q = sdk.query({
       prompt: queue.messages(),
       options: {
-        systemPrompt,
+        systemPrompt: sessionPrompt,
         model: launch.modelId,
         mcpServers,
         tools: policy.tools,
@@ -2297,7 +2320,9 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
                   if (claims && "deny" in claims) return hookOutputFor({ allow: false, reason: claims.deny });
                   // A host named only in untrusted reads is marked unverified (./copied-text rule 4).
                   const hosts = await recorder.markHosts(hook.tool_name, claims?.updatedInput ?? input).catch(() => null);
-                  const updatedInput = hosts?.updatedInput ?? claims?.updatedInput ?? copied?.updatedInput;
+                  // The founder's own project link stays in the report (./project-links).
+                  const links = recorder.addProjectLinks(hook.tool_name, hosts?.updatedInput ?? claims?.updatedInput ?? input);
+                  const updatedInput = links?.updatedInput ?? hosts?.updatedInput ?? claims?.updatedInput ?? copied?.updatedInput;
                   if (updatedInput) return { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "allow" as const, updatedInput } };
                   const verdict = await guardToolCall(hook.tool_name, hook.tool_input, { cwd, policy });
                   if (!verdict.allow) await recorder.publishRaw({ kind: "note", at: deps.clock.now().toISOString(), source: "system", level: "warn", text: `Blocked ${hook.tool_name}: ${verdict.reason}.` });

@@ -398,6 +398,11 @@ export async function runStructuredStream<T, E>(req: StreamStructuredRequest<T, 
  */
 export async function streamStructured<T, E>(client: ModelClient, req: StreamStructuredRequest<T, E>): Promise<StreamStructuredResult<T, E>> {
   if (typeof client.streamStructured === "function") return client.streamStructured(req);
+  return streamByComplete(client, req);
+}
+
+/** One `complete()` call whose elements are then delivered in order: for a client without streaming, or a model without structured outputs. */
+export async function streamByComplete<T, E>(client: Pick<ModelClient, "complete">, req: StreamStructuredRequest<T, E>): Promise<StreamStructuredResult<T, E>> {
   const started = Date.now();
   const { elementPath, elementSchema, onElement, onPartial, partialThrottleMs: _throttle, ...rest } = req;
   const result = await client.complete({ ...rest, schema: req.schema });

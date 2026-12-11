@@ -53,3 +53,4 @@ export {
 } from "./resolve";
 export { toRenderTree, entityIdsInTree, renderTreeToPlain, AMBIGUOUS_PROMPT, type RenderOptions } from "./render";
 export { checkComposerText, linkComposerText, type ComposerCheck, type LinkedText } from "./pipeline";
+export { linkAgentNames, mendAgentNames, type AgentNameEntry } from "./agent-names";

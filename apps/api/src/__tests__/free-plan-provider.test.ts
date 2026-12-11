@@ -23,7 +23,7 @@ afterAll(async () => {
 });
 
 describe("the api's model client chooses by who pays (WP-13)", () => {
-  it("runs a free business, a person before commit and a signed-out visitor on Haiku 5.5 on the allowed routes, the rest and a paid plan as routed", async () => {
+  it("runs a free business, a person before commit and a signed-out visitor on GLM-5.3 Flash on every route, and a paid plan as routed (founder, Dec 4, 2026)", async () => {
     const client = createApiModelClient({ MODEL_MODE: "mock", ANTHROPIC_API_KEY: undefined }, log, { db: hz.db, onUsage: (e) => void events.push(e) });
     const ask = (attribution: { businessId?: string; userId?: string } | undefined, route: "ideation" | "planCompiler" = "ideation") => client.complete({ route, attribution: { ...attribution, kind: "test" }, messages: [{ role: "user", content: "Pause the ads" }] });
 
@@ -31,12 +31,17 @@ describe("the api's model client chooses by who pays (WP-13)", () => {
     await ask({ businessId: hz.A.businessId });
     await ask({ userId: hz.A.ownerId });
     await ask(undefined);
-    // The plan compiler reads the founder's free text and drives the team: it keeps its model on the free plan (T8).
     await ask({ businessId: hz.A.businessId }, "planCompiler");
     await repos.businesses.update(hz.db, hz.B.businessId, { planTier: "pro", modelBilling: "credits" });
     await ask({ businessId: hz.B.businessId }, "planCompiler");
     await ask({ userId: hz.B.ownerId }, "planCompiler");
-    expect(events.map((e) => e.model)).toEqual([MODELS.haiku, MODELS.haiku, MODELS.haiku, MODELS.opus, MODELS.opus, MODELS.opus]);
+    expect(events.map((e) => e.model)).toEqual([MODELS.glm, MODELS.glm, MODELS.glm, MODELS.glm, MODELS.opus, MODELS.opus]);
+  });
+
+  it("live without Foundmill's Z.ai key, refuses a free call before anything is sent, never moving it to Anthropic (WP-13 T10)", async () => {
+    const client = createApiModelClient({ MODEL_MODE: "live", ANTHROPIC_API_KEY: "sk-ant-platform-key-not-used-here" }, log, { db: hz.db });
+    await repos.businesses.update(hz.db, hz.A.businessId, { planTier: "free", modelBilling: "credits" });
+    await expect(client.complete({ route: "ideation", attribution: { businessId: hz.A.businessId, kind: "test" }, messages: [{ role: "user", content: "x" }] })).rejects.toMatchObject({ code: "not_funded", reason: "free_unavailable" });
   });
 
   it("in mock mode, runs a free business on its own key as the free plan runs it, on Foundmill's key, never booked to the founder", async () => {
@@ -44,8 +49,7 @@ describe("the api's model client chooses by who pays (WP-13)", () => {
     const client = createApiModelClient({ MODEL_MODE: "mock", ANTHROPIC_API_KEY: undefined }, log, { db: hz.db, onUsage: (e) => void events.push(e) });
     await repos.businesses.update(hz.db, hz.A.businessId, { planTier: "free", modelBilling: "byok" });
     await client.complete({ route: "conversation", attribution: { businessId: hz.A.businessId, kind: "test" }, messages: [{ role: "user", content: "hi" }] });
-    // A conversation keeps its own model on the free plan (T8).
-    expect(events.map((e) => [e.model, e.billedTo])).toEqual([[MODELS.sonnet, "credits"]]);
+    expect(events.map((e) => [e.model, e.billedTo])).toEqual([[MODELS.glm, "credits"]]);
   });
 });
 

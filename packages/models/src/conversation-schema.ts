@@ -132,6 +132,12 @@ export function founderIntent(text: string, chipKind?: string | null): FounderIn
  * into a failed parse and a full repair call. `finaliseAgentReply` maps an unknown reaction to "none" and an unknown
  * kind to "ask" locally.
  */
+/** A clear short form of a quick-reply kind ("ack", "handoff") read as the kind it names (GLM wrote "ack", Dec 10, 2026); anything else is left as written. */
+const KIND_ALIASES: Readonly<Record<string, string>> = { ack: "acknowledge", acknowledged: "acknowledge", handoff: "hand_off", "hand-off": "hand_off", choose: "choose_option", option: "choose_option" };
+function quickReplyKindAlias(v: string): string {
+  return KIND_ALIASES[v.trim().toLowerCase()] ?? v;
+}
+
 export const AgentReplyDraft = z.object({
   bubbles: z.array(z.string().describe("One short chat bubble, at most 320 characters; Markdown and [[ent:<id>|Name]] mentions from the manifest only.")).min(1).describe("1-3 bubbles, 60 words at most in total."),
   reaction: z.string().describe(`How you react to the founder's message: one of ${AGENT_REACTIONS.join(", ")}.`),
@@ -141,7 +147,7 @@ export const AgentReplyDraft = z.object({
         id: z.string().describe("1-24 characters of a-z, 0-9, _ or -; unique in this reply."),
         label: z.string().describe("Sentence case, at most 36 characters; unique in this reply."),
         say: z.string().describe("What the founder says when they press it, at most 280 characters."),
-        kind: z.string().describe(`One of ${QUICK_REPLY_KINDS.join(", ")}.`),
+        kind: z.string().overwrite(quickReplyKindAlias).describe(`One of ${QUICK_REPLY_KINDS.join(", ")}.`),
         option_id: z.string().nullable().describe("For choose_option: the decision option id from subject.options; otherwise null."),
         recommended: z.boolean().describe("At most one quick reply is recommended."),
       }),

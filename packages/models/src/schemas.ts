@@ -19,6 +19,7 @@ import {
   Severity,
   TaskKind,
 } from "@foundmill/shared";
+import { markdownToDoc } from "./markdown-doc";
 import { z } from "zod";
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -621,18 +622,29 @@ export type NightlyBatchOutput = z.infer<typeof NightlyBatchOutput>;
  * recursion and stays a valid structured-output schema; the Tiptap StarterKit editor reads every node as is.
  */
 export const TIPTAP_MARKS = ["bold", "italic"] as const;
-export const TiptapText = z.object({
-  type: z.literal("text"),
-  text: z.string().min(1),
-  marks: z.array(z.object({ type: z.enum(TIPTAP_MARKS) })).optional(),
-});
+/** A shortcut a model without structured outputs takes (GLM, Dec 9, 2026) mended before validation; valid input is unchanged. */
+const mend = (fix: (v: Record<string, unknown>) => Record<string, unknown>) => (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? fix(v as Record<string, unknown>) : v);
+export const TiptapText = z.preprocess(
+  mend((v) => (v.type === undefined && typeof v.text === "string" ? { ...v, type: "text" } : v)),
+  z.object({
+    type: z.literal("text"),
+    text: z.string().min(1),
+    marks: z.array(z.object({ type: z.enum(TIPTAP_MARKS) })).optional(),
+  }),
+);
 export const TiptapParagraph = z.object({ type: z.literal("paragraph"), content: z.array(TiptapText).min(1) });
 export const TiptapHeading = z.object({ type: z.literal("heading"), attrs: z.object({ level: z.number().int().min(2).max(4) }), content: z.array(TiptapText).min(1) });
-export const TiptapListItem = z.object({ type: z.literal("listItem"), content: z.array(TiptapParagraph).min(1) });
+export const TiptapListItem = z.preprocess(
+  mend((v) => (v.type === "paragraph" ? { type: "listItem", content: [v] } : v)),
+  z.object({ type: z.literal("listItem"), content: z.array(TiptapParagraph).min(1) }),
+);
 export const TiptapBulletList = z.object({ type: z.literal("bulletList"), content: z.array(TiptapListItem).min(1) });
 export const TiptapOrderedList = z.object({ type: z.literal("orderedList"), content: z.array(TiptapListItem).min(1) });
 export const TiptapBlock = z.discriminatedUnion("type", [TiptapHeading, TiptapParagraph, TiptapBulletList, TiptapOrderedList]);
-export const TiptapDoc = z.object({ type: z.literal("doc"), content: z.array(TiptapBlock).min(1) });
+export const TiptapDoc = z.preprocess(
+  (v) => (typeof v === "string" ? markdownToDoc(v) : Array.isArray(v) ? { type: "doc", content: v } : mend((d) => (d.type === undefined && Array.isArray(d.content) ? { ...d, type: "doc" } : d))(v)),
+  z.object({ type: z.literal("doc"), content: z.array(TiptapBlock).min(1) }),
+);
 export type TiptapText = z.infer<typeof TiptapText>;
 export type TiptapParagraph = z.infer<typeof TiptapParagraph>;
 export type TiptapBlock = z.infer<typeof TiptapBlock>;
@@ -660,13 +672,16 @@ export const FoundationsVision = z.object({
 });
 export type FoundationsVision = z.infer<typeof FoundationsVision>;
 
-export const FoundationsSection = z.object({
-  /** One of the outline sections, spelled as given. */
-  section: z.string().min(1).max(120),
-  content: TiptapDoc,
-  /** Input references the section relies on (an attribute key, a citation title, an imported source or issue). */
-  source_refs: z.array(z.string().min(1).max(300)).max(16),
-});
+export const FoundationsSection = z.preprocess(
+  mend((v) => (v.source_refs === undefined ? { ...v, source_refs: [] } : v)),
+  z.object({
+    /** One of the outline sections, spelled as given. */
+    section: z.string().min(1).max(120),
+    content: TiptapDoc,
+    /** Input references the section relies on (an attribute key, a citation title, an imported source or issue). */
+    source_refs: z.array(z.string().min(1).max(300)).max(16),
+  }),
+);
 export type FoundationsSection = z.infer<typeof FoundationsSection>;
 
 export const FoundationsRoadmapItem = z.object({

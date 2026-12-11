@@ -121,12 +121,13 @@ export class ModelAbortedError extends ModelError {
 
 /**
  * A call refused before it left because Foundmill's key must not pay for it (WP-13, `enforceModelFunding`): a business
- * on its own Anthropic key is served on that key.
+ * on its own Anthropic key is served on that key; a free call with no GLM client (`free_unavailable`) or a free batch
+ * (`free_batch`) is never moved to Anthropic.
  */
 export class ModelNotFundedError extends ModelError {
   constructor(
     message: string,
-    readonly reason: "own_key_route" | "free_cap",
+    readonly reason: "own_key_route" | "free_cap" | "free_unavailable" | "free_batch",
   ) {
     super("not_funded", message, false, { reason });
     this.name = "ModelNotFundedError";

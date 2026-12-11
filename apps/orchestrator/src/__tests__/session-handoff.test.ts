@@ -235,7 +235,7 @@ describe("a resumed live run is told what the session already did (WP-05 T11)", 
     await rm(workspaceRoot, { recursive: true, force: true });
   });
   const liveProvider: SandboxProvider = { mode: "docker", available: async () => ({ available: true }), create: async () => Promise.reject(new Error("no sandbox in this test")) };
-  const liveActs = (redis = t.redis) => createSessionActivities({ ...t.deps, redis, env: { ...t.deps.env, ANTHROPIC_API_KEY: "sk-ant-api03-" + "h".repeat(60), ORCHESTRATOR_WORKSPACE_DIR: workspaceRoot }, sandbox: async () => ({ provider: liveProvider, mode: "docker" as const, fellBackFrom: null }) });
+  const liveActs = (redis = t.redis) => createSessionActivities({ ...t.deps, redis, env: { ...t.deps.env, ANTHROPIC_API_KEY: "sk-ant-api03-" + "h".repeat(60), ZAI_API_KEY: "zai-test-key-" + "h".repeat(32), ORCHESTRATOR_WORKSPACE_DIR: workspaceRoot }, sandbox: async () => ({ provider: liveProvider, mode: "docker" as const, fellBackFrom: null }) });
   const resume = (reason: "handoff" | "retry" | "park") => ({ fromSeq: 0, resume: { cursor: null, progress: initialProgress({ planSteps: 1, acceptanceTests: 0 }), reason } });
   const started = async () => {
     const task = await repos.tasks.create(t.db, t.businessId, { kind: "research", title: "Shortlist suppliers", goalMd: "Find suppliers.", assigneeAgentId: t.workerId, status: "ready" });

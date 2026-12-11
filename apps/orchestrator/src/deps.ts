@@ -7,7 +7,7 @@
  */
 import { closeDb, createDb, type Db } from "@foundmill/db";
 import { MemoryRedis, type StreamRedis } from "@foundmill/events";
-import { createModelClient, effectiveModelMode, usageForLedger, type ModelClient, type UsageEvent } from "@foundmill/models";
+import { createFreePlanModelClient, createModelClient, effectiveModelMode, usageForLedger, type ModelClient, type UsageEvent } from "@foundmill/models";
 import { MockSandboxProvider, resolveSandboxProvider, type SandboxMode, type SandboxProvider } from "@foundmill/sandbox";
 import { topUpsOnSale } from "@foundmill/shared";
 import { createLogger, type Logger } from "@foundmill/shared/logger";
@@ -155,7 +155,9 @@ export function createDeps(options: CreateDepsOptions = {}): OrchestratorDeps {
       onUsage,
       logger: log,
     });
-  const models = createBusinessModelClient(platformModels, { db, vault, mode: modelMode, onUsage, logger: log, freeCapCents: env.FREE_PLAN_MONTHLY_CAP_CENTS, topUps });
+  // The free plan's calls run on Foundmill's Z.ai key (WP-13 T10); without it in live mode they are refused, never moved to Anthropic.
+  const freePlan = createFreePlanModelClient({ mode: modelMode, apiKey: env.ZAI_API_KEY, onUsage, logger: log });
+  const models = createBusinessModelClient(platformModels, { db, vault, mode: modelMode, onUsage, logger: log, freeCapCents: env.FREE_PLAN_MONTHLY_CAP_CENTS, topUps, freePlan });
 
   const gateway =
     options.gateway ??

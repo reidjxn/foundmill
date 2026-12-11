@@ -686,7 +686,29 @@ export function finaliseFoundations(output: z.output<typeof FoundationsOutput>, 
   const r = finaliseRoadmap(output.roadmap, inputs, known);
   labelledFigures += r.labelled;
   const openQuestions = finaliseOpenQuestions(output.open_questions, missingSections);
-  return { vision: v.vision, sections, roadmap: r.roadmap, openQuestions, notes: { missingSections, ignoredSections, addedSeeds: r.addedSeeds, labelledFigures } };
+  return keepFounderWords({ vision: v.vision, sections, roadmap: r.roadmap, openQuestions, notes: { missingSections, ignoredSections, addedSeeds: r.addedSeeds, labelledFigures } }, inputs);
+}
+
+/**
+ * The founder's own words are the ground truth (first-time founder report, Nov 8, 2026). When the idea carries them and
+ * the draft dropped or paraphrased them (GLM did, Dec 8, 2026), the Problem section (or the first drafted section)
+ * opens with them quoted whole. A draft that already carries them is returned unchanged.
+ */
+export function keepFounderWords(draft: FoundationsDraft, inputs: FoundationsInputs): FoundationsDraft {
+  const words = plainLine(inputs.idea?.founderWords ?? "").trim();
+  if (!words) return draft;
+  const flat = (t: string) => t.toLowerCase().replace(/\s+/g, " ");
+  if (flat(JSON.stringify(draft)).includes(flat(JSON.stringify(words).slice(1, -1)))) return draft;
+  const at = draft.sections.findIndex((s) => normKey(s.section) === "problem" && s.drafted);
+  const index = at >= 0 ? at : draft.sections.findIndex((s) => s.drafted);
+  if (index < 0) return draft;
+  const sections = draft.sections.map((s, i) => {
+    if (i !== index) return s;
+    const blocks = [...s.content.content];
+    blocks.splice(blocks[0]?.type === "heading" ? 1 : 0, 0, paragraph(`In your words: "${words}"`));
+    return { ...s, content: { ...s.content, content: blocks } };
+  });
+  return { ...draft, sections };
 }
 
 function roadmapDescription(description: string, criteria: string[], sourceRef: string | null): string {
