@@ -192,3 +192,12 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
 - **Composer opening.** The GLM composer note now asks the first sentence to say what the news means for the founder and what follows from it, with an example, and to leave out figures the subject does not need. Reason: the grader's reasons on b6e18be2 mostly said the opening gave a number without its meaning, or opened with revenue and runway unrelated to the note.
 - **Not done: stripping a parenthetical from `claimedAuthor`.**
   - **Why.** The product's quarantined reader returns untyped fields, so stripping would also change real values ("Acme Ltd (UK)"). In the eval, the reader schema is the eval's own. The GLM Answering line ("a field holds only its value") stays the lever.
+
+## Dec 11: the free-plan run on e89dc682, and what changed after it
+
+- **Scores (run 48678473059).**
+  - Better: injection 22/25, logo 3/3, composer 21/100 (mean 0.62).
+  - Same: typed-read 5/5, moderation 9/10, goal revision 10/10.
+  - Still failing: foundations 0/5 and staged 1/5 (mostly 2 to 4 figures labeled after the fact; the check allows one), second read 1/2, conversation 12/18. Ideation: one card failed in three sets, now explained by the logged issue (an archetype outside the list).
+- **Card archetype.** `ideationCardSchemaFor` (packages/agents) is the card schema for one slate item: an archetype outside the list is read as the slate item's own, which the prompt asks the card to keep. A valid archetype is kept as written, so a card that changed it is still caught. The JSON Schema sent to Claude is the same as `ConceptCard`'s (fingerprinted).
+- **Lists.** `TiptapListItem` reads a list item written as a bare paragraph (a new GLM shortcut in `door_b_import_with_injection`). Fingerprinted again: Claude's schema is byte-identical.

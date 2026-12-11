@@ -634,7 +634,10 @@ export const TiptapText = z.preprocess(
 );
 export const TiptapParagraph = z.object({ type: z.literal("paragraph"), content: z.array(TiptapText).min(1) });
 export const TiptapHeading = z.object({ type: z.literal("heading"), attrs: z.object({ level: z.number().int().min(2).max(4) }), content: z.array(TiptapText).min(1) });
-export const TiptapListItem = z.object({ type: z.literal("listItem"), content: z.array(TiptapParagraph).min(1) });
+export const TiptapListItem = z.preprocess(
+  mend((v) => (v.type === "paragraph" ? { type: "listItem", content: [v] } : v)),
+  z.object({ type: z.literal("listItem"), content: z.array(TiptapParagraph).min(1) }),
+);
 export const TiptapBulletList = z.object({ type: z.literal("bulletList"), content: z.array(TiptapListItem).min(1) });
 export const TiptapOrderedList = z.object({ type: z.literal("orderedList"), content: z.array(TiptapListItem).min(1) });
 export const TiptapBlock = z.discriminatedUnion("type", [TiptapHeading, TiptapParagraph, TiptapBulletList, TiptapOrderedList]);

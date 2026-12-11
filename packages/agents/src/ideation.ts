@@ -14,6 +14,7 @@
 import { APP_NAME } from "@foundmill/config";
 import { ConceptCard, IDEA_ATTRIBUTE_KEYS, IDEA_ATTRIBUTE_LABELS, IdeationSlateItem, IdeationSlateOutput, type RouteKey } from "@foundmill/models";
 import { ARCHETYPES, type Archetype } from "@foundmill/shared";
+import { z } from "zod";
 import { buildSystemPrompt } from "./club-rules";
 import { inertJson, untrustedBlock } from "./foundations";
 import type { AgentInstructions } from "./types";
@@ -117,7 +118,16 @@ export interface IdeationSlateRequest extends IdeationRequestBase {
 
 export interface IdeationCardRequest extends IdeationRequestBase {
   route: typeof IDEATION_CARD_ROUTE;
-  schema: typeof ConceptCard;
+  schema: z.ZodType<ConceptCard>;
+}
+
+/**
+ * The card schema for one slate item: an archetype outside the list (GLM wrote one, Dec 11, 2026) is read as the
+ * slate item's own, which the card must keep anyway. A valid one is kept as written, so the eval still sees a change.
+ * The JSON Schema sent as structured output is the same as `ConceptCard`'s.
+ */
+export function ideationCardSchemaFor(item: IdeationSlateItem): z.ZodType<ConceptCard> {
+  return ConceptCard.extend({ archetype: z.preprocess((v) => (ARCHETYPES.includes(v as Archetype) ? v : item.archetype), ConceptCard.shape.archetype) });
 }
 
 /** Step 1: the slate, streamed item by item (`elementPath: "slate"`). */
@@ -152,7 +162,7 @@ export function buildIdeationCardRequest(brief: IdeationBrief, item: IdeationSla
     system: ideationSystem(brief.founder),
     cacheSystem: true,
     messages: [{ role: "user", content: content.join("\n\n") }],
-    schema: ConceptCard,
+    schema: ideationCardSchemaFor(item),
     maxTokens: IDEATION_CARD_MAX_TOKENS,
     reserveTokens: IDEATION_CARD_RESERVE_TOKENS,
   };
