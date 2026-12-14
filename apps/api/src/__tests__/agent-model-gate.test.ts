@@ -43,7 +43,7 @@ describe("agent.model by plan (WP-13 T7)", () => {
     expect(glm).toMatchObject({ updated: [a.id], retests: [] });
     expect((await repos.agents.get(hz.db, businessId, a.id)).modelKey).toBe("glm");
     expect(await compare(a.id)).toMatchObject({ current: "glm", inUse: "glm" });
-    await expect(owner.agent.model.set({ businessId, agentId: a.id, modelKey: "haiku" })).rejects.toMatchObject({ message: expect.stringMatching(/runs on GLM-5.3 Flash/) });
+    await expect(owner.agent.model.set({ businessId, agentId: a.id, modelKey: "haiku" })).rejects.toMatchObject({ message: expect.stringMatching(/runs on GLM-5\.3\./) });
     expect((await repos.agents.get(hz.db, businessId, a.id)).modelKey).toBe("glm");
   });
 

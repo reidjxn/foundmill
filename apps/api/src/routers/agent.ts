@@ -20,7 +20,7 @@ import { Id, audit, emit, router, sectionAdmin, sectionRead, sectionWrite, type 
 import { assertEntryPlan } from "../services/payments";
 
 /** A model an agent's draft or plan can name: Opus, Sonnet or Haiku. GLM-5.3 Flash is set from the model dialog only (`DialogModel`): it has no retest path yet. */
-const ChoosableModel = z.enum(MODEL_KEYS).refine((k) => (CHOOSABLE_MODEL_KEYS as readonly string[]).includes(k), { message: "An agent's draft or plan names Opus, Sonnet or Haiku; GLM-5.3 Flash is set from the model dialog." });
+const ChoosableModel = z.enum(MODEL_KEYS).refine((k) => (CHOOSABLE_MODEL_KEYS as readonly string[]).includes(k), { message: "An agent's draft or plan names Opus, Sonnet or Haiku; GLM-5.3 is set from the model dialog." });
 
 /** What the model dialog can set (WP-13 T7): the three Claude models, and GLM-5.3 Flash for the agent's work sessions. */
 const DialogModel = z.enum([...CHOOSABLE_MODEL_KEYS, "glm"]);
@@ -725,7 +725,7 @@ export const agentRouter = router({
     set: write.input(z.object({ agentId: Id, modelKey: DialogModel, applyScope: ApplyScope.default("agent"), retest: z.boolean().optional() })).use(modelLimited("training")).mutation(async ({ ctx, input }) => {
       // Free plan: Claude models on Foundmill's key wait for an upgrade or an own key; the stored choice stays (WP-13 T7).
       if ((await ctx.rls((tx) => modelGateFor(tx, ctx.env, ctx.business))).gated(input.modelKey)) throw upgradeOrOwnKeyError();
-      if (input.modelKey === "glm" && ctx.business.modelBilling === "byok") throw new ValidationError("GLM-5.3 Flash runs on Foundmill's key, so it is not offered on your own Anthropic key.");
+      if (input.modelKey === "glm" && ctx.business.modelBilling === "byok") throw new ValidationError("GLM-5.3 runs on Foundmill's key, so it is not offered on your own Anthropic key.");
       const targets = await scopedAgents(ctx, input.agentId, input.applyScope);
       const retest = (input.retest ?? input.applyScope === "agent") && input.modelKey !== "glm";
       if (retest) await assertTrainingAffordable(ctx, (await retestPlan(ctx, targets, input.modelKey as ModelKey)).costMinor);

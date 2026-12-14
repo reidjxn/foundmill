@@ -58,7 +58,7 @@ export const MODEL_ENDPOINTS = {
 } as const satisfies Record<Exclude<ModelProvider, "anthropic">, { baseURL: string; auth: "bearer" | "x-api-key" }>;
 
 /** How people read each model's name (model dialogs, warnings). */
-export const MODEL_DISPLAY_NAMES: Record<ModelKey, string> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", glm: "GLM-5.3 Flash" };
+export const MODEL_DISPLAY_NAMES: Record<ModelKey, string> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", glm: "GLM-5.3" };
 
 /**
  * Image models (the other half of "model ids live only here"). Verified against OpenAI's docs on 2026-10-22: gpt-image-1

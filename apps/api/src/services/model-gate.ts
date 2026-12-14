@@ -12,7 +12,7 @@ import { AppError, type Env, type ModelKey } from "@foundmill/shared";
 const CLAUDE_ON_PLATFORM_KEY: readonly ModelKey[] = ["opus", "sonnet", "haiku"];
 
 export const UPGRADE_OR_OWN_KEY = "upgrade_or_own_key";
-export const UPGRADE_OR_OWN_KEY_MESSAGE = `Claude models come with a paid plan, or connect your own Anthropic key and pay Anthropic directly. On the ${planName("free")} plan your team runs on GLM-5.3 Flash.`;
+export const UPGRADE_OR_OWN_KEY_MESSAGE = `Claude models come with a paid plan, or connect your own Anthropic key and pay Anthropic directly. On the ${planName("free")} plan your team runs on GLM-5.3.`;
 
 export interface ModelGate {
   funding: ModelFundingKind;

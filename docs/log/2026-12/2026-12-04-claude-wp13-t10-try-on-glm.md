@@ -240,3 +240,6 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
 - **The gate is unchanged.** No grader, threshold or eval check changed. The evals reach the new model through the product's own routing; only two comments in the eval harnesses were updated.
 - **Privacy copy.** Unchanged: it names Z.ai and the Try plan, not Flash.
 - **Not done: the model's name in the screens.** The model dialog and the agent tables still call the GLM choice "GLM-5.3 Flash", although a Try agent's sessions now run on full GLM-5.3. Renaming it touches several screens and their tests, so it is left for a separate change.
+- **Done later on Dec 14: the model's name in the screens.** Session 1 asked for it before CI ran.
+  - Everything a founder reads now says "GLM-5.3": the model dialog and agent tables (`MODEL_LABELS`, `MODEL_DISPLAY_NAMES`), the Try gate's sentence (`UPGRADE_OR_OWN_KEY_MESSAGE`, `BetterModelsPrompt`), the api's two error messages and the training report's model names.
+  - Comments, test titles and the Flash price row ("GLM-5.3 Flash", still used for the lighter work) keep their names.
