@@ -46,6 +46,7 @@ import { ModelAbortedError, ModelBillingError, ModelOutputError, ModelRateLimitE
 import { clearPlatformBillingRefusal, notePlatformBillingRefusal } from "./billing-state";
 import { IMAGE_TOKEN_ESTIMATE, assertImagesAllowed } from "./images";
 import { parseJsonLoose } from "./json";
+import { TiptapDoc } from "./schemas";
 import { MockModelClient, type MockModelClientOptions } from "./mock";
 import { type MeterResult, type ModelPrice, ZERO_USAGE, addUsage, estimateTokens, meter, meterWebSearch, priceForServed, sumMeters } from "./pricing";
 import { RateLimiter, backoffWithJitter, parseRateLimitHeaders } from "./rate-limit";
@@ -1010,9 +1011,19 @@ function repairPrompt(issues: string[], tool = false): string {
   ].join("\n");
 }
 
-/** The forced tool for `schema`: its JSON Schema as the tool's input (open maps stay open; nothing is closed to {}). */
-function respondToolFor(schema: z.ZodType): Anthropic.Tool {
-  const { $schema: _drop, ...inputSchema } = z.toJSONSchema(schema, { unrepresentable: "any" }) as Record<string, unknown>;
+/**
+ * The forced tool for `schema`: its JSON Schema as the tool's input (open maps stay open; nothing is closed to {}). A
+ * document (`TiptapDoc`) is offered as the markdown string the route note asks for, which `TiptapDoc` builds into the
+ * document: offered as document JSON, full GLM-5.3 often answered with an empty input (the free-plan run on 1f155ab2,
+ * Dec 14, 2026). Claude's structured-output schema is not built here and is unchanged.
+ */
+export function respondToolFor(schema: z.ZodType): Anthropic.Tool {
+  const override = (ctx: { zodSchema: unknown; jsonSchema: Record<string, unknown> }) => {
+    if (ctx.zodSchema !== TiptapDoc) return;
+    for (const key of Object.keys(ctx.jsonSchema)) delete ctx.jsonSchema[key];
+    Object.assign(ctx.jsonSchema, { type: "string", description: "Markdown: ## headings, paragraphs, - bullet or 1. numbered lists, **bold**, *italic*." });
+  };
+  const { $schema: _drop, ...inputSchema } = z.toJSONSchema(schema, { unrepresentable: "any", override: override as never }) as Record<string, unknown>;
   return { name: RESPOND_TOOL, description: "Give your answer. Put the whole answer in this tool's input, matching its schema exactly.", input_schema: { type: "object", ...inputSchema } as Anthropic.Tool.InputSchema };
 }
 

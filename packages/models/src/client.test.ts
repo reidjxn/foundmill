@@ -4,14 +4,14 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { LiveModelClient, MAX_TOKENS_CEILING, RESPOND_TOOL, createModelClient, grammarGaps, keyFingerprint, structuredOutputFor, validateApiKey } from "./client";
+import { LiveModelClient, MAX_TOKENS_CEILING, RESPOND_TOOL, createModelClient, respondToolFor, grammarGaps, keyFingerprint, structuredOutputFor, validateApiKey } from "./client";
 import { ModelAbortedError, ModelBillingError, ModelOutputError, ModelRateLimitError, ModelRequestError, ModelUnavailableError, isModelBillingError } from "./errors";
 import { clearPlatformBillingRefusal, platformBillingRefusal } from "./billing-state";
 import { createFreePlanModelClient } from "./free-plan";
 import { MockModelClient } from "./mock";
 import { RateLimiter } from "./rate-limit";
 import { GLM_FULL_MODEL, MODELS, THINKING_MAX_TOKENS } from "./routing";
-import { AgentReplyDraft, ComposerOutput, ConceptCard, FoundationsOutput, FoundationsSkeletonOutput, IdeationSlateOutput, LogoDesignOutput, PlanOutput, QuarantinedReaderOutput } from "./schemas";
+import { AgentReplyDraft, ComposerOutput, ConceptCard, FoundationsOutput, FoundationsSkeletonOutput, IdeationSlateOutput, TiptapDoc, LogoDesignOutput, PlanOutput, QuarantinedReaderOutput } from "./schemas";
 import type { UsageEvent } from "./types";
 
 interface Captured {
@@ -642,5 +642,16 @@ describe("LiveModelClient: a stopped call is still metered (review item 8)", () 
     expect(events).toHaveLength(1);
     expect(events[0]!.usage).toMatchObject({ inputTokens: 900, outputTokens: 40 });
     expect(events[0]!.aborted).toBeUndefined();
+  });
+});
+
+describe("respondToolFor (the forced tool of a model without structured outputs)", () => {
+  it("offers a document as the markdown string the route note asks for, and the answer still builds the document (Dec 14, 2026)", () => {
+    const tool = respondToolFor(FoundationsOutput) as unknown as { input_schema: { properties: { sections: { items: { properties: { content: { type: string } } } } } } };
+    expect(tool.input_schema.properties.sections.items.properties.content.type).toBe("string");
+    expect(JSON.stringify(respondToolFor(FoundationsOutput))).not.toContain('"bulletList"');
+    expect(TiptapDoc.parse("## Goal\n\n- One\n- Two")).toMatchObject({ type: "doc", content: [{ type: "heading" }, { type: "bulletList" }] });
+    // A schema with no document is unchanged.
+    expect(respondToolFor(z.object({ subject: z.string() })).input_schema).toMatchObject({ type: "object", properties: { subject: { type: "string" } } });
   });
 });

@@ -243,3 +243,18 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
 - **Done later on Dec 14: the model's name in the screens.** Session 1 asked for it before CI ran.
   - Everything a founder reads now says "GLM-5.3": the model dialog and agent tables (`MODEL_LABELS`, `MODEL_DISPLAY_NAMES`), the Try gate's sentence (`UPGRADE_OR_OWN_KEY_MESSAGE`, `BetterModelsPrompt`), the api's two error messages and the training report's model names.
   - Comments, test titles and the Flash price row ("GLM-5.3 Flash", still used for the lighter work) keep their names.
+
+## Dec 14: the respond tool offers a document as markdown
+
+- **What happened.** In the free-plan run on 1f155ab2 (49363641246, full GLM-5.3), foundations scored 0/5 and staged 0/5, mostly with schema errors ("sections: expected array, received undefined").
+- **The cause, from a live probe of the staged drafting on Z.ai.**
+  - Full GLM-5.3 often answered the forced respond tool with an empty input (`{}`) after spending 300 to 2,000 output tokens: 6 of 14 calls on one case.
+  - The foundations route note asks for each section as one markdown string, while the respond tool's JSON Schema asked for the nested document JSON. The model's thinking named the conflict and then tried the document JSON, which came back empty.
+  - The tool input was never in another place (no text block, no nested input). A text answer, when the model skipped the tool, was already parsed.
+- **The change (packages/models `client.ts`).** `respondToolFor` offers a `TiptapDoc` as a markdown string, which `TiptapDoc` already builds into the document. Only a model without structured outputs gets this tool. Claude's schema is built elsewhere and is unchanged.
+- **The probe after the change.** Five cases, single call and staged: no schema errors. Empty inputs fell to 3 of 39 calls, each repaired on its retry. The deterministic checks passed in 4 of 10 runs; the other 6 failed only on unlabeled figures, which is the model's writing, not plumbing.
+- **Composer (9/100 in that run).** It had no schema errors. The three most common grader reasons, of 91 failed notes:
+  - no recommended option with a because (62; often an FYI note with no decision);
+  - a business term left undefined (34);
+  - a reference to a chart or table below that is not there (27).
+- **The gate is unchanged.** No grader, threshold or check changed.
