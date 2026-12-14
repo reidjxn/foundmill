@@ -68,8 +68,8 @@ export function isLiveEvalEnabled(): boolean {
 
 /**
  * A live client for evals. Throws when evals are not enabled; callers skip before reaching this. With `EVAL_FREE_PLAN=1`
- * every route runs as it does for an account on the Try plan: on GLM-5.3 Flash through Z.ai on `ZAI_API_KEY`, web search
- * on Haiku 5.5 (WP-13 T10), through the same `enforceModelFunding` the services use. The grader keeps its own model so
+ * every route runs as it does for an account on the Try plan: on GLM-5.3 through Z.ai on `ZAI_API_KEY` (full GLM-5.3 for the heavier
+ * work, `GLM_FULL_ROUTES`; Flash for the rest), web search on Haiku 5.5 (WP-13 T10), through the same `enforceModelFunding` the services use. The grader keeps its own model so
  * the scores compare with a paid plan's run.
  */
 export function createEvalClient(): ModelClient {

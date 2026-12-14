@@ -5,7 +5,7 @@
  * real database, in mock model mode.
  */
 import { repos } from "@foundmill/db";
-import { MODELS, type UsageEvent } from "@foundmill/models";
+import { GLM_FULL_MODEL, MODELS, type UsageEvent } from "@foundmill/models";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApiModelClient } from "../services/models";
 import { toTRPCError } from "../trpc";
@@ -23,7 +23,7 @@ afterAll(async () => {
 });
 
 describe("the api's model client chooses by who pays (WP-13)", () => {
-  it("runs a free business, a person before commit and a signed-out visitor on GLM-5.3 Flash on every route, and a paid plan as routed (founder, Dec 4, 2026)", async () => {
+  it("runs a free business, a person before commit and a signed-out visitor on GLM-5.3 (Flash, full for the heavier work) on every route, and a paid plan as routed (founder, Dec 4 and Dec 14, 2026)", async () => {
     const client = createApiModelClient({ MODEL_MODE: "mock", ANTHROPIC_API_KEY: undefined }, log, { db: hz.db, onUsage: (e) => void events.push(e) });
     const ask = (attribution: { businessId?: string; userId?: string } | undefined, route: "ideation" | "planCompiler" = "ideation") => client.complete({ route, attribution: { ...attribution, kind: "test" }, messages: [{ role: "user", content: "Pause the ads" }] });
 
@@ -35,7 +35,7 @@ describe("the api's model client chooses by who pays (WP-13)", () => {
     await repos.businesses.update(hz.db, hz.B.businessId, { planTier: "pro", modelBilling: "credits" });
     await ask({ businessId: hz.B.businessId }, "planCompiler");
     await ask({ userId: hz.B.ownerId }, "planCompiler");
-    expect(events.map((e) => e.model)).toEqual([MODELS.glm, MODELS.glm, MODELS.glm, MODELS.glm, MODELS.opus, MODELS.opus]);
+    expect(events.map((e) => e.model)).toEqual([MODELS.glm, MODELS.glm, MODELS.glm, GLM_FULL_MODEL, MODELS.opus, MODELS.opus]);
   });
 
   it("live without Foundmill's Z.ai key, refuses a free call before anything is sent, never moving it to Anthropic (WP-13 T10)", async () => {

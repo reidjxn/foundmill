@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FREE_PLAN_HAIKU_ROUTES, ALWAYS_THINKS, IMAGE_MODELS, VIDEO_MODELS, LOW_EFFORT_MAX_TOKENS, MODELS, MODEL_CAPABILITIES, PLAIN_MAX_TOKENS, ROUTES, THINKING_MAX_TOKENS, fitEffort, lowCreditsModel, maxTokensFor, resolveModel, routeAcceptsImages, type RouteKey, MODEL_ENDPOINTS, MODEL_PROVIDER } from "./routing";
+import { FREE_PLAN_HAIKU_ROUTES, GLM_FULL_MODEL, GLM_FULL_ROUTES, ALWAYS_THINKS, IMAGE_MODELS, VIDEO_MODELS, LOW_EFFORT_MAX_TOKENS, MODELS, MODEL_CAPABILITIES, PLAIN_MAX_TOKENS, ROUTES, THINKING_MAX_TOKENS, fitEffort, lowCreditsModel, maxTokensFor, resolveModel, routeAcceptsImages, type RouteKey, MODEL_ENDPOINTS, MODEL_PROVIDER } from "./routing";
 
 describe("routing (BUILD §10.1)", () => {
   it("MODELS and ROUTES are exactly the spec table", () => {
@@ -136,9 +136,13 @@ describe("routing (BUILD §10.1)", () => {
     for (const route of Object.keys(ROUTES) as RouteKey[]) {
       const free = resolveModel(route, "opus", { lowCredits: true, freePlan: true });
       const want = FREE_PLAN_HAIKU_ROUTES.has(route) ? "haiku" : "glm";
-      expect([free.modelKey, free.modelId, free.warning, free.lowCredits, free.speed]).toEqual([want, MODELS[want], undefined, undefined, undefined]);
+      const wantId = GLM_FULL_ROUTES.has(route) ? GLM_FULL_MODEL : MODELS[want];
+      expect([free.modelKey, free.modelId, free.warning, free.lowCredits, free.speed]).toEqual([want, wantId, undefined, undefined, undefined]);
+      // A paid plan's agent that chose GLM stays on Flash; a free account's session runs on full GLM-5.3 (founder, Dec 14, 2026).
       const session = resolveModel(route, "glm", { lowCredits: true });
       expect([session.modelKey, session.modelId, session.warning, session.lowCredits, session.speed]).toEqual(["glm", MODELS.glm, undefined, undefined, undefined]);
+      const freeSession = resolveModel(route, "glm", { freeSession: true });
+      expect([freeSession.modelKey, freeSession.modelId, freeSession.warning, freeSession.lowCredits]).toEqual(["glm", GLM_FULL_MODEL, undefined, undefined]);
     }
     expect(resolveModel("ideation", undefined, { freePlan: true }).effort).toBe("low");
     // Z.ai takes low, high or max only (code 1210 otherwise, the T10 gate run): a medium route runs at high on GLM.
@@ -147,6 +151,17 @@ describe("routing (BUILD §10.1)", () => {
     // The readers, the agents, the notes and the planners of a free account run on GLM too (founder, Dec 4, 2026).
     for (const route of ["quarantinedReader", "worker", "departmentLead", "conversation", "inboxComposer", "planCompiler", "skillGrader"] as const) expect(resolveModel(route, undefined, { freePlan: true }).modelKey).toBe("glm");
     expect([MODEL_PROVIDER.glm, MODEL_PROVIDER.haiku, MODEL_ENDPOINTS.zai.baseURL]).toEqual(["zai", "anthropic", "https://api.z.ai/api/anthropic"]);
+  });
+
+  it("runs a free account's heavier work on full GLM-5.3 and the rest on Flash; a paid plan's routes are unchanged (founder, Dec 14, 2026)", () => {
+    expect(GLM_FULL_MODEL).toBe("glm-5.3");
+    expect([...GLM_FULL_ROUTES]).toEqual(["quarantinedReader", "planner", "planCompiler", "foundations", "foundationsSkeleton", "inboxComposer"]);
+    for (const route of ["worker", "conversation", "ideation", "founderTitle", "skillGrader", "projectPage"] as const) expect(resolveModel(route, undefined, { freePlan: true }).modelId).toBe(MODELS.glm);
+    expect(resolveModel("webSearch", undefined, { freePlan: true }).modelId).toBe(MODELS.haiku);
+    for (const route of GLM_FULL_ROUTES) expect(resolveModel(route).modelId).toBe(MODELS[ROUTES[route].model]);
+    // Full GLM-5.3 takes the same effort levels as Flash (probed Dec 14, 2026: medium is refused with code 1210).
+    expect(resolveModel("foundations", undefined, { freePlan: true }).effort).toBe("low");
+    expect(resolveModel("departmentLead", "glm", { freeSession: true }).effort).toBe("high");
   });
 
   it("sizes max_tokens for the reply plus the thinking the resolved model always does (audit CML-03)", () => {

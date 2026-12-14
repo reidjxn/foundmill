@@ -30,13 +30,19 @@ export const MODELS = {
    */
   haiku: "claude-haiku-5-5",
   /**
-   * GLM-5.3 Flash (Z.ai, MIT-licensed weights): every call of an account not on a paid plan but its web search, agent
-   * sessions included (founder, Dec 4, 2026: "everything moves to GLM for Try"; docs/holistic-plan/WP-13-free-plan-on-glm.md),
-   * served by Z.ai's Anthropic-compatible endpoint (`MODEL_ENDPOINTS`).
+   * GLM-5.3 Flash (Z.ai, MIT-licensed weights): every call of an account not on a paid plan but its web search and its
+   * heavier work, which runs on full GLM-5.3 (`GLM_FULL_MODEL`) (founder, Dec 4, 2026: "everything moves to GLM for Try";
+   * docs/holistic-plan/WP-13-free-plan-on-glm.md), served by Z.ai's Anthropic-compatible endpoint (`MODEL_ENDPOINTS`).
    */
   glm: "glm-5.3-flash",
 } as const;
-export type ModelId = (typeof MODELS)[keyof typeof MODELS];
+/**
+ * Full GLM-5.3 (Z.ai, the same endpoint, client, effort levels and forced respond tool as Flash; probed Dec 14, 2026): an
+ * account not on a paid plan runs its heavier work on it, under the model key `glm` (`GLM_FULL_ROUTES`, and every agent
+ * session through `ResolveOptions.freeSession`). Founder, Dec 14, 2026: "go with full GLM-5.3 for the heavier Try work".
+ */
+export const GLM_FULL_MODEL = "glm-5.3";
+export type ModelId = (typeof MODELS)[keyof typeof MODELS] | typeof GLM_FULL_MODEL;
 export type ModelKey = keyof typeof MODELS;
 
 /** Who serves a model: Anthropic's API, or Z.ai's Anthropic-compatible endpoint (the same client and protocol). */
@@ -314,9 +320,14 @@ export interface ResolveOptions {
   lowCredits?: boolean;
   /**
    * The account is not on a paid plan (WP-13): a route in `FREE_PLAN_HAIKU_ROUTES` runs on Haiku 5.5 on Foundmill's
-   * key, and every other route on GLM-5.3 Flash (Z.ai), a lock included. No warning and no credit saver apply.
+   * key, a route in `GLM_FULL_ROUTES` on full GLM-5.3, and every other route on GLM-5.3 Flash (Z.ai), a lock included. No warning and no credit saver apply.
    */
   freePlan?: boolean;
+  /**
+   * An agent session of an account not on a paid plan (apps/orchestrator `freeSessionModel`, with the override `glm`): it
+   * runs on full GLM-5.3 (`GLM_FULL_MODEL`) on every route. A paid plan's agent that chose GLM stays on Flash.
+   */
+  freeSession?: boolean;
 }
 
 // GLM is not on this ladder: it is the free plan's only model, not a step down from Haiku (`resolveModel`).
@@ -339,6 +350,14 @@ export function lowCreditsModel(route: RouteKey): ModelKey | null {
  * such an account (founder, Dec 4, 2026: "everything moves to GLM for Try"), so Foundmill pays Anthropic for nothing else.
  */
 export const FREE_PLAN_HAIKU_ROUTES: ReadonlySet<RouteKey> = new Set<RouteKey>(["webSearch"]);
+
+/**
+ * The routes an account not on a paid plan runs on full GLM-5.3 (`GLM_FULL_MODEL`) rather than Flash (founder, Dec 14,
+ * 2026): the reader of untrusted content (the quarantined reader and the typed reads), the planners, the foundations
+ * (staged steps included) and the Inbox notes. Their agent sessions run on it too (`ResolveOptions.freeSession`). On Flash these
+ * plateaued under the launch gate (WP-13 T10). Every other route stays on Flash.
+ */
+export const GLM_FULL_ROUTES: ReadonlySet<RouteKey> = new Set<RouteKey>(["quarantinedReader", "planner", "planCompiler", "foundations", "foundationsSkeleton", "inboxComposer"]);
 
 /**
  * Resolve the model for a route, honouring locks and downgrade warnings (BUILD §10.1, §11.10 "Model selection"). With
@@ -370,7 +389,8 @@ export function resolveModel(route: RouteKey, override?: ModelKey, options: Reso
   if (moved) modelKey = saver;
   const caps = MODEL_CAPABILITIES[modelKey];
   const effort = def.effort && caps.effort ? fitEffort(def.effort, modelKey) : undefined;
-  const resolution: RouteResolution = { route, modelKey, modelId: MODELS[modelKey], locked, warning, batch: def.batch === true, maxTokens: maxTokensFor(def.maxTokens, modelKey, effort) };
+  const fullGlm = modelKey === "glm" && (options.freeSession === true || (options.freePlan === true && GLM_FULL_ROUTES.has(route)));
+  const resolution: RouteResolution = { route, modelKey, modelId: fullGlm ? GLM_FULL_MODEL : MODELS[modelKey], locked, warning, batch: def.batch === true, maxTokens: maxTokensFor(def.maxTokens, modelKey, effort) };
   if (moved) resolution.lowCredits = true;
   if (effort) resolution.effort = effort;
   if (def.speed === "fast" && caps.fastMode) resolution.speed = "fast";

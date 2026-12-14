@@ -495,8 +495,8 @@ export async function createSessionEvalEnv(options: { budget?: RunBudget } = {})
   const live = apiKey !== null;
   const budget = options.budget ?? new RunBudget();
   // The plan the run's projects are on (WP-13 T10): a paid plan by default (Anthropic, as routed), or Try with
-  // EVAL_FREE_PLAN=1, where sessions, the reader and the planners run on GLM-5.3 Flash through Z.ai as they do for a Try
-  // founder, and web search on Haiku 5.5. A Try call is never moved to Anthropic.
+  // EVAL_FREE_PLAN=1, where sessions, the reader and the planners run on full GLM-5.3 through Z.ai as they do for a Try
+  // founder (Dec 14, 2026), and web search on Haiku 5.5. A Try call is never moved to Anthropic.
   const tryPlan = shared.EVAL_FREE_PLAN === "1";
   const zaiKey = live ? (shared.ZAI_API_KEY ?? null) : null;
   if (tryPlan && live && !zaiKey) throw new Error("The Try plan's run (EVAL_FREE_PLAN=1) needs ZAI_API_KEY; without it every Try call is refused.");

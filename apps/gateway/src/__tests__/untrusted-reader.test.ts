@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { includedCreditsMinor } from "@foundmill/config";
 import { periodOf, repos, type Db } from "@foundmill/db";
 import { createTestDb, type TestHarness } from "@foundmill/db/testing/pglite";
-import { createModelClient, meter, MODEL_ENDPOINTS, MODELS, resolveModel } from "@foundmill/models";
+import { createModelClient, GLM_FULL_MODEL, meter, MODEL_ENDPOINTS, resolveModel } from "@foundmill/models";
 import { loadEnv } from "@foundmill/shared";
 import { generateMasterKey, LocalVault } from "@foundmill/shared/crypto";
 import { gatewayUsageSink } from "../builtins";
@@ -205,11 +205,11 @@ describe("the pipeline's reader asks first and books the exact cost (buildGatewa
     expect(Number(row!.costMicroMinor)).toBe(60_000); // 6,000 tokens at Haiku 5.5's $0.10 per 1M: 0.06 cents
   });
 
-  it("a business on the Try plan reads on GLM-5.3 Flash through Z.ai with Foundmill's Z.ai key, never Anthropic's (WP-13 T10)", async () => {
+  it("a business on the Try plan reads on full GLM-5.3 through Z.ai with Foundmill's Z.ai key, never Anthropic's (WP-13 T10)", async () => {
     const d = await desk("Try Reader Co", "free");
     const r = await read(d, "m-9");
     expect((r.result.data as { content: { title: string } }).content.title).toBe("Invoice");
-    expect(requests).toEqual([{ apiKey: null, model: MODELS.glm, url: expect.stringContaining(MODEL_ENDPOINTS.zai.baseURL), bearer: "Bearer zai-platform-test" }]);
+    expect(requests).toEqual([{ apiKey: null, model: GLM_FULL_MODEL, url: expect.stringContaining(MODEL_ENDPOINTS.zai.baseURL), bearer: "Bearer zai-platform-test" }]);
     const [row] = await readerRows(d);
     expect(row).toMatchObject({ billedTo: "credits", details: { service: "gateway", kind: "quarantined_reader" } });
   });

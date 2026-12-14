@@ -39,7 +39,7 @@ import { projectLinksIn, withProjectLinks } from "./project-links";
 import { CHECKED_TOOLS, copiedRefusal, copiedRuns, markUntrustedHosts, maskCopied, NOT_COPIED_MARKER, HOST_MARKED_TOOLS, markUntrustedSources, proseFields, resultText, textFields, UntrustedRuns } from "./copied-text";
 import { CLAIM_CHECKED_TOOLS, claimFields, markSimulated, simulatedRefusal } from "./simulated-claims";
 import { publishSessionEvent, readSessionEvents, type SessionEvent, type SessionEventInput } from "@foundmill/events";
-import { meter, MODEL_ENDPOINTS, MODEL_PRICING, MODEL_PROVIDER, MODELS, resolveModel, type ModelId, type ModelKey as RoutedModelKey, type RouteKey } from "@foundmill/models";
+import { GLM_FULL_MODEL, meter, MODEL_ENDPOINTS, MODEL_PRICING, MODEL_PROVIDER, MODELS, resolveModel, type ModelId, type ModelKey as RoutedModelKey, type RouteKey } from "@foundmill/models";
 import { assertNoLongLivedCredentials, capturePages, MockSandbox, MockSandboxProvider, RECORDINGS, redactCredentialValues, stableHash32, type Sandbox, type SandboxSpecInput } from "@foundmill/sandbox";
 import { CHANNEL_KEYS, CHANNEL_META, channelEngineMayRun, channelTeamRuns, isUuid, mockResultsAllowed, noChannelSentence, type AgentStatus, type BuildDestination, type ChannelKey, type DesignCheckResult, type DesignShotRef, type ModelKey, type TaskStatus } from "@foundmill/shared";
 import { channelAvailabilityFor } from "./channel-availability";
@@ -285,20 +285,21 @@ export const GLM_SESSION_NOTES = [
   "- When a tool result is marked simulated, your report says in plain words that those results were simulated and nothing was done.",
   "- The address a connected tool gives for the founder's own project (its link) goes in your report written out in full, as the tool gave it; the platform marks it unverified.",
   "- When a save is refused for copied text, rewrite only the copied words in your own; keep every link, id and figure exactly as it was.",
+  '- Write the task\'s own figures and terms as the task wrote them ("after 30 minutes", not "after half an hour" or "30 min").',
 ].join("\n");
 
 export const FREE_PLAN_SWITCH_NOTE = "On the free plan this session stays on its model. Claude models come with a paid plan, or with your own Anthropic key.";
 
 /**
- * The model a free business's session runs on (WP-13; founder, Dec 4, 2026: Try is GLM-only): GLM-5.3 Flash on
- * Foundmill's Z.ai key, whatever the agent's stored choice, which is kept for after an upgrade. Without the key the
+ * The model a free business's session runs on (WP-13; founder, Dec 4, 2026: Try is GLM-only): full GLM-5.3 on
+ * Foundmill's Z.ai key (founder, Dec 14, 2026: "go with full GLM-5.3 for the heavier Try work"), whatever the agent's stored choice, which is kept for after an upgrade. Without the key the
  * session is blocked (`resolveApiKey`), never run on Anthropic.
  */
 export function freeSessionModel(route: RouteKey) {
-  return resolveModel(route, "glm");
+  return resolveModel(route, "glm", { freeSession: true });
 }
 
-const MODEL_KEY_OF_ID = new Map<string, RoutedModelKey>((Object.entries(MODELS) as [RoutedModelKey, string][]).map(([key, id]) => [id, key]));
+const MODEL_KEY_OF_ID = new Map<string, RoutedModelKey>([...(Object.entries(MODELS) as [RoutedModelKey, string][]).map(([key, id]) => [id, key] as const), [GLM_FULL_MODEL, "glm"]]);
 
 /** Whether the SDK's own `costUSD` is right for this model: an Anthropic model, or one this platform does not price. */
 function pricedBySdk(modelId: string): boolean {

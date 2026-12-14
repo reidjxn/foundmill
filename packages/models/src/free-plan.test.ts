@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { enforceModelFunding, type ModelFunding } from "./free-plan";
 import { MockModelClient } from "./mock";
 import { WEB_SEARCH_USD_PER_SEARCH } from "./pricing";
-import { MODELS, resolveModel, type RouteKey } from "./routing";
+import { GLM_FULL_MODEL, MODELS, resolveModel, type RouteKey } from "./routing";
 import type { ModelClient, UsageEvent } from "./types";
 
 const fundingBy = (map: Record<string, ModelFunding>) => async (a?: { businessId?: string }) => map[a?.businessId ?? "none"] ?? "free_plan";
@@ -19,7 +19,7 @@ describe("who pays decides the model (WP-13)", () => {
     await client.complete(ask(undefined, "founderTitle"));
     await client.complete(ask("free", "quarantinedReader"));
     await client.complete(ask("pro", "planCompiler"));
-    expect(glm.map((e) => [e.route, e.model])).toEqual([["ideation", MODELS.glm], ["founderTitle", MODELS.glm], ["quarantinedReader", MODELS.glm]]);
+    expect(glm.map((e) => [e.route, e.model])).toEqual([["ideation", MODELS.glm], ["founderTitle", MODELS.glm], ["quarantinedReader", GLM_FULL_MODEL]]);
     expect(anthropic.map((e) => [e.route, e.model])).toEqual([["planCompiler", MODELS.opus]]);
   });
 

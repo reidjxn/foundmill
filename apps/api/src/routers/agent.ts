@@ -6,7 +6,7 @@
 import { AgentInstructions, CUSTOM_SKILL_TEST_COUNT, CustomSkillTestsOutput, HOUSE_STYLE, LIBRARY_SKILL_PREFIX, customSkillKey, detectClubRuleViolation, isCustomSkillKey, deriveTraits, getLibrarySkill, getPrompt, getSkillDefinition, getSkillTests, getTemplateByAgentType, redactHeldOut, storedCustomTest } from "@foundmill/agents";
 import { CREDITS_CURRENCY, INPUT_LIMITS, LIMITS, chargedMinor, planName } from "@foundmill/config";
 import { UpdateAgentInput, checkPlatformCredits, periodOf, repos, type Agent, type AgentVersion, type Executor } from "@foundmill/db";
-import { MODELS, REFERENCE_TEST_USAGE, meter, resolveModel, trainingEstimate, type RouteKey } from "@foundmill/models";
+import { GLM_FULL_MODEL, MODELS, REFERENCE_TEST_USAGE, meter, resolveModel, trainingEstimate, type RouteKey } from "@foundmill/models";
 import { AppError, ConflictError, ForbiddenError, isAdminRole as isAdminMembershipRole, CHOOSABLE_MODEL_KEYS, MODEL_KEYS, ValidationError, type ModelKey } from "@foundmill/shared";
 import { z } from "zod";
 import { modelLimited } from "../services/model-limits";
@@ -678,11 +678,13 @@ export const agentRouter = router({
           repos.agents.dailyActivity(tx, ctx.businessId, agent.id, { from: new Date(now.getTime() - RECENT_DAYS * 86_400_000), to: now }),
         ]);
         const last30Minor = last30.reduce((s, d) => s + d.costMinor, 0);
-        const reference = meter(REFERENCE_TEST_USAGE, MODELS[agent.modelKey]).costMicroMinor || 1;
+        // A Try project's sessions run on full GLM-5.3 (WP-13), so its GLM wage is priced on that model.
+        const idOf = (modelKey: ModelKey) => (modelKey === "glm" && gate.funding === "free_plan" ? GLM_FULL_MODEL : MODELS[modelKey]);
+        const reference = meter(REFERENCE_TEST_USAGE, idOf(agent.modelKey)).costMicroMinor || 1;
         const basis = spend.costMinor > 0 ? ("this_month" as const) : last30Minor > 0 ? ("last_30_days" as const) : ("typical_month" as const);
         const predict = (modelKey: ModelKey): number => {
-          if (basis === "typical_month") return Math.round((meter(REFERENCE_SESSION_USAGE, MODELS[modelKey]).costMicroMinor * REFERENCE_SESSIONS_PER_MONTH) / 1_000_000);
-          const ratio = meter(REFERENCE_TEST_USAGE, MODELS[modelKey]).costMicroMinor / reference;
+          if (basis === "typical_month") return Math.round((meter(REFERENCE_SESSION_USAGE, idOf(modelKey)).costMicroMinor * REFERENCE_SESSIONS_PER_MONTH) / 1_000_000);
+          const ratio = meter(REFERENCE_TEST_USAGE, idOf(modelKey)).costMicroMinor / reference;
           return Math.round((basis === "this_month" ? spend.costMinor : last30Minor) * ratio);
         };
         return {
@@ -696,7 +698,7 @@ export const agentRouter = router({
           // GLM-5.3 Flash runs on Foundmill's Z.ai key, so a business on its own Anthropic key is not offered it.
           options: [...CHOOSABLE_MODEL_KEYS, ...(gate.funding === "own_key" ? [] : (["glm"] as const))].map((modelKey) => {
             const r = resolveModel(route, modelKey);
-            return { modelKey, modelId: MODELS[modelKey], allowed: !r.locked || r.modelKey === modelKey, warning: r.warning ?? null, predictedWageMinor: predict(modelKey), predictedSkillDelta: null, label: "Estimate" as const, ...(gate.gated(modelKey) ? { gate: UPGRADE_OR_OWN_KEY } : {}) };
+            return { modelKey, modelId: idOf(modelKey), allowed: !r.locked || r.modelKey === modelKey, warning: r.warning ?? null, predictedWageMinor: predict(modelKey), predictedSkillDelta: null, label: "Estimate" as const, ...(gate.gated(modelKey) ? { gate: UPGRADE_OR_OWN_KEY } : {}) };
           }),
         };
       }),

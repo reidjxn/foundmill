@@ -1,7 +1,7 @@
 /** The composer's client chooses by who pays (WP-13): a free business runs on Haiku 5.5, a paid plan as routed. */
 import { repos } from "@foundmill/db";
 import { createHmac } from "node:crypto";
-import { MockModelClient, MODELS, type ModelClient, type UsageEvent } from "@foundmill/models";
+import { GLM_FULL_MODEL, MockModelClient, MODELS, type ModelClient, type UsageEvent } from "@foundmill/models";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { composerModelClient, composerServiceToken } from "../usage";
 import { createComposerHarness, type ComposerHarness } from "./harness";
@@ -15,7 +15,7 @@ afterAll(async () => {
 });
 
 describe("composerModelClient (WP-13)", () => {
-  it("writes a paid business's Inbox note on its locked model, and a free business's notes and commentary on GLM-5.3 Flash through the free-plan client (WP-13 T10)", async () => {
+  it("writes a paid business's Inbox note on its locked model, and a free business's notes on full GLM-5.3 and commentary on GLM-5.3 Flash through the free-plan client (WP-13 T10)", async () => {
     const events: UsageEvent[] = [];
     const glm: UsageEvent[] = [];
     const client = composerModelClient(new MockModelClient({ onUsage: (e) => void events.push(e) }), hz.db, undefined, undefined, false, new MockModelClient({ onUsage: (e) => void glm.push(e) }));
@@ -24,7 +24,7 @@ describe("composerModelClient (WP-13)", () => {
     for (const businessId of [hz.A.businessId, hz.B.businessId]) await client.complete({ route: "inboxComposer", attribution: { businessId, kind: "test" }, messages: [{ role: "user", content: "today" }] });
     await client.complete({ route: "journeyCommentary", attribution: { businessId: hz.A.businessId, kind: "test" }, messages: [{ role: "user", content: "today" }] });
     expect(events.map((e) => e.model)).toEqual([MODELS.opus]);
-    expect(glm.map((e) => [e.route, e.model])).toEqual([["inboxComposer", MODELS.glm], ["journeyCommentary", MODELS.glm]]);
+    expect(glm.map((e) => [e.route, e.model])).toEqual([["inboxComposer", GLM_FULL_MODEL], ["journeyCommentary", MODELS.glm]]);
   });
 });
 

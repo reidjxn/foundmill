@@ -10,7 +10,7 @@ import { clearPlatformBillingRefusal, platformBillingRefusal } from "./billing-s
 import { createFreePlanModelClient } from "./free-plan";
 import { MockModelClient } from "./mock";
 import { RateLimiter } from "./rate-limit";
-import { MODELS, THINKING_MAX_TOKENS } from "./routing";
+import { GLM_FULL_MODEL, MODELS, THINKING_MAX_TOKENS } from "./routing";
 import { AgentReplyDraft, ComposerOutput, ConceptCard, FoundationsOutput, FoundationsSkeletonOutput, IdeationSlateOutput, LogoDesignOutput, PlanOutput, QuarantinedReaderOutput } from "./schemas";
 import type { UsageEvent } from "./types";
 
@@ -172,7 +172,7 @@ describe("LiveModelClient.complete", () => {
       const call = calls[0]!;
       expect(call.url.startsWith("https://api.z.ai/api/anthropic/")).toBe(true);
       expect([call.headers.authorization, call.headers["x-api-key"]]).toEqual(["Bearer zai-test-key", undefined]);
-      expect(call.body.model).toBe(MODELS.glm);
+      expect(call.body.model).toBe(GLM_FULL_MODEL);
       // Z.ai ignores output_config.format but honors a forced tool (T1): the schema is the respond tool's input.
       expect((call.body.output_config as { format?: unknown } | undefined)?.format).toBeUndefined();
       expect(call.body.tool_choice).toEqual({ type: "tool", name: RESPOND_TOOL });

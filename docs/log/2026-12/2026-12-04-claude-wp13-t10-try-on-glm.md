@@ -222,3 +222,21 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
   - In the PreToolUse hook, after the host marking, `save_report` gets a line "Lovable project link: … (unverified, from a tool result)" for each recorded link its `bodyMd` lacks.
 - **Judgment call: every route.** The link is first-party data from the founder's own connected tool, and a report that already carries it is unchanged.
 - **Scope.** Lovable project links only, the one first-party link a check depends on today; widening it to other tools waits for a need.
+
+## Dec 14: Try's heavier work moves to full GLM-5.3
+
+- **Why.** The free-plan gate runs on GLM-5.3 Flash plateaued: foundations 0 to 1 of 5, the composer about 20 of 100, injection 18 to 22 of 25. The prompt fixes of Dec 8 to Dec 11 stopped moving them. The founder decided on Dec 14, 2026: "go with full GLM-5.3 for the heavier Try work".
+- **Routing (packages/models `routing.ts`).**
+  - `GLM_FULL_MODEL` is `glm-5.3`. A probe of Z.ai's Anthropic-protocol endpoint on Dec 14 accepted it, with the same effort levels as Flash (low, high, max; medium is refused with code 1210) and a valid answer through the forced respond tool. So `fitEffort` and the respond tool need no change.
+  - `GLM_FULL_ROUTES` lists the routes a free account runs on full GLM-5.3: the quarantined reader (the reader of untrusted content and the typed reads), `planner` and `planCompiler`, `foundations` and `foundationsSkeleton` (the staged steps), and `inboxComposer`.
+  - Agent sessions of a free account run on full GLM-5.3 on every route through `resolveModel(route, "glm", { freeSession: true })` (apps/orchestrator `freeSessionModel`). Every model slot of the SDK gets the full id.
+  - Everything else on Try stays on Flash. Web search stays on Haiku 5.5. Paid plans are untouched: a paid plan's agent that chose GLM still runs on Flash.
+- **Judgment call: one model key.** Full GLM-5.3 runs under the model key `glm` with its own model id, not as a new key. A new key would add an entry to every model record in the screens, the database seed and the model dialog, for no difference in behavior: the provider, the endpoint and the capabilities are the same.
+- **Prices (packages/models `pricing.ts`).**
+  - Z.ai's list price on Dec 14, 2026: $1.40 per million input tokens, $0.26 cached, $4.40 output. A cache write is priced as plain input, as for Flash. `PRICING_AS_OF` is now 2026-12-14.
+  - A free session is metered at this price: the orchestrator's model map knows the full id. The model dialog's GLM wage on Try is an Estimate on full GLM-5.3.
+  - The training Estimate on Try stays on Flash, because training runs stay there. Try is still $5 a month with $5.00 of credits.
+- **One more GLM session note** (apps/orchestrator `session.ts`), after the line about a refused save: write the task's own figures and terms as the task wrote them ("after 30 minutes", not "after half an hour" or "30 min"). This replaces commit 5d38dc5b, which was never pushed.
+- **The gate is unchanged.** No grader, threshold or eval check changed. The evals reach the new model through the product's own routing; only two comments in the eval harnesses were updated.
+- **Privacy copy.** Unchanged: it names Z.ai and the Try plan, not Flash.
+- **Not done: the model's name in the screens.** The model dialog and the agent tables still call the GLM choice "GLM-5.3 Flash", although a Try agent's sessions now run on full GLM-5.3. Renaming it touches several screens and their tests, so it is left for a separate change.
