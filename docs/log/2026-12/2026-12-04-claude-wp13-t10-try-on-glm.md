@@ -258,3 +258,20 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
   - a business term left undefined (34);
   - a reference to a chart or table below that is not there (27).
 - **The gate is unchanged.** No grader, threshold or check changed.
+
+## Dec 14: GLM notes for the composer's decisions and the foundations figures
+
+Session 1 asked for these before the night's free-plan run. They are on the GLM path only (`RESPOND_TOOL_ROUTE_NOTES` and the respond tool), with no grader change.
+- **Composer.**
+  - A chart or table is mentioned only when `exhibit.kind` is not none. The old GLM line "never write the table below or the chart below" contradicted the shared prompt ("call it the chart or the table below") and is replaced.
+  - When the news asks the founder to choose (an approval, a proposal, a spend, a warning line crossed), the note sets a decision with 2 to 4 options and one recommended. Its because is one sentence starting "Recommended because", with an example.
+  - With no decision, the body ends with "Nothing is needed from you."
+  - The respond tool describes an option's `because` as required on the recommended option. Only the GLM tool gets the description; Claude's schema is unchanged (tested).
+- **Foundations figures.**
+  - **Cause.** The figure check counts as known only numbers from the idea card, the founder profile and pinned outline text (`knownNumbers`). A figure from an import report, research or the budget counts as unlabeled. The GLM note said "every number the inputs do not give", so GLM left imported figures such as "41 paying customers" bare.
+  - **The note now** says every figure carries a label, including figures from imported pages, reports, research and the budget (they are unverified), and only the founder's own words and the idea card need none. It has one worked example.
+  - **The plan step** (`foundationsSkeleton`) had no GLM note at all; it now gets the figure rule.
+- **Live probe (no grader).**
+  - Foundations: staged passed the deterministic checks in 3 of 5 cases, single call in 1 of 5. A first version of the note that said figures copied from the inputs need no label passed 0 of 10.
+  - The other misses: 2 to 5 labels added after the fact, two imported issues off the roadmap, and keys the model left out of a long single answer (the repairs did not always recover them). Z.ai returns the tool input whole; the model omits the key.
+  - Composer, 10 cases: every approval, proposal and crossed line came with options and a because, and only notes with an exhibit mention a chart or table.

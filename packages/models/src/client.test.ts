@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { LiveModelClient, MAX_TOKENS_CEILING, RESPOND_TOOL, createModelClient, respondToolFor, grammarGaps, keyFingerprint, structuredOutputFor, validateApiKey } from "./client";
+import { LiveModelClient, MAX_TOKENS_CEILING, RESPOND_TOOL, RESPOND_TOOL_ROUTE_NOTES, createModelClient, respondToolFor, grammarGaps, keyFingerprint, structuredOutputFor, validateApiKey } from "./client";
 import { ModelAbortedError, ModelBillingError, ModelOutputError, ModelRateLimitError, ModelRequestError, ModelUnavailableError, isModelBillingError } from "./errors";
 import { clearPlatformBillingRefusal, platformBillingRefusal } from "./billing-state";
 import { createFreePlanModelClient } from "./free-plan";
@@ -651,6 +651,14 @@ describe("respondToolFor (the forced tool of a model without structured outputs)
     expect(tool.input_schema.properties.sections.items.properties.content.type).toBe("string");
     expect(JSON.stringify(respondToolFor(FoundationsOutput))).not.toContain('"bulletList"');
     expect(TiptapDoc.parse("## Goal\n\n- One\n- Two")).toMatchObject({ type: "doc", content: [{ type: "heading" }, { type: "bulletList" }] });
+    // A Composer option's because says where it is required (GLM only: Claude's schema is built elsewhere).
+    const composer = respondToolFor(ComposerOutput) as unknown as { input_schema: { properties: { decision: { anyOf: { properties?: { options: { items: { properties: { because: { description?: string } } } } } }[] } } } };
+    const decision = composer.input_schema.properties.decision.anyOf.find((s) => s.properties)!;
+    expect(decision.properties!.options.items.properties.because.description).toMatch(/^Required on the recommended option/);
+    expect(JSON.stringify(structuredOutputFor(ComposerOutput))).not.toContain("Required on the recommended option");
+    // Every foundations step on GLM carries the figure rule, the plan step included.
+    expect(RESPOND_TOOL_ROUTE_NOTES.foundations).toContain("Worked example");
+    expect(RESPOND_TOOL_ROUTE_NOTES.foundationsSkeleton).toContain("Worked example");
     // A schema with no document is unchanged.
     expect(respondToolFor(z.object({ subject: z.string() })).input_schema).toMatchObject({ type: "object", properties: { subject: { type: "string" } } });
   });

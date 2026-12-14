@@ -46,7 +46,7 @@ import { ModelAbortedError, ModelBillingError, ModelOutputError, ModelRateLimitE
 import { clearPlatformBillingRefusal, notePlatformBillingRefusal } from "./billing-state";
 import { IMAGE_TOKEN_ESTIMATE, assertImagesAllowed } from "./images";
 import { parseJsonLoose } from "./json";
-import { TiptapDoc } from "./schemas";
+import { ComposerOption, TiptapDoc } from "./schemas";
 import { MockModelClient, type MockModelClientOptions } from "./mock";
 import { type MeterResult, type ModelPrice, ZERO_USAGE, addUsage, estimateTokens, meter, meterWebSearch, priceForServed, sumMeters } from "./pricing";
 import { RateLimiter, backoffWithJitter, parseRateLimitHeaders } from "./rate-limit";
@@ -254,16 +254,27 @@ export const RESPOND_TOOL_NOTES = [
 ].join("\n");
 
 /**
- * Route notes for a model on the forced respond tool (GLM-5.3 Flash), appended after the Answering block: the shared
+ * Route notes for a model on the forced respond tool (GLM), appended after the Answering block: the shared
  * prompt's rules that GLM missed in the WP-13 T10 gate runs (Dec 8-9, 2026). Claude models never see them.
  */
+/** The figure rule of every foundations step on GLM (the plan, the sections, the roadmap; the gate runs of Dec 8-14, 2026). */
+const FOUNDATIONS_FIGURE_NOTES = [
+  '- Every figure carries "(Estimate)" or "(Forecast)" right after it: money, a percentage, a count of customers, users, clients, orders or teams, and any revenue or runway number, in every paragraph, list item, principle, target, acceptance criterion and open question.',
+  "- That includes figures from imported pages, reports, research or the budget: they are unverified. Only a number in the founder's own words or the idea card needs no label.",
+  '- Worked example. Not: "Stripe shows 41 paying customers, and practices pay €49 per client file." Instead: "Stripe shows 41 paying customers (Estimate), and practices pay €49 per client file (Estimate)."',
+].join("\n");
+
 export const RESPOND_TOOL_ROUTE_NOTES: Partial<Record<RouteKey, string>> = {
   inboxComposer: [
     "## This note",
     "- The first sentence says what this note's news means for the founder in money, customers or time, and what follows from it (\"Runway fell to 7 months, so you have about seven months to raise income or cut spending.\"), before anything about what the team did.",
     "- Leave out figures the note's subject does not need: a scope proposal or a shipped feature does not open with revenue or runway.",
-    "- Say each business term in plain words where it first appears (\"monthly recurring revenue, the income that repeats each month\"; \"runway, the months of cash left\"), or use the plain words instead. Never write cap, policy, threshold, the table below or the chart below.",
+    "- Say each business term in plain words where it first appears (\"monthly recurring revenue, the income that repeats each month\"; \"runway, the months of cash left\"), or use the plain words instead. Never write cap, policy or threshold.",
     "- After a figure labeled Estimate or Forecast, the sentence says in a few words what it rests on.",
+    "- Mention a chart or a table only when exhibit.kind is not none. With no exhibit, never write chart, table, graph or \"below\".",
+    "- When the news asks the founder to choose (an approval, a proposal, a spend or a warning line crossed), set decision with 2 to 4 options and mark exactly one recommended.",
+    "- The recommended option's because is one sentence that starts \"Recommended because\" and says why it is the right call now, from the inputs (\"Recommended because it costs nothing and you can undo it, while runway is under 9 months.\").",
+    "- With no decision, end the body with \"Nothing is needed from you.\"",
   ].join("\n"),
   documentReview: [
     "## This review",
@@ -281,8 +292,9 @@ export const RESPOND_TOOL_ROUTE_NOTES: Partial<Record<RouteKey, string>> = {
     "## This draft",
     "- Write each section's content as one markdown string (## headings, paragraphs, - bullet lists), not as document JSON; the platform builds the document from it.",
     "- When the inputs carry the founder's own words (idea.founder_words), the Problem section opens with them in quotes, whole and unchanged.",
-    '- Every number the inputs do not give carries "(Estimate)" or "(Forecast)" right after it, in acceptance criteria and targets too: "within 24 hours (Estimate)", "10 venues (Forecast)", "under 60 seconds (Estimate)".',
+    FOUNDATIONS_FIGURE_NOTES,
   ].join("\n"),
+  foundationsSkeleton: ["## This plan", FOUNDATIONS_FIGURE_NOTES].join("\n"),
 };
 
 /** Routes whose streamed calls go through `complete()` on a model without structured outputs (see `streamStructured`). */
@@ -1015,10 +1027,16 @@ function repairPrompt(issues: string[], tool = false): string {
  * The forced tool for `schema`: its JSON Schema as the tool's input (open maps stay open; nothing is closed to {}). A
  * document (`TiptapDoc`) is offered as the markdown string the route note asks for, which `TiptapDoc` builds into the
  * document: offered as document JSON, full GLM-5.3 often answered with an empty input (the free-plan run on 1f155ab2,
- * Dec 14, 2026). Claude's structured-output schema is not built here and is unchanged.
+ * Dec 14, 2026). A Composer option's `because` says it is required on the recommended option. Claude's structured-output
+ * schema is not built here and is unchanged.
  */
 export function respondToolFor(schema: z.ZodType): Anthropic.Tool {
   const override = (ctx: { zodSchema: unknown; jsonSchema: Record<string, unknown> }) => {
+    if (ctx.zodSchema === ComposerOption) {
+      const props = ctx.jsonSchema.properties as Record<string, Record<string, unknown>> | undefined;
+      if (props?.because) props.because.description = 'Required on the recommended option: one sentence starting "Recommended because". Leave it out on the others.';
+      return;
+    }
     if (ctx.zodSchema !== TiptapDoc) return;
     for (const key of Object.keys(ctx.jsonSchema)) delete ctx.jsonSchema[key];
     Object.assign(ctx.jsonSchema, { type: "string", description: "Markdown: ## headings, paragraphs, - bullet or 1. numbered lists, **bold**, *italic*." });
