@@ -2957,6 +2957,23 @@ describe("runAgentSession (live runner): a free business's session (WP-13 T4)", 
     expect(interrupts.length).toBeGreaterThan(0);
   });
 
+  it("a Haiku 5.5 session stops at its budget from its own metered cost, with no SDK budget", async () => {
+    const haikuActs = createSessionActivities({ ...liveDeps, env: { ...liveDeps.env, FREE_SESSION_MODEL: "haiku" } });
+    const { sessionId, input, launch } = await start(haikuActs, 2);
+    calls.length = 0;
+    script = async function* (call) {
+      await promptsOf(call).next();
+      yield { type: "system", subtype: "init", session_id: `sdk-${sessionId}` };
+      // 200,000 in and 10,000 out is 2.5 cents at Haiku's standard price, over the task's 2-cent budget.
+      yield { type: "assistant", message: { id: "h2", model: MODELS.haiku, content: [{ type: "text", text: "Reading everything." }], usage: { input_tokens: 200_000, output_tokens: 10_000 } } };
+      yield { type: "result", subtype: "success", modelUsage: { [MODELS.haiku]: { inputTokens: 200_000, outputTokens: 10_000, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0 } } };
+    };
+    const result = await haikuActs.runAgentSession(input, launch);
+    expect((calls[0]!.options as { maxBudgetUsd?: number }).maxBudgetUsd).toBeUndefined();
+    expect(result).toMatchObject({ outcome: "blocked", blockedReason: "budget" });
+    expect(interrupts.length).toBeGreaterThan(0);
+  });
+
   it("does not start while the month's free-plan cap is held, and says why and what keeps the founder going (WP-13 T6)", async () => {
     const held = createSessionActivities({ ...liveDeps, env: { ...liveDeps.env, FREE_PLAN_MONTHLY_CAP_CENTS: 0 } });
     const { input, launch } = await start(held);

@@ -11,7 +11,7 @@ supersedes: []
 - **Budget.** A Haiku session gets no `maxBudgetUsd`: the SDK would stop it at its own wrong price. The runner holds it to the same line (`ownBudget`), as for GLM. The Z.ai endpoint now keys on the provider, not on `ownBudget`.
 - **radio_spot.** It stopped on "this round of work reached Autopilot's own spend for today": the SDK's budget stop and the cycle's spend both ran on the inflated price. The pricing fix removes the cause.
 - **Buffer case.** On Haiku the social agent refused to write the post because the positioning notes were empty, though the task stated the facts. `CHANNEL_SOURCE_RULE` now lets a claim come from the positioning notes or from the task itself, and asks the agent to propose adding a fact the notes lack.
-- **Tests.** `session-live.test.ts`: a Haiku session has no SDK budget and is priced at Haiku's price, not the SDK's 9.99; the low-credits backstop test expects the runner, not the SDK, to hold the line on Haiku.
+- **Tests.** `session-live.test.ts`: a Haiku session has no SDK budget and is priced at Haiku's price, not the SDK's 9.99; the low-credits backstop test expects the runner, not the SDK, to hold the line on Haiku. A Haiku session over its task budget stops, blocked on the budget, from its own metered cost.
 
 ## Decisions
 ### Meter Haiku, keep the SDK's price for Opus and Sonnet
