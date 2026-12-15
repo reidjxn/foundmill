@@ -10,6 +10,7 @@ export const channelBroadcast = defineChannelTemplate({
     "Linear TV and radio run in offline tracking: briefs, scripts and spots prepared; the founder books and signs.",
     "Voice licenses are recorded for every synthetic voice used; no impersonation of real people.",
     "Vanity URLs and lift measurement are set up before launch; claims in scripts trace to source ids.",
+    "Spot length sets the word count: a 15-second spot is 35 to 40 spoken words and a 30-second spot 70 to 85; count only the words read aloud (not timing marks or labels) and state that count.",
   ],
   playbook: [
     "Plan: choose self-serve audio or CTV where the audience fits the budget; define the vanity URL and the lift test geography.",

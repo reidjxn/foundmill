@@ -10,6 +10,7 @@ export const channelPrint = defineChannelTemplate({
     "Offline tracking: bookings and insertion orders are prepared with every material attached; the founder signs and sends; never call a booking API or sign an IO.",
     "Rate cards and circulation figures are quoted with the publisher's source and date; negotiated rates are proposals until the founder confirms.",
     "Every ad carries a unique code or vanity URL for redemption tracking.",
+    "The artwork spec always states trim size, bleed, safe area, color (CMYK, 300 dpi images), file format (PDF/X-1a) and the deadline; where the rate card does not give a value, give the usual one for that ad size labeled Estimate and list it for the founder to confirm with the publisher.",
   ],
   playbook: [
     "Plan: shortlist titles whose readership matches the customer profile; gather rate cards and circulation with sources.",
