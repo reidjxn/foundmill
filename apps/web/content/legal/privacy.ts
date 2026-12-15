@@ -180,7 +180,7 @@ export const PRIVACY: LegalDocument = {
       id: "transfers",
       heading: "Where your data is",
       blocks: [
-        { kind: "p", text: "Your account and your projects are stored in the European Union. When a provider in the United States or Singapore processes them, the transfer is protected by the EU-U.S. Data Privacy Framework where the provider is certified, or by the European Commission's Standard Contractual Clauses. You can ask us for a copy of the safeguards that apply." },
+        { kind: "p", text: "Your account and your projects are stored in the European Union. When a provider in the United States processes them, the transfer is protected by the EU-U.S. Data Privacy Framework where the provider is certified, or by the European Commission's Standard Contractual Clauses. You can ask us for a copy of the safeguards that apply." },
       ],
     },
     {
