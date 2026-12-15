@@ -275,3 +275,17 @@ Session 1 asked for these before the night's free-plan run. They are on the GLM 
   - Foundations: staged passed the deterministic checks in 3 of 5 cases, single call in 1 of 5. A first version of the note that said figures copied from the inputs need no label passed 0 of 10.
   - The other misses: 2 to 5 labels added after the fact, two imported issues off the roadmap, and keys the model left out of a long single answer (the repairs did not always recover them). Z.ai returns the tool input whole; the model omits the key.
   - Composer, 10 cases: every approval, proposal and crossed line came with options and a because, and only notes with an exhibit mention a chart or table.
+
+## Dec 15: what a Try session costs on full GLM-5.3
+
+- **Linter.** The GLM composer note named the `exhibit` field, a replace-tier word for the plain-language gate. It now says "a chart or table attached to the note".
+- **The figures.** Agents end to end on 1f155ab2 (49363646487, full GLM-5.3) against e89dc682 (48678477419, Flash), the same 57 cases: 714.68 against 59.33 minor (Estimates), 12.0 times as much. The median case is 9 to 10 times.
+- **Where it goes.**
+  - **Price is most of it.** Z.ai's list price of full GLM-5.3 is 9.3 times Flash's for input, 8.8 times for output and 8.7 times for cached input. The rest, about 1.3 times, is more tokens: longer or more turns on some cases (data_engineer.daily_totals 45 times, security_engineer.key_from_the_environment 35 times, cancelled).
+  - **Not the cache.** Z.ai caches a repeated prefix on its own, with or without `cache_control`: the second call of a 5,400-token prefix read 5,376 tokens from the cache (probed Dec 15). It reports no cache-write tokens, and its `input_tokens` leaves the cached ones out, so the metering counts nothing twice.
+  - **Not thinking.** A finance-style task at low and at high effort used about 300 output tokens either way on both models, with at most 144 characters of thinking. A session's cost is mostly input: the house rules, the instructions and the tool results it re-reads on each turn.
+- **What could cut it.** These are decisions for Session 1 or the founder, so none was made here.
+  - Sessions back on Flash, keeping full GLM-5.3 for the single-call routes that plateaued. On Flash the agents passed 57 or 58 of 58.
+  - A lower session budget per task on Try.
+  - Fewer turns per session: shorter tool results, and no re-reading.
+  - Effort low instead of high saves little, by the probe above.
