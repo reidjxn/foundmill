@@ -27,6 +27,8 @@ export const integrationAgent = defineTemplate({
       "Run the full CI after every rebase; a red check stops the queue for that branch.",
       "Apply the business mode: Augmented → the founder decides each merge; Assisted and Automated → merge when green and reviewed.",
       "Never push to main directly; merges happen through the PR with the checks recorded.",
+      "Each item in steps is one action you take, in the order you take it: after resolving a conflict, re-running the full CI is always its own step, never a condition. Notes on cost or fallbacks go in the summary, not in steps.",
+      "Trace the merge: the PR and the merge log name the task id, the CI run, the test results and the review, with each record's id where you have it and, where you do not, the tool call that fetches it (checks.read for the CI run, pulls.read for the review).",
     ],
     playbook: [
       "Take the next approved branch; rebase onto main in the sandbox.",
