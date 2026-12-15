@@ -9,7 +9,7 @@ const money = (amountMinor: number) => ({ amountMinor, currency: "USD" });
 const options: ModelOption[] = [
   { key: "opus", label: "Opus", description: "Deep.", skillDelta: null, wageDelta: money(900), gated: true },
   { key: "haiku", label: "Haiku 5.5", description: "Cheap.", skillDelta: null, wageDelta: money(-100) },
-  { key: "glm", label: "GLM-5.3 Flash", description: "Free plan.", skillDelta: null, wageDelta: money(-150) },
+  { key: "glm", label: "GLM-5.3", description: "Free plan.", skillDelta: null, wageDelta: money(-150) },
 ];
 
 describe("ModelPicker on the free plan (WP-13 T7)", () => {

@@ -8,6 +8,7 @@ import {
   docText,
   escapeMarkdown,
   finaliseFoundations,
+  keepFounderWords,
   foundationsSignoffNotes,
   numbersIn,
   PLAN_NOTE_MAX_LINES,
@@ -309,6 +310,16 @@ describe("finaliseFoundations over a hand-written answer", () => {
     expect(draft.vision.northStar.target).toBe("40 paying practices in six months (Forecast)");
     expect(draft.openQuestions[0]).toBe("Who signs the first contract?");
     expect(draft.openQuestions).toContain("What should the customers section say?");
+  });
+
+  it("opens the Problem section with the founder's own words when the draft left them out, and leaves a draft that kept them alone", () => {
+    const inputs = importInputs();
+    const words = "Accountants lose days  chasing receipts.";
+    const withWords = { ...inputs, idea: { ...inputs.idea!, founderWords: words } };
+    const draft = finaliseFoundations(base(), withWords);
+    expect(docText(draft.sections[0]!.content)).toBe('Problem\nIn your words: "Accountants lose days chasing receipts."\nAccountants lose days.');
+    expect(keepFounderWords(draft, withWords)).toBe(draft);
+    expect(docText(finaliseFoundations(base(), inputs).sections[0]!.content)).toBe("Problem\nAccountants lose days.");
   });
 
   it("dedupes the roadmap, links sections to blocks, puts something in Now and adds every missing import seed", () => {

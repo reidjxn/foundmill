@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BATCH_DISCOUNT, MODEL_PRICING, PRICING_AS_OF, PRICING_LABEL, WEB_SEARCH_FEE_MICRO_MINOR, addUsage, estimateTokens, usageForLedger, meter, meterWebSearch, sumMeters } from "./pricing";
-import { MODELS } from "./routing";
+import { GLM_FULL_MODEL, MODELS } from "./routing";
 
 const usage = (inputTokens: number, outputTokens: number, cacheCreationInputTokens = 0, cacheReadInputTokens = 0) => ({ inputTokens, outputTokens, cacheCreationInputTokens, cacheReadInputTokens });
 
@@ -90,11 +90,13 @@ describe("usageForLedger (WP-09 T1)", () => {
 
 describe("the price table (WP-09 T4, list prices on PRICING_AS_OF, USD per million tokens)", () => {
   it("matches the table", () => {
-    expect(PRICING_AS_OF).toBe("2026-11-15");
+    expect(PRICING_AS_OF).toBe("2026-12-14");
     const card = (id: string) => (({ inputPerMTok, outputPerMTok, cacheWritePerMTok, cacheReadPerMTok }) => [inputPerMTok, outputPerMTok, cacheWritePerMTok, cacheReadPerMTok])(MODEL_PRICING[id as keyof typeof MODEL_PRICING]);
     expect(card(MODELS.opus)).toEqual([4, 20, 5, 0.2]);
     expect(card(MODELS.sonnet)).toEqual([2, 10, 2.5, 0.1]);
     expect(card(MODELS.haiku)).toEqual([0.1, 0.5, 0.125, 0.01]);
+    expect(card(MODELS.glm)).toEqual([0.15, 0.5, 0.15, 0.03]);
+    expect(card(GLM_FULL_MODEL)).toEqual([1.4, 4.4, 1.4, 0.26]);
     expect(MODEL_PRICING[MODELS.haiku].longPrompt).toEqual({ overTokens: 100_000, inputPerMTok: 0.5, outputPerMTok: 2.5, cacheWritePerMTok: 0.625, cacheReadPerMTok: 0.05 });
     expect(MODEL_PRICING[MODELS.opus].longPrompt).toBeUndefined();
     expect(MODEL_PRICING[MODELS.sonnet].longPrompt).toBeUndefined();

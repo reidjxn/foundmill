@@ -8,7 +8,7 @@ import { spendAllCredits } from "@foundmill/db/testing/credits";
 import { lowCreditsThresholdMinor, includedCreditsMinor } from "@foundmill/config";
 import { periodOf, repos, resumeBusinessAgents, stopBusinessAgents } from "@foundmill/db";
 import { readSessionEvents } from "@foundmill/events";
-import { MockModelClient, ROUTES, type UsageEvent } from "@foundmill/models";
+import { MockModelClient, type UsageEvent } from "@foundmill/models";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createSessionActivities } from "../activities/session";
 import { keptModelForRun, LOW_CREDITS_KEPT_MODULES, sessionKeepsModelOnLowCredits } from "../activities/session-credits";
@@ -188,10 +188,10 @@ describe("the per-business client with low credits", () => {
     await repos.businesses.update(t.db, B(), { planTier: "free" });
   });
 
-  it("runs a free business's allowed routes on Haiku 5.5 and its planning and notes on their own models, without the credit saver (WP-13 T8)", async () => {
+  it("runs a free business's planning, notes and commentary on GLM-5.3 Flash, without the credit saver (WP-13 T10; founder, Dec 4, 2026)", async () => {
     const events: UsageEvent[] = [];
     const client = createBusinessModelClient(new MockModelClient({ onUsage: (e) => void events.push(e) }), { db: t.db, vault: null, mode: "mock", now: () => t.clock.nowMs() });
     for (const route of ["planner", "chiefOfStaff", "inboxComposer", "journeyCommentary"] as const) await client.complete({ route, system: "Answer.", messages: [{ role: "user", content: "Plan the week." }], attribution: { businessId: B() } });
-    expect(events.map((e) => e.modelKey)).toEqual([ROUTES.planner.model, ROUTES.chiefOfStaff.model, ROUTES.inboxComposer.model, "haiku"]);
+    expect(events.map((e) => e.modelKey)).toEqual(["glm", "glm", "glm", "glm"]);
   });
 });

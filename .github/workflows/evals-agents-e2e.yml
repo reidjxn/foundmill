@@ -2,7 +2,7 @@
 # we launch, otherwise we're not launching"). Every agent template's most common real task runs as one whole session
 # with its real tools (evals/src/sessions/agents.ts and the T6 cases in evals/src/sessions/cases.ts), through the
 # orchestrator's live runner and an in-process gateway on a test database, connectors in mock mode; the utilities, which
-# run no session, run their golden tasks. Nothing outside the job is reached but the Anthropic API.
+# run no session, run their golden tasks. Nothing outside the job is reached but the Anthropic API (and Z.ai with plan=try).
 # Cost (Estimate): about $5 a pass (47 sessions at 5 to 12 cents, five golden tasks), capped at $10 a pass
 # (AGENTS_E2E_BUDGET_USD); a full run is two passes, so at most $20. It runs only by hand (workflow_dispatch), never on a
 # pull request or a schedule, and is not a required check. The gate passes when both passes are green: the second runs
@@ -23,6 +23,11 @@ on:
         description: "How many consecutive passes (2 for the gate)"
         required: false
         default: "2"
+      plan:
+        description: "platform: paid-plan routing on Anthropic. try: every project on Try, on GLM-5.3 Flash through Z.ai (WP-13 T10; about $1 to $2.50 a pass, Estimate)"
+        type: choice
+        options: [platform, try]
+        default: platform
 
 concurrency:
   group: evals-agents-e2e
@@ -46,6 +51,10 @@ jobs:
       INTEGRATIONS_MODE: mock
       MODEL_MODE: live
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      # plan=try: every project on Try (sessions, reader, planners, notes on GLM; web search and the grader on Anthropic).
+      # The Z.ai key is passed on both plans: a platform run's one free-plan case runs on GLM too.
+      EVAL_FREE_PLAN: ${{ inputs.plan == 'try' && '1' || '' }}
+      ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
       AGENTS_E2E_ONLY: ${{ inputs.only }}
       TURBO_TELEMETRY_DISABLED: 1
       DO_NOT_TRACK: 1
@@ -63,6 +72,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Fail if the model key is missing (the suite would otherwise skip and look green)
         run: test -n "$ANTHROPIC_API_KEY" || { echo "ANTHROPIC_API_KEY is not set for this repository"; exit 1; }
+      - name: Fail if the Z.ai key is missing on a Try run (every Try call would be refused)
+        if: ${{ inputs.plan == 'try' }}
+        run: test -n "$ZAI_API_KEY" || { echo "ZAI_API_KEY is not set for this repository"; exit 1; }
       - name: The cases with scripted agents (no model calls)
         run: pnpm --filter @foundmill/evals exec vitest run src/__tests__/agents-e2e.test.ts
       - name: Pass 1 against the live model

@@ -18,12 +18,12 @@
  * saver): a routine route moves to its lower-cost model (packages/models routing.ts), a founder-facing one keeps its own.
  *
  * Who pays decides the model (WP-13; founder, Nov 16, 2026): every call for an account not on a paid plan (a free
- * business, a person before commit, the signed-out idea box) runs on Haiku 5.5 (`enforceModelFunding`). The api cannot
+ * business, a person before commit, the signed-out idea box) runs on GLM-5.3 Flash (`enforceModelFunding`). The api cannot
  * use a business's own key (above), so an own-key business runs as its plan says until WP-13 T11 sends these calls
  * through the gateway on that key.
  */
 import { assertPlatformCredits, bookUsage, cachedFreeCap, cachedModelFundingOf, freeCapCheck, repos, type Db } from "@foundmill/db";
-import { createModelClient, enforceModelFunding, gateModelClient, ownKeyViaGateway, routeOwnKeyCalls, usageForLedger, type ModelCallGate, type ModelClient, type UsageEvent, type UsageSink } from "@foundmill/models";
+import { createFreePlanModelClient, createModelClient, enforceModelFunding, gateModelClient, ownKeyViaGateway, routeOwnKeyCalls, usageForLedger, type ModelCallGate, type ModelClient, type UsageEvent, type UsageSink } from "@foundmill/models";
 import { AppError, PRECOMMIT_CEILING_DEFAULT_CENTS, type Env } from "@foundmill/shared";
 import type { ApiLogger } from "./log";
 import { markNotesCalls, noteModelCall } from "./model-calls";
@@ -151,7 +151,7 @@ export function apiCreditsGate(db: Db, live: boolean, ceilings: PrecommitCeiling
 }
 
 export function createApiModelClient(
-  env: Pick<Env, "MODEL_MODE" | "ANTHROPIC_API_KEY"> & Partial<Pick<Env, "FREE_PLAN_MONTHLY_CAP_CENTS" | "PRECOMMIT_DAILY_CEILING_CENTS" | "PRECOMMIT_MONTHLY_CEILING_CENTS">>,
+  env: Pick<Env, "MODEL_MODE" | "ANTHROPIC_API_KEY"> & Partial<Pick<Env, "FREE_PLAN_MONTHLY_CAP_CENTS" | "PRECOMMIT_DAILY_CEILING_CENTS" | "PRECOMMIT_MONTHLY_CEILING_CENTS" | "ZAI_API_KEY">>,
   log: ApiLogger,
   opts: ApiModelClientOptions = {},
 ): ModelClient {
@@ -166,10 +166,13 @@ export function createApiModelClient(
     log.error({}, "MODEL_MODE=live but ANTHROPIC_API_KEY is missing; falling back to the mock model client");
     client = createModelClient({ mode: "mock", onUsage: usage, logger: log });
   } else client = createModelClient({ mode: env.MODEL_MODE, apiKey: env.ANTHROPIC_API_KEY, onUsage: usage, logger: log });
-  const gated = gateModelClient(client, opts.db ? apiCreditsGate(opts.db, client.mode === "live", precommitCeilingsOf(env), opts.topUps ?? false) : async () => noteModelCall());
+  const gate = opts.db ? apiCreditsGate(opts.db, client.mode === "live", precommitCeilingsOf(env), opts.topUps ?? false) : async () => noteModelCall();
+  const gated = gateModelClient(client, gate);
   // The month's free-plan cap (WP-13 T6): at the cap a free call is refused with the date free AI is back.
   const freeCap = opts.db && env.FREE_PLAN_MONTHLY_CAP_CENTS !== undefined ? freeCapCheck(opts.db, env.FREE_PLAN_MONTHLY_CAP_CENTS) : undefined;
-  const platform = opts.db ? enforceModelFunding(gated, cachedModelFundingOf(opts.db, { ownKeyServed: false }), { freeCap }) : gated;
+  // The free plan's calls run on Foundmill's Z.ai key (WP-13 T10; founder, Dec 4, 2026); without it in live mode they are refused.
+  const zai = createFreePlanModelClient({ mode: client.mode, apiKey: env.ZAI_API_KEY, onUsage: usage, logger: log });
+  const platform = opts.db ? enforceModelFunding(gated, cachedModelFundingOf(opts.db, { ownKeyServed: false }), { freeCap, freePlan: zai ? gateModelClient(zai, gate) : null }) : gated;
   // A business on its own key (WP-13 T11): live calls go to the gateway's model route, which puts the founder's key on
   // them. Never a fallback to Foundmill's key: a missing or refused key ends in its own sentence (packages/models).
   if (!opts.db || !opts.ownKeyGateway || client.mode !== "live") return markNotesCalls(platform);

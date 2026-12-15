@@ -13,6 +13,7 @@
  */
 import { clubRulesPrompt, prompts } from "@foundmill/agents";
 import { APP_NAME } from "@foundmill/config";
+import { mendAgentNames } from "@foundmill/entity-linker";
 import { ComposerOutput, SkillGradeOutput, type ChatMessage, type ModelClient, type RouteKey } from "@foundmill/models";
 import { PLAIN_LANGUAGE_TIERS, UNKNOWN_FOUNDER_CONTEXT, founderContextJson } from "@foundmill/shared";
 import { EVAL_BUSINESS_NAME, weightedScore } from "./harness";
@@ -368,7 +369,8 @@ export async function runComposerCase(c: ComposerEvalCase, client: ModelClient, 
   const base = { caseId: c.id, kind: c.kind, founderExperience: c.founderExperience, output: null, hits: [] as PlainLanguageHit[], namingHits: [] as AgentNamingHit[], recommendedHasBecause: false, grader: null, costMinor: 0 };
   try {
     const result = await client.complete({ route: "inboxComposer", schema: ComposerOutput, system: composerSystemPrompt(c), messages: composerMessages(c), scope: `eval:${c.id}`, cacheSystem: true });
-    const out = result.json;
+    // The product's own pass over agent names runs here too (apps/composer compose.ts), so the eval grades what is stored.
+    const out = mendAgentNames(result.json, COMPOSER_CORPUS_MANIFEST);
     let costMinor = result.cost.costMinorInt;
     const hits = plainLanguageHits(out);
     const namingHits = agentNamingHits(out);

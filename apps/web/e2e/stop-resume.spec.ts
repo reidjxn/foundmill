@@ -35,7 +35,8 @@ test.describe("stop and resume", () => {
     await expect(page.getByTestId("resume-agents-trigger")).toBeVisible({ timeout: LONG });
     await page.waitForLoadState("networkidle", { timeout: LONG });
 
-    // While stopped a model change applies at once, but its retest spends credits: it waits, queued, for the resume.
+    // While stopped a model change applies at once. A new project is on Try, which runs on GLM-5.3 Flash only (founder,
+    // Dec 4, 2026): GLM queues no retest, so nothing waits for the resume; a paid plan's retest wait is unit-tested (api).
     const businessPath = page.url().match(new RegExp(`/b/${UUID}`))![0];
     await page.goto(`${businessPath}/d/team/squad`);
     const agentLinks = page.locator("[data-testid=module-screen] a[href*='/agents/']").filter({ hasNotText: "Chief of Staff" });
@@ -44,13 +45,13 @@ test.describe("stop and resume", () => {
     await expect(page.getByTestId("agent-profile")).toBeVisible({ timeout: LONG });
     await page.waitForLoadState("networkidle", { timeout: LONG });
     await page.getByTestId("header-model-chip").click();
-    const otherModel = page.getByTestId("model-dialog").locator("input[type=radio][value=haiku]:not(:checked)");
-    // A new project is on the free plan: Haiku is open to it, Opus and Sonnet are gated, and GLM queues no retest (WP-13 T7).
+    const otherModel = page.getByTestId("model-dialog").locator("input[type=radio][value=glm]:not(:checked)");
     await expect(otherModel).toBeAttached({ timeout: LONG });
     await otherModel.click();
     await expect(page.getByTestId("apply-scope-dialog")).toBeVisible();
     await page.getByTestId("apply-scope-confirm").click();
-    await expect(page.getByText("1 retest queued (starts when the agents resume)").first()).toBeVisible({ timeout: LONG });
+    await expect(page.getByText(/^Model set to /).first()).toBeVisible({ timeout: LONG });
+    await expect(page.getByText(/retests? queued/)).toHaveCount(0);
 
     await page.getByTestId("resume-agents-trigger").click();
     const resumeDialog = page.getByRole("dialog", { name: "Resume agents?" });

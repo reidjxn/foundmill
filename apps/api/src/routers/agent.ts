@@ -6,7 +6,7 @@
 import { AgentInstructions, CUSTOM_SKILL_TEST_COUNT, CustomSkillTestsOutput, HOUSE_STYLE, LIBRARY_SKILL_PREFIX, customSkillKey, detectClubRuleViolation, isCustomSkillKey, deriveTraits, getLibrarySkill, getPrompt, getSkillDefinition, getSkillTests, getTemplateByAgentType, redactHeldOut, storedCustomTest } from "@foundmill/agents";
 import { CREDITS_CURRENCY, INPUT_LIMITS, LIMITS, chargedMinor, planName } from "@foundmill/config";
 import { UpdateAgentInput, checkPlatformCredits, periodOf, repos, type Agent, type AgentVersion, type Executor } from "@foundmill/db";
-import { MODELS, REFERENCE_TEST_USAGE, meter, resolveModel, trainingEstimate, type RouteKey } from "@foundmill/models";
+import { GLM_FULL_MODEL, MODELS, REFERENCE_TEST_USAGE, meter, resolveModel, trainingEstimate, type RouteKey } from "@foundmill/models";
 import { AppError, ConflictError, ForbiddenError, isAdminRole as isAdminMembershipRole, CHOOSABLE_MODEL_KEYS, MODEL_KEYS, ValidationError, type ModelKey } from "@foundmill/shared";
 import { z } from "zod";
 import { modelLimited } from "../services/model-limits";
@@ -20,7 +20,7 @@ import { Id, audit, emit, router, sectionAdmin, sectionRead, sectionWrite, type 
 import { assertEntryPlan } from "../services/payments";
 
 /** A model an agent's draft or plan can name: Opus, Sonnet or Haiku. GLM-5.3 Flash is set from the model dialog only (`DialogModel`): it has no retest path yet. */
-const ChoosableModel = z.enum(MODEL_KEYS).refine((k) => (CHOOSABLE_MODEL_KEYS as readonly string[]).includes(k), { message: "An agent's draft or plan names Opus, Sonnet or Haiku; GLM-5.3 Flash is set from the model dialog." });
+const ChoosableModel = z.enum(MODEL_KEYS).refine((k) => (CHOOSABLE_MODEL_KEYS as readonly string[]).includes(k), { message: "An agent's draft or plan names Opus, Sonnet or Haiku; GLM-5.3 is set from the model dialog." });
 
 /** What the model dialog can set (WP-13 T7): the three Claude models, and GLM-5.3 Flash for the agent's work sessions. */
 const DialogModel = z.enum([...CHOOSABLE_MODEL_KEYS, "glm"]);
@@ -85,12 +85,15 @@ function runningGrants(version: Pick<AgentVersion, "version" | "createdByKind" |
  * A training run's or retest's price as the project pays it (WP-09 T9): the list-price Estimate, plus the credit markup
  * unless the project runs on its own key (Anthropic bills the founder then, at cost).
  */
-function trainingPrice(ctx: BusinessContext, tests: number, agentModel: ModelKey, batch = false): number {
-  const { costMinor } = trainingEstimate({ tests, agentModel, batch });
+function trainingPrice(ctx: BusinessContext, tests: number, agentModel: ModelKey, batch = false, freePlan = false): number {
+  const { costMinor } = trainingEstimate({ tests, agentModel, batch, freePlan });
   return ctx.business.modelBilling === "byok" ? costMinor : chargedMinor(costMinor);
 }
 
 const dollars = (minor: number) => `$${(minor / 100).toFixed(2)}`;
+
+/** Try has no half-price check (WP-13 T10): its team runs on GLM-5.3 Flash, which has no batch path. */
+export const TRY_NO_HALF_PRICE = "The half-price check is not available on this plan. Run the check now instead.";
 
 /**
  * Refuses (402) a run the credits cannot finish, before anything is queued: never stop a team mid-task because a
@@ -334,9 +337,11 @@ export const agentRouter = router({
         const agent = await repos.agents.get(tx, ctx.businessId, input.agentId);
         return { agent, skills: await repos.skills.listForAgent(tx, ctx.businessId, agent.id) };
       });
-      const modelKey = input.modelKey ?? agent.modelKey;
+      // Try (WP-13 T10): priced on GLM-5.3 Flash, the model it runs on, and no half-price option (Z.ai has no batch API).
+      const glmOnly = (await ctx.rls((tx) => modelGateFor(tx, ctx.env, ctx.business))).glmOnly;
+      const modelKey: ModelKey = glmOnly ? "glm" : (input.modelKey ?? agent.modelKey);
       const tests = await scopedTestCount(ctx, agent, input.skillKeys);
-      return { tests, skills: input.skillKeys?.length ?? skills.length, modelKey, costMinor: trainingPrice(ctx, tests, modelKey), batchCostMinor: trainingPrice(ctx, tests, modelKey, true), currency: CREDITS_CURRENCY, durationMinutes: Math.max(2, Math.min(5, Math.ceil(tests / 20))), label: "Estimate" as const };
+      return { tests, skills: input.skillKeys?.length ?? skills.length, modelKey, costMinor: trainingPrice(ctx, tests, modelKey, false, glmOnly), batchCostMinor: glmOnly ? null : trainingPrice(ctx, tests, modelKey, true), batchAvailable: !glmOnly, currency: CREDITS_CURRENCY, durationMinutes: Math.max(2, Math.min(5, Math.ceil(tests / 20))), label: "Estimate" as const };
     }),
 
     /**
@@ -350,7 +355,10 @@ export const agentRouter = router({
       await assertAgentsRunning(ctx, "a training run");
       const { trained, draft } = await ctx.rls(async (tx) => ({ trained: await repos.agents.get(tx, ctx.businessId, input.agentId), draft: await repos.agents.getVersion(tx, ctx.businessId, input.versionId) }));
       const batch = input.mode === "batch";
-      await assertTrainingAffordable(ctx, trainingPrice(ctx, await scopedTestCount(ctx, trained, input.skillKeys), draft.modelKey, batch));
+      // Try (WP-13 T10): the run is on GLM-5.3 Flash, and Z.ai has no batch API, so there is no half-price path.
+      const glmOnly = (await ctx.rls((tx) => modelGateFor(tx, ctx.env, ctx.business))).glmOnly;
+      if (batch && glmOnly) throw new ValidationError(TRY_NO_HALF_PRICE);
+      await assertTrainingAffordable(ctx, trainingPrice(ctx, await scopedTestCount(ctx, trained, input.skillKeys), draft.modelKey, batch, glmOnly));
       const run = await ctx.rls(async (tx) => {
         const agent = await repos.agents.get(tx, ctx.businessId, input.agentId);
         if (agent.archivedAt) throw new ValidationError(`${agent.name} has left the team`);
@@ -670,11 +678,13 @@ export const agentRouter = router({
           repos.agents.dailyActivity(tx, ctx.businessId, agent.id, { from: new Date(now.getTime() - RECENT_DAYS * 86_400_000), to: now }),
         ]);
         const last30Minor = last30.reduce((s, d) => s + d.costMinor, 0);
-        const reference = meter(REFERENCE_TEST_USAGE, MODELS[agent.modelKey]).costMicroMinor || 1;
+        // A Try project's sessions run on full GLM-5.3 (WP-13), so its GLM wage is priced on that model.
+        const idOf = (modelKey: ModelKey) => (modelKey === "glm" && gate.funding === "free_plan" ? GLM_FULL_MODEL : MODELS[modelKey]);
+        const reference = meter(REFERENCE_TEST_USAGE, idOf(agent.modelKey)).costMicroMinor || 1;
         const basis = spend.costMinor > 0 ? ("this_month" as const) : last30Minor > 0 ? ("last_30_days" as const) : ("typical_month" as const);
         const predict = (modelKey: ModelKey): number => {
-          if (basis === "typical_month") return Math.round((meter(REFERENCE_SESSION_USAGE, MODELS[modelKey]).costMicroMinor * REFERENCE_SESSIONS_PER_MONTH) / 1_000_000);
-          const ratio = meter(REFERENCE_TEST_USAGE, MODELS[modelKey]).costMicroMinor / reference;
+          if (basis === "typical_month") return Math.round((meter(REFERENCE_SESSION_USAGE, idOf(modelKey)).costMicroMinor * REFERENCE_SESSIONS_PER_MONTH) / 1_000_000);
+          const ratio = meter(REFERENCE_TEST_USAGE, idOf(modelKey)).costMicroMinor / reference;
           return Math.round((basis === "this_month" ? spend.costMinor : last30Minor) * ratio);
         };
         return {
@@ -688,7 +698,7 @@ export const agentRouter = router({
           // GLM-5.3 Flash runs on Foundmill's Z.ai key, so a business on its own Anthropic key is not offered it.
           options: [...CHOOSABLE_MODEL_KEYS, ...(gate.funding === "own_key" ? [] : (["glm"] as const))].map((modelKey) => {
             const r = resolveModel(route, modelKey);
-            return { modelKey, modelId: MODELS[modelKey], allowed: !r.locked || r.modelKey === modelKey, warning: r.warning ?? null, predictedWageMinor: predict(modelKey), predictedSkillDelta: null, label: "Estimate" as const, ...(gate.gated(modelKey) ? { gate: UPGRADE_OR_OWN_KEY } : {}) };
+            return { modelKey, modelId: idOf(modelKey), allowed: !r.locked || r.modelKey === modelKey, warning: r.warning ?? null, predictedWageMinor: predict(modelKey), predictedSkillDelta: null, label: "Estimate" as const, ...(gate.gated(modelKey) ? { gate: UPGRADE_OR_OWN_KEY } : {}) };
           }),
         };
       }),
@@ -715,7 +725,7 @@ export const agentRouter = router({
     set: write.input(z.object({ agentId: Id, modelKey: DialogModel, applyScope: ApplyScope.default("agent"), retest: z.boolean().optional() })).use(modelLimited("training")).mutation(async ({ ctx, input }) => {
       // Free plan: Claude models on Foundmill's key wait for an upgrade or an own key; the stored choice stays (WP-13 T7).
       if ((await ctx.rls((tx) => modelGateFor(tx, ctx.env, ctx.business))).gated(input.modelKey)) throw upgradeOrOwnKeyError();
-      if (input.modelKey === "glm" && ctx.business.modelBilling === "byok") throw new ValidationError("GLM-5.3 Flash runs on Foundmill's key, so it is not offered on your own Anthropic key.");
+      if (input.modelKey === "glm" && ctx.business.modelBilling === "byok") throw new ValidationError("GLM-5.3 runs on Foundmill's key, so it is not offered on your own Anthropic key.");
       const targets = await scopedAgents(ctx, input.agentId, input.applyScope);
       const retest = (input.retest ?? input.applyScope === "agent") && input.modelKey !== "glm";
       if (retest) await assertTrainingAffordable(ctx, (await retestPlan(ctx, targets, input.modelKey as ModelKey)).costMinor);

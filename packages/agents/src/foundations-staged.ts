@@ -39,6 +39,7 @@ import {
   foundationsSystem,
   foundationsTrustedBlock,
   foundationsUntrustedBlocks,
+  keepFounderWords,
   knownNumbers,
   missingSectionDraft,
   normKey,
@@ -370,13 +371,16 @@ export function assembleFoundationsDraft(progress: FoundationsProgress, inputs: 
   });
   const r = finaliseRoadmap(progress.roadmap, inputs, known);
   labelledFigures += r.labelled;
-  return {
-    vision: progress.vision,
-    sections,
-    roadmap: r.roadmap,
-    openQuestions: finaliseOpenQuestions(progress.openQuestions, missingSections),
-    notes: { missingSections, ignoredSections: [], addedSeeds: r.addedSeeds, labelledFigures },
-  };
+  return keepFounderWords(
+    {
+      vision: progress.vision,
+      sections,
+      roadmap: r.roadmap,
+      openQuestions: finaliseOpenQuestions(progress.openQuestions, missingSections),
+      notes: { missingSections, ignoredSections: [], addedSeeds: r.addedSeeds, labelledFigures },
+    },
+    inputs,
+  );
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

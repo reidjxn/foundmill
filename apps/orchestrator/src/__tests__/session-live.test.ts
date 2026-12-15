@@ -20,7 +20,7 @@ import { SESSION_RESERVE } from "@foundmill/config";
 import { sql } from "drizzle-orm";
 import { BYOK_CREDENTIAL_KIND, modelBudgetState, openApprovalItem, periodOf, periodRange, repos, RESTING_SUBJECT, resumeBusinessAgents, workspaceSnapshots } from "@foundmill/db";
 import { readSessionEvents } from "@foundmill/events";
-import { meter, MODEL_ENDPOINTS, MODELS, type ModelId } from "@foundmill/models";
+import { GLM_FULL_MODEL, meter, MODEL_ENDPOINTS, type ModelId } from "@foundmill/models";
 import { LONG_LIVED_NAME_PATTERNS, parseSandboxSpec, type Sandbox, type SandboxProvider, type SandboxSpecInput } from "@foundmill/sandbox";
 import { buildAad, createVault, encryptJson, generateMasterKey } from "@foundmill/shared/crypto";
 import { MockActivityEnvironment } from "@temporalio/testing";
@@ -32,7 +32,7 @@ import { makeToolContext } from "@foundmill/connectors/testing/contract-suite";
 import { MIN_SESSION_CAP_MINOR } from "../cycle-contract";
 import { UNDER_FLOOR_SUMMARY } from "../activities/session-budget";
 import { openAgentSession } from "../activities/dispatch";
-import { ACCEPTANCE_BRIEF, ACCEPTANCE_BRIEF_SAMPLE, REPORT_TURN, ACCEPTANCE_EGRESS, ACCEPTANCE_FALLBACK_COMMAND, NO_REPORT_REASON, ACCEPTANCE_RUN_LOG, classifyTurnEnd, createSessionActivities, TASK_CLOSING_LINE, FREE_PLAN_SWITCH_NOTE, freeSessionModel, lastAttemptNote, NO_CHANGES_REASON, NO_CHANGES_TURN, NOT_VERIFIED_NOTE, SANDBOX_TTL_MINUTES, sessionSystemPrompt } from "../activities/session";
+import { ACCEPTANCE_BRIEF, ACCEPTANCE_BRIEF_SAMPLE, REPORT_TURN, ACCEPTANCE_EGRESS, ACCEPTANCE_FALLBACK_COMMAND, NO_REPORT_REASON, ACCEPTANCE_RUN_LOG, classifyTurnEnd, createSessionActivities, TASK_CLOSING_LINE, FREE_PLAN_SWITCH_NOTE, freeSessionModel, GLM_SESSION_NOTES, lastAttemptNote, NO_CHANGES_REASON, NO_CHANGES_TURN, NOT_VERIFIED_NOTE, SANDBOX_TTL_MINUTES, sessionSystemPrompt } from "../activities/session";
 import { connectSubject, handOffSubject } from "../activities/hand-off";
 import { SessionDrain } from "../drain";
 import { emitEvent } from "../events";
@@ -2879,7 +2879,7 @@ describe("runAgentSession (live runner): a free business's session (WP-13 T4)", 
   const ZAI_KEY = "zai-test-key-" + "z".repeat(32);
   let glmActs: ReturnType<typeof createSessionActivities>;
   beforeAll(() => {
-    glmActs = createSessionActivities({ ...liveDeps, env: { ...liveDeps.env, ZAI_API_KEY: ZAI_KEY, FREE_SESSION_MODEL: "glm" } });
+    glmActs = createSessionActivities({ ...liveDeps, env: { ...liveDeps.env, ZAI_API_KEY: ZAI_KEY } });
   });
   beforeEach(async () => {
     await resumeBusinessAgents(t.db, t.businessId);
@@ -2895,28 +2895,30 @@ describe("runAgentSession (live runner): a free business's session (WP-13 T4)", 
     const input = { businessId: t.businessId, agentId: t.workerId, taskId: task.id, sessionId };
     return { sessionId, input, launch: await activities.prepareSession(input) };
   };
-  const glmUsage = (inputTokens: number, outputTokens: number) => ({ [MODELS.glm]: { inputTokens, outputTokens, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 9.99 } });
+  const glmUsage = (inputTokens: number, outputTokens: number) => ({ [GLM_FULL_MODEL]: { inputTokens, outputTokens, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 9.99 } });
 
   it("runs on Z.ai's endpoint, every model slot on GLM, the key as a bearer token, no SDK budget, priced at GLM's own price", async () => {
     const { sessionId, input, launch } = await start(glmActs);
-    expect(launch).toMatchObject({ modelKey: "glm", modelId: MODELS.glm, freePlan: true });
+    expect(launch).toMatchObject({ modelKey: "glm", modelId: GLM_FULL_MODEL, freePlan: true });
     calls.length = 0;
     script = async function* (call) {
       await promptsOf(call).next();
       yield { type: "system", subtype: "init", session_id: `sdk-${sessionId}` };
-      yield { type: "assistant", message: { id: "g1", model: MODELS.glm, content: [{ type: "text", text: "Done." }], usage: { input_tokens: 2_000, output_tokens: 400 } } };
+      yield { type: "assistant", message: { id: "g1", model: GLM_FULL_MODEL, content: [{ type: "text", text: "Done." }], usage: { input_tokens: 2_000, output_tokens: 400 } } };
       yield* reported();
       yield { type: "result", subtype: "success", modelUsage: glmUsage(2_000, 400) };
     };
     const result = await glmActs.runAgentSession(input, launch);
     const options = calls[0]!.options as { model: string; maxBudgetUsd?: number; env: Record<string, string> };
-    expect(options.model).toBe(MODELS.glm);
+    expect(options.model).toBe(GLM_FULL_MODEL);
     expect(options.maxBudgetUsd).toBeUndefined();
-    expect(options.env).toMatchObject({ ANTHROPIC_BASE_URL: MODEL_ENDPOINTS.zai.baseURL, ANTHROPIC_AUTH_TOKEN: ZAI_KEY, ANTHROPIC_DEFAULT_OPUS_MODEL: MODELS.glm, ANTHROPIC_DEFAULT_SONNET_MODEL: MODELS.glm, ANTHROPIC_DEFAULT_HAIKU_MODEL: MODELS.glm, ANTHROPIC_SMALL_FAST_MODEL: MODELS.glm, CLAUDE_CODE_SUBAGENT_MODEL: MODELS.glm });
+    expect(options.env).toMatchObject({ ANTHROPIC_BASE_URL: MODEL_ENDPOINTS.zai.baseURL, ANTHROPIC_AUTH_TOKEN: ZAI_KEY, ANTHROPIC_DEFAULT_OPUS_MODEL: GLM_FULL_MODEL, ANTHROPIC_DEFAULT_SONNET_MODEL: GLM_FULL_MODEL, ANTHROPIC_DEFAULT_HAIKU_MODEL: GLM_FULL_MODEL, ANTHROPIC_SMALL_FAST_MODEL: GLM_FULL_MODEL, CLAUDE_CODE_SUBAGENT_MODEL: GLM_FULL_MODEL });
     expect(options.env.ANTHROPIC_API_KEY).toBeUndefined();
+    // A GLM session is told to read once and finish (the Dec 7, 2026 gate run); a paid session is not.
+    expect(String((calls[0]!.options as { systemPrompt: string }).systemPrompt).endsWith(GLM_SESSION_NOTES)).toBe(true);
     expect(JSON.stringify(options.env)).not.toContain(MODEL_KEY);
     // The SDK's own costUSD (9.99) is not used: 2,000 in and 400 out at GLM's list price.
-    expect(result.costMicroMinor).toBe(meter({ inputTokens: 2_000, outputTokens: 400, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 }, MODELS.glm).costMicroMinor);
+    expect(result.costMicroMinor).toBe(meter({ inputTokens: 2_000, outputTokens: 400, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 }, GLM_FULL_MODEL).costMicroMinor);
   });
 
   it("stops at its budget from its own metered cost, blocked on the budget", async () => {
@@ -2925,8 +2927,8 @@ describe("runAgentSession (live runner): a free business's session (WP-13 T4)", 
     script = async function* (call) {
       await promptsOf(call).next();
       yield { type: "system", subtype: "init", session_id: `sdk-${sessionId}` };
-      // 200,000 in and 10,000 out at GLM's price is 3.5 cents, over the task's 2-cent budget.
-      yield { type: "assistant", message: { id: "g2", model: MODELS.glm, content: [{ type: "text", text: "Reading everything." }], usage: { input_tokens: 200_000, output_tokens: 10_000 } } };
+      // 200,000 in and 10,000 out at full GLM-5.3's price is 32.4 cents, over the task's 2-cent budget.
+      yield { type: "assistant", message: { id: "g2", model: GLM_FULL_MODEL, content: [{ type: "text", text: "Reading everything." }], usage: { input_tokens: 200_000, output_tokens: 10_000 } } };
       yield { type: "result", subtype: "success", modelUsage: glmUsage(200_000, 10_000) };
     };
     const result = await glmActs.runAgentSession(input, launch);
@@ -2935,7 +2937,7 @@ describe("runAgentSession (live runner): a free business's session (WP-13 T4)", 
   });
 
   it("does not start while the month's free-plan cap is held, and says why and what keeps the founder going (WP-13 T6)", async () => {
-    const held = createSessionActivities({ ...liveDeps, env: { ...liveDeps.env, FREE_PLAN_MONTHLY_CAP_CENTS: 0 } });
+    const held = createSessionActivities({ ...liveDeps, env: { ...liveDeps.env, ZAI_API_KEY: ZAI_KEY, FREE_PLAN_MONTHLY_CAP_CENTS: 0 } });
     const { input, launch } = await start(held);
     calls.length = 0;
     const result = await held.runAgentSession(input, launch);
@@ -2951,18 +2953,14 @@ describe("runAgentSession (live runner): a free business's session (WP-13 T4)", 
     expect(paid.launch.freePlan).toBeUndefined();
   });
 
-  it("runs on the agent's own model on the platform key by default (WP-13 T8), Haiku 5.5 or GLM only when chosen, and refuses a switch to Opus", async () => {
-    const { launch } = await start(acts);
-    const agent = await repos.agents.get(t.db, t.businessId, t.workerId);
-    expect(launch).toMatchObject({ modelKey: agent.modelKey, freePlan: true });
-    expect(launch.modelKey).not.toBe("haiku");
-    expect(freeSessionModel("worker", "opus", { FREE_SESSION_MODEL: "routed" }).modelKey).toBe("opus");
-    expect(freeSessionModel("worker", "opus", { FREE_SESSION_MODEL: "haiku" }).modelKey).toBe("haiku");
-    // GLM without Foundmill's Z.ai key falls back to the agent's own model, never to Haiku 5.5.
-    expect(freeSessionModel("worker", "opus", { FREE_SESSION_MODEL: "glm" }).modelKey).toBe("opus");
-    expect(freeSessionModel("worker", "glm", { FREE_SESSION_MODEL: "routed", ZAI_API_KEY: "k" }).modelKey).toBe("glm");
-    expect(freeSessionModel("worker", "haiku", { FREE_SESSION_MODEL: "routed" }).modelKey).toBe("haiku");
-    expect(freeSessionModel("worker", "opus", { FREE_SESSION_MODEL: "glm", ZAI_API_KEY: "k" }).modelKey).toBe("glm");
+  it("runs on full GLM-5.3 whatever the agent's stored model (founder, Dec 4, 2026: Try is GLM-only; Dec 14, 2026: full GLM-5.3), and without Foundmill's Z.ai key never starts on Anthropic", async () => {
+    const { input, launch } = await start(acts);
+    expect(launch).toMatchObject({ modelKey: "glm", modelId: GLM_FULL_MODEL, freePlan: true });
+    expect(freeSessionModel("worker").modelKey).toBe("glm");
+    calls.length = 0;
+    const result = await acts.runAgentSession(input, launch);
+    expect(calls).toHaveLength(0);
+    expect(result).toMatchObject({ outcome: "blocked", blockedReason: "credential", reason: expect.stringContaining("ZAI_API_KEY") });
     expect(FREE_PLAN_SWITCH_NOTE).toMatch(/paid plan/);
   });
 });

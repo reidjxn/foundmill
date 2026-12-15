@@ -44,7 +44,7 @@ const cannotStart = (message: string) => ApplicationFailure.create({ message, ty
 /** A run starts from queued; running too, when `loadTrainingRun` itself is retried after it moved the run. */
 const STARTABLE = ["queued", "running"] as const;
 
-const MODEL_NAMES: Record<ModelKey, string> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", glm: "GLM-5.3 Flash" };
+const MODEL_NAMES: Record<ModelKey, string> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", glm: "GLM-5.3" };
 
 const STOP_WORDS: Record<AgentStopReason, string> = { kill_switch: "Stop all agents", key_revoked: "the Anthropic key was revoked", credits_exhausted: "the credits ran out" };
 

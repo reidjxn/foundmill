@@ -13,7 +13,7 @@ const OPTIONS: ModelOption[] = [
   { key: "opus", label: "Opus", description: "Deepest judgment; the default for the agent that plans the work.", skillDelta: null, wageDelta: money(900) },
   { key: "sonnet", label: "Sonnet", description: "Fast and capable; the default for workers.", skillDelta: null, wageDelta: money(300) },
   { key: "haiku", label: "Haiku 5.5", description: "Low cost; utility work.", skillDelta: null, wageDelta: money(-100) },
-  { key: "glm", label: "GLM-5.3 Flash", description: "Low cost; runs the work sessions of a free team.", skillDelta: null, wageDelta: money(-150) },
+  { key: "glm", label: "GLM-5.3", description: "Low cost; runs the work sessions of a free team.", skillDelta: null, wageDelta: money(-150) },
 ];
 
 function Demo({ options, value, inUse, prompt }: { options: ModelOption[]; value: ModelOption["key"]; inUse: ModelOption["key"]; prompt?: boolean }) {

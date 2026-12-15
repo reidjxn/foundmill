@@ -12,7 +12,7 @@
 import { SIMULATED_FINDINGS_NOTE, clubRulesPrompt, composerEventPayload, composerNotesFor, prompts } from "@foundmill/agents";
 import { APP_NAME, LIMITS } from "@foundmill/config";
 import type { ComposerItem, Event } from "@foundmill/db";
-import { checkComposerText, linkComposerText, stripMarkup, type LinkedText, type ValidationResult } from "@foundmill/entity-linker";
+import { checkComposerText, linkComposerText, mendAgentNames, stripMarkup, type LinkedText, type ValidationResult } from "@foundmill/entity-linker";
 import { ComposerOutput, ModelAbortedError, type ChatMessage, type CompleteResultWithJson, type ComposerOption, type ModelClient, type ModelLogger, type TokenUsage } from "@foundmill/models";
 import { AppError, UNKNOWN_FOUNDER_CONTEXT, founderContextJson, founderJargonHits, futureDeadline, PARKED_DETAIL_MAX, PARKED_TASKS_MAX, PARKED_TITLE_MAX, type InboxItemType, type ParkedTask } from "@foundmill/shared";
 import { businessBrief, type ComposeContext } from "./context";
@@ -228,8 +228,13 @@ async function composeWithin(deps: ComposeDeps, ctx: ComposeContext, brief: Comp
   const messages: ChatMessage[] = [{ role: "user", content: "```json\n" + JSON.stringify(inputs) + "\n```" }];
   const attribution = { businessId: ctx.businessId, agentId: ctx.voice.id, kind: "inbox_composer" };
 
-  const call = (msgs: ChatMessage[]): Promise<CompleteResultWithJson<ComposerOutput>> =>
+  const callModel = (msgs: ChatMessage[]): Promise<CompleteResultWithJson<ComposerOutput>> =>
     deps.models.complete({ route: "inboxComposer", schema: ComposerSchema, system, messages: msgs, attribution, cacheSystem: true, scope: options.scope ?? `composer:${ctx.businessId}`, signal });
+
+  // One name everywhere: an agent written by a first name or without markup is mended from the manifest, on every route.
+  const agentEntries = ctx.manifest.toJSON();
+  const mended = (r: CompleteResultWithJson<ComposerOutput>): CompleteResultWithJson<ComposerOutput> => ({ ...r, json: mendAgentNames(r.json, agentEntries) });
+  const call = (msgs: ChatMessage[]): Promise<CompleteResultWithJson<ComposerOutput>> => callModel(msgs).then(mended);
 
   let result = await call(messages);
   let usage = result.usage;

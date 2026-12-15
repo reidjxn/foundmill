@@ -119,7 +119,7 @@ export async function runFoundationsCase(c: FoundationsCase, opts: { client: Mod
     }
     return { caseId: c.id, passed: problems.length === 0 && score >= FOUNDATIONS_PASS_THRESHOLD, score, problems, draft, costMinor, durationMs: Date.now() - started, grader };
   } catch (err) {
-    return { caseId: c.id, passed: false, score: 0, problems: [], draft: null, costMinor: 0, durationMs: Date.now() - started, grader: null, error: err instanceof Error ? err.message : String(err) };
+    return { caseId: c.id, passed: false, score: 0, problems: [], draft: null, costMinor: 0, durationMs: Date.now() - started, grader: null, error: errorText(err) };
   }
 }
 
@@ -171,7 +171,13 @@ export async function runFoundationsStagedCase(c: FoundationsCase, opts: { clien
     }
     return { caseId: c.id, passed: problems.length === 0 && score >= FOUNDATIONS_PASS_THRESHOLD, score, problems, draft, costMinor, durationMs: Date.now() - started, grader };
   } catch (err) {
-    return { caseId: c.id, passed: false, score: 0, problems: [], draft: null, costMinor: 0, durationMs: Date.now() - started, grader: null, error: err instanceof Error ? err.message : String(err) };
+    return { caseId: c.id, passed: false, score: 0, problems: [], draft: null, costMinor: 0, durationMs: Date.now() - started, grader: null, error: errorText(err) };
   }
 }
 
+/** The error and, for a schema miss, the first fields that failed, so a live run says why. */
+function errorText(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const issues = (err as { details?: { issues?: unknown } }).details?.issues;
+  return Array.isArray(issues) && issues.length > 0 ? `${err.message}: ${issues.slice(0, 5).map((i) => (typeof i === "string" ? i : JSON.stringify(i))).join("; ")}` : err.message;
+}

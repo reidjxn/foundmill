@@ -9,12 +9,12 @@
  * drift; callers writing `usage_ledger.cost_minor` should store `costMinorInt` per row and, when aggregating many rows,
  * sum `costMicroMinor` and round once.
  */
-import { FALLBACK_SERVED_MODELS, MODELS, type ModelId } from "./routing";
+import { FALLBACK_SERVED_MODELS, GLM_FULL_MODEL, MODELS, type ModelId } from "./routing";
 import type { TokenUsage } from "./types";
 
 export const PRICING_CURRENCY = "USD" as const;
 export const PRICING_LABEL = "Estimate" as const;
-export const PRICING_AS_OF = "2026-11-15";
+export const PRICING_AS_OF = "2026-12-14";
 
 /** Message Batches API bills at 50% of the standard price. */
 export const BATCH_DISCOUNT = 0.5;
@@ -52,6 +52,9 @@ export const MODEL_PRICING: Record<ModelId, ModelPrice> = {
   // Z.ai's list price on Nov 16, 2026 (docs.z.ai/guides/overview/pricing): $0.15 in, $0.03 cached, $0.50 out; no cache
   // write fee is listed, so a write is priced as plain input.
   [MODELS.glm]: { displayName: "GLM-5.3 Flash", inputPerMTok: 0.15, outputPerMTok: 0.5, cacheWritePerMTok: 0.15, cacheReadPerMTok: 0.03 },
+  // Full GLM-5.3, Z.ai's list price on Dec 14, 2026 (the same page): $1.40 in, $0.26 cached, $4.40 out; a cache write is
+  // priced as plain input, as for Flash.
+  [GLM_FULL_MODEL]: { displayName: "GLM-5.3", inputPerMTok: 1.4, outputPerMTok: 4.4, cacheWritePerMTok: 1.4, cacheReadPerMTok: 0.26 },
 };
 
 /**

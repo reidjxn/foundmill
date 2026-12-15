@@ -160,7 +160,7 @@ export const PRIVACY: LegalDocument = {
             { term: "Railway", detail: "The servers that run the service. Amsterdam, the Netherlands." },
             { term: "Vercel", detail: "The website. Frankfurt, Germany, served through a worldwide network." },
             { term: "Anthropic", detail: "The AI models your agents run on. United States." },
-            { term: "Z.ai", detail: "An AI model your agents' work can run on when your project is on the free plan. Singapore." },
+            { term: "Z.ai", detail: "The AI model that runs your project's AI work (your agents, Inbox notes, ideas and drafts) while your project is on the Try plan. Web search uses Anthropic. Singapore." },
             { term: "Voyage AI", detail: "Search across your project's own material. United States." },
             { term: "OpenAI", detail: "Pictures, such as agents' portraits. United States." },
             { term: "ElevenLabs", detail: "Turning your voice into text. United States." },

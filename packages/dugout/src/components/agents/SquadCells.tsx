@@ -120,7 +120,7 @@ export function RatingCell({ value, compact, className }: RatingCellProps) {
 // Model
 // ---------------------------------------------------------------------------------------------------------------------
 
-export const MODEL_LABELS: Record<ModelKey, string> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", glm: "GLM-5.3 Flash" };
+export const MODEL_LABELS: Record<ModelKey, string> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", glm: "GLM-5.3" };
 
 export interface ModelChipProps extends Omit<HTMLAttributes<HTMLSpanElement>, "onClick" | "children"> {
   model: ModelKey;

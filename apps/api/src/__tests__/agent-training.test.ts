@@ -7,6 +7,9 @@ import { spendAllCredits } from "@foundmill/db/testing/credits";
 import { periodOf, repos } from "@foundmill/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApiHarness, fakeTemporalClient, type ApiHarness } from "./harness";
+import { chargedMinor } from "@foundmill/config";
+import { trainingEstimate } from "@foundmill/models";
+import { TRY_NO_HALF_PRICE } from "../routers/agent";
 
 describe("agent.model.set retests (AC-11.10.5)", () => {
   let hz: ApiHarness;
@@ -294,13 +297,30 @@ describe("training says a true price and checks it against the balance (WP-09 T9
     await repos.businesses.update(hz.db, businessId, { planTier: "pro" });
     const estimate = await owner.agent.training.estimate({ businessId, agentId, modelKey: "opus" });
     // Enough for the half-price run, not for the run now.
-    await leave(businessId, estimate.batchCostMinor);
+    await leave(businessId, estimate.batchCostMinor!);
     const live = await repos.agents.getVersion(hz.db, businessId, hz.A.agentVersionId);
     const version = await repos.agents.createVersion(hz.db, businessId, agentId, { instructions: live.instructions, tools: live.tools as unknown[], modelKey: "opus", state: "draft", createdByKind: "user", createdBy: ownerId });
     await expect(owner.agent.training.run({ businessId, agentId, versionId: version.id })).rejects.toMatchObject({ code: "PAYMENT_REQUIRED" });
     const { run } = await owner.agent.training.run({ businessId, agentId, versionId: version.id, mode: "batch" });
     expect(temporal.starts.filter((s) => s.workflowId === `training:${run.id}`)).toEqual([{ type: "trainingRun", workflowId: `training:${run.id}`, args: [{ businessId, trainingRunId: run.id, batch: true }] }]);
     await owner.agent.training.cancel({ businessId, runId: run.id });
+  });
+
+  it("on Try, the check is priced on GLM-5.3 Flash with no half-price option, and a half-price run is refused before anything starts (WP-13 T10)", async () => {
+    const { businessId, ownerId, agentId } = hz.A;
+    const owner = hz.caller({ userId: ownerId });
+    await repos.businesses.update(hz.db, businessId, { planTier: "free", modelBilling: "credits" });
+    await repos.skills.upsertForAgent(hz.db, businessId, agentId, [{ skillKey: "planning", group: "judgement", tested: 10, proven: null, nLive: 0, displayed: 10, potential: 10 }]);
+    const estimate = await owner.agent.training.estimate({ businessId, agentId, modelKey: "opus" });
+    expect(estimate).toMatchObject({ modelKey: "glm", batchAvailable: false, batchCostMinor: null, label: "Estimate" });
+    expect(estimate.costMinor).toBe(chargedMinor(trainingEstimate({ tests: estimate.tests, agentModel: "glm", batch: false, freePlan: true }).costMinor));
+    const live = await repos.agents.getVersion(hz.db, businessId, hz.A.agentVersionId);
+    const version = await repos.agents.createVersion(hz.db, businessId, agentId, { instructions: live.instructions, tools: live.tools as unknown[], modelKey: live.modelKey, state: "draft", createdByKind: "user", createdBy: ownerId });
+    const startsBefore = temporal.starts.length;
+    const runsBefore = (await repos.training.list(hz.db, businessId, { limit: 100 })).items.length;
+    await expect(owner.agent.training.run({ businessId, agentId, versionId: version.id, mode: "batch" })).rejects.toMatchObject({ code: "BAD_REQUEST", message: TRY_NO_HALF_PRICE });
+    expect([temporal.starts.length, (await repos.training.list(hz.db, businessId, { limit: 100 })).items.length]).toEqual([startsBefore, runsBefore]);
+    await repos.businesses.update(hz.db, businessId, { planTier: "pro" });
   });
 
   it("does not check a project on its own key", async () => {

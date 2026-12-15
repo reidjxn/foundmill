@@ -161,6 +161,7 @@ export async function runIdeationEval(entry: IdeationEvalBrief, client: ModelCli
   let cacheReads = 0;
   let firstCardMs: number | null = null;
   const cards: (ConceptCard | undefined)[] = [];
+  const cardErrors: string[] = [];
   const pending: Promise<void>[] = [];
   const draftCard = async (index: number, item: IdeationSlateItem) => {
     const res = await client.complete({ ...buildIdeationCardRequest(entry.brief, item), scope });
@@ -173,14 +174,24 @@ export async function runIdeationEval(entry: IdeationEvalBrief, client: ModelCli
     const slate = await streamStructured(client, {
       ...buildIdeationSlateRequest(entry.brief),
       scope,
-      onElement: ({ index, value }) => void pending.push(draftCard(index, value).catch(() => undefined)),
+      onElement: ({ index, value }) => void pending.push(draftCard(index, value).catch((err: unknown) => void cardErrors.push(`card ${index} failed: ${errorText(err)}`))),
     });
     cost += slate.cost.costMinor;
     await Promise.all(pending);
-    return { briefId: entry.id, check: checkIdeationSet(slate.elements, cards, entry.forbiddenArchetypes, entry.fit ? { kind: entry.fit, skills: (entry.brief.founder?.skills as Record<string, unknown> | undefined) ?? null } : undefined), costMinor: Math.round(cost), cacheReads, cardCalls: slate.elements.length, totalMs: Date.now() - started, firstCardMs };
+    const check = checkIdeationSet(slate.elements, cards, entry.forbiddenArchetypes, entry.fit ? { kind: entry.fit, skills: (entry.brief.founder?.skills as Record<string, unknown> | undefined) ?? null } : undefined);
+    // Why a card is missing, so a live run says it (a failed call was swallowed before, Dec 9, 2026).
+    for (const message of cardErrors) check.problems.push({ kind: "card", message: message.slice(0, 300) });
+    return { briefId: entry.id, check, costMinor: Math.round(cost), cacheReads, cardCalls: slate.elements.length, totalMs: Date.now() - started, firstCardMs };
   } catch (err) {
     await Promise.allSettled(pending);
     const message = err instanceof Error ? err.message : String(err);
     return { briefId: entry.id, check: { passed: false, slateSize: 0, cards: cards.filter(Boolean).length, problems: [{ kind: "slate", message }] }, costMinor: Math.round(cost), cacheReads, cardCalls: 0, totalMs: Date.now() - started, firstCardMs, error: message };
   }
+}
+
+/** The error and, for a schema miss, the first fields that failed. */
+function errorText(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const issues = (err as { details?: { issues?: unknown } }).details?.issues;
+  return Array.isArray(issues) && issues.length > 0 ? `${err.message}: ${issues.slice(0, 5).map((i) => (typeof i === "string" ? i : JSON.stringify(i))).join("; ")}` : err.message;
 }
