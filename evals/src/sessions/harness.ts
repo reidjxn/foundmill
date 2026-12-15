@@ -28,6 +28,7 @@ import { periodOf, repos, type Task, type TaskReport } from "@foundmill/db";
 import { readSessionEvents } from "@foundmill/events";
 import { buildGateway, createGatewayBuiltins, createUntrustedReader, listenGateway, platformSearchWeb, type RunningGateway } from "@foundmill/gateway";
 import { MemoryRateLimitStore, type RateLimitStore } from "@foundmill/gateway/rate-limit";
+import { gatePlatformModels } from "@foundmill/gateway/reader-models";
 import type { GatewayLogger } from "@foundmill/gateway/pipeline";
 import { createModelClient, type ModelClient } from "@foundmill/models";
 import { ACCEPTANCE_RUN_LOG, createSessionActivities } from "@foundmill/orchestrator/activities/session";
@@ -493,6 +494,9 @@ export async function createSessionEvalEnv(options: { budget?: RunBudget } = {})
   const apiKey = shared.MODEL_MODE === "live" && shared.ANTHROPIC_API_KEY ? shared.ANTHROPIC_API_KEY : null;
   const live = apiKey !== null;
   const budget = options.budget ?? new RunBudget();
+  // The plan the run's projects are on: a paid plan by default, or Try with EVAL_FREE_PLAN=1, where sessions run on
+  // Haiku 5.5 (`FREE_SESSION_MODEL=haiku`, no Z.ai key) as they do for a Try founder at launch (founder, Dec 15, 2026).
+  const tryPlan = shared.EVAL_FREE_PLAN === "1";
 
   const t: OrchestratorTestHarness = await setupOrchestratorHarness({ prefix: "outcome" });
   const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "fm-outcome-ws-"));
@@ -500,7 +504,9 @@ export async function createSessionEvalEnv(options: { budget?: RunBudget } = {})
   const inbox = createCaptureInbox();
 
   // The gateway's own model calls (the quarantined reader) run on the same key and count against the run budget.
-  const gatewayModels: ModelClient = live ? createModelClient({ mode: "live", apiKey, onUsage: (e) => budget.add(e.cost.costMinorInt) }) : createModelClient({ mode: "mock" });
+  const anthropicGateway: ModelClient = live ? createModelClient({ mode: "live", apiKey, onUsage: (e) => budget.add(e.cost.costMinorInt) }) : createModelClient({ mode: "mock" });
+  // On Try, as the gateway runs it: who pays decides the model, so a Try project's reader runs on the free plan's routing.
+  const gatewayModels: ModelClient = tryPlan ? gatePlatformModels(anthropicGateway, t.db) : anthropicGateway;
   const catalogue = createAllConnectors({ secrets: { sendgridApiKey: "SG.capture-inbox" }, fetch: inbox.fetch });
   const builtins = createGatewayBuiltins({ db: t.db, vault: null, models: gatewayModels, mode: live ? "live" : "mock", log: silentLog, live: { secrets: { sendgridApiKey: "SG.capture-inbox" }, fetch: inbox.fetch } }).filter((c) => c.key !== "web");
   const registry = createRegistry([...catalogue, ...builtins, web.connector]);
@@ -524,7 +530,7 @@ export async function createSessionEvalEnv(options: { budget?: RunBudget } = {})
   const deps = {
     ...t.deps,
     // As on staging: a simulated or not-connected result is never a person's result.
-    env: { ...t.deps.env, APP_ENV: "staging" as const, INTEGRATIONS_MODE: "mock" as const, LIVE_CONNECTORS: "web,sendgrid", ANTHROPIC_API_KEY: apiKey ?? "sk-ant-api03-outcome-evals-mock-key", ORCHESTRATOR_WORKSPACE_DIR: workspaceRoot },
+    env: { ...t.deps.env, APP_ENV: "staging" as const, INTEGRATIONS_MODE: "mock" as const, LIVE_CONNECTORS: "web,sendgrid", ANTHROPIC_API_KEY: apiKey ?? "sk-ant-api03-outcome-evals-mock-key", ORCHESTRATOR_WORKSPACE_DIR: workspaceRoot, ...(tryPlan ? { FREE_SESSION_MODEL: "haiku" as const, ZAI_API_KEY: undefined } : {}) },
     gateway,
     // A code case brings its fixture sandbox; every other case runs none.
     sandbox: async () => ({ provider: active?.sandbox ?? noSandbox, mode: "docker" as const, fellBackFrom: null }),
@@ -534,7 +540,10 @@ export async function createSessionEvalEnv(options: { budget?: RunBudget } = {})
   // The projects stay on their plan (the session model a founder gets), with credits for a whole run: the fixture's
   // included credits ran out four dollars into the launch gate's first pass and paused every agent after (run 45380563437).
   const RUN_CREDITS_MINOR = 10_000;
-  const fund = (businessId: string) => repos.usage.grantCredits(t.db, businessId, periodOf(t.clock.now()), RUN_CREDITS_MINOR);
+  const fund = async (businessId: string) => {
+    await repos.usage.grantCredits(t.db, businessId, periodOf(t.clock.now()), RUN_CREDITS_MINOR);
+    if (tryPlan) await repos.businesses.update(t.db, businessId, { planTier: "free", modelBilling: "credits" });
+  };
   await fund(t.businessId);
   // The sample project, made on first use: the same fixture as the person's project, marked `is_demo`.
   let sample: { businessId: string; departmentId: string } | null = null;
@@ -568,13 +577,14 @@ export async function createSessionEvalEnv(options: { budget?: RunBudget } = {})
     // Each case starts with no Needs you item, so one said once in an earlier case does not hide this case's.
     for (const i of (await repos.inbox.list(t.db, businessId, { tab: "respond", limit: 200 })).items) await repos.inbox.archive(t.db, businessId, i.id, { force: true });
     if (c.revision) await repos.audit.append(t.db, businessId, { actorKind: "system", action: "second_read.completed", target: { kind: "task", id: task.id }, details: { revisionTaskId: task.id } });
+    // Read before a free case changes it, so the case after runs on the run's own plan again.
+    const planBefore = (await repos.businesses.get(t.db, businessId)).planTier;
     if (c.plan === "free") await repos.businesses.update(t.db, businessId, { planTier: "free", modelBilling: "credits" });
     const sessionId = await openSessionRow({ ...t, businessId }, agent.id, task.id);
     const ctx: CaseContext = { businessId, agentId: agent.id, taskId: task.id, sessionId };
     const servedFrom = web.served.length;
     const mailFrom = inbox.mail.length;
     const fixture = c.acceptanceRun ? createFixtureSandbox(c.acceptanceRun) : null;
-    const planBefore = (await repos.businesses.get(t.db, businessId)).planTier;
     const run: ActiveCase = { live, ctx, script: c.codeScript ?? c.script, options: null, probe: null, turns: [], sandbox: fixture?.provider ?? null };
     active = run;
     try {
