@@ -263,7 +263,7 @@ The founder decided on Dec 4, 2026, and Session 1 relayed it: the free and Try p
 
 Session 1 asked for these before the night's free-plan run. They are on the GLM path only (`RESPOND_TOOL_ROUTE_NOTES` and the respond tool), with no grader change.
 - **Composer.**
-  - A chart or table is mentioned only when `exhibit.kind` is not none. The old GLM line "never write the table below or the chart below" contradicted the shared prompt ("call it the chart or the table below") and is replaced.
+  - A chart or table is mentioned only when one is attached to the note. The old GLM line "never write the table below or the chart below" contradicted the shared prompt ("call it the chart or the table below") and is replaced.
   - When the news asks the founder to choose (an approval, a proposal, a spend, a warning line crossed), the note sets a decision with 2 to 4 options and one recommended. Its because is one sentence starting "Recommended because", with an example.
   - With no decision, the body ends with "Nothing is needed from you."
   - The respond tool describes an option's `because` as required on the recommended option. Only the GLM tool gets the description; Claude's schema is unchanged (tested).

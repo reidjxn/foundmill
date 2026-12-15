@@ -271,7 +271,7 @@ export const RESPOND_TOOL_ROUTE_NOTES: Partial<Record<RouteKey, string>> = {
     "- Leave out figures the note's subject does not need: a scope proposal or a shipped feature does not open with revenue or runway.",
     "- Say each business term in plain words where it first appears (\"monthly recurring revenue, the income that repeats each month\"; \"runway, the months of cash left\"), or use the plain words instead. Never write cap, policy or threshold.",
     "- After a figure labeled Estimate or Forecast, the sentence says in a few words what it rests on.",
-    "- Mention a chart or a table only when exhibit.kind is not none. With no exhibit, never write chart, table, graph or \"below\".",
+    "- Mention a chart or a table only when one is attached to the note. With none attached, never write chart, table, graph or \"below\".",
     "- When the news asks the founder to choose (an approval, a proposal, a spend or a warning line crossed), set decision with 2 to 4 options and mark exactly one recommended.",
     "- The recommended option's because is one sentence that starts \"Recommended because\" and says why it is the right call now, from the inputs (\"Recommended because it costs nothing and you can undo it, while runway is under 9 months.\").",
     "- With no decision, end the body with \"Nothing is needed from you.\"",
