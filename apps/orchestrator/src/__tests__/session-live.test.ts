@@ -990,7 +990,9 @@ describe("runAgentSession (live runner): session control, usage and refusals", (
     try {
       const result = await acts.runAgentSession(input, launch);
       // What the credits pay for at cost (they carry the markup, Nov 17, 2026) plus the backstop ceiling: the session may finish past an empty balance, by that much at most.
-      expect(calls.at(-1)!.options.maxBudgetUsd).toBe((costCoveredMinor(50) + SESSION_RESERVE.backstopCeilingMinor) / 100);
+      // Low credits move the session to Haiku 5.5, which this runner holds to that line itself (`ownBudget`), not the SDK.
+      expect(launch.modelKey).toBe("haiku");
+      expect(calls.at(-1)!.options.maxBudgetUsd).toBeUndefined();
       // The turn that used the last credit did not end the session: the nudge's turn ran and the task finished.
       expect(nudgeSent).toBe(true);
       expect(result).toMatchObject({ outcome: "done", tokensIn: 200, tokensOut: 100, costMinor: 90 });
@@ -2919,6 +2921,27 @@ describe("runAgentSession (live runner): a free business's session (WP-13 T4)", 
     expect(result.costMicroMinor).toBe(meter({ inputTokens: 2_000, outputTokens: 400, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 }, MODELS.glm).costMicroMinor);
   });
 
+  it("a Haiku 5.5 session stays on Anthropic, has no SDK budget and is priced at Haiku's own price, not the SDK's", async () => {
+    const haikuActs = createSessionActivities({ ...liveDeps, env: { ...liveDeps.env, FREE_SESSION_MODEL: "haiku" } });
+    const { sessionId, input, launch } = await start(haikuActs);
+    expect(launch).toMatchObject({ modelKey: "haiku", modelId: MODELS.haiku, freePlan: true });
+    calls.length = 0;
+    script = async function* (call) {
+      await promptsOf(call).next();
+      yield { type: "system", subtype: "init", session_id: `sdk-${sessionId}` };
+      yield { type: "assistant", message: { id: "h1", model: MODELS.haiku, content: [{ type: "text", text: "Done." }], usage: { input_tokens: 2_000, output_tokens: 400 } } };
+      yield* reported();
+      // The bundled CLI has no Haiku 5.5 price: its costUSD is far above Haiku's (run 49535228111).
+      yield { type: "result", subtype: "success", modelUsage: { [MODELS.haiku]: { inputTokens: 2_000, outputTokens: 400, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 9.99 } } };
+    };
+    const result = await haikuActs.runAgentSession(input, launch);
+    const options = calls[0]!.options as { model: string; maxBudgetUsd?: number; env: Record<string, string> };
+    expect(options.model).toBe(MODELS.haiku);
+    expect(options.maxBudgetUsd).toBeUndefined();
+    expect(options.env.ANTHROPIC_BASE_URL).not.toBe(MODEL_ENDPOINTS.zai.baseURL);
+    expect(result.costMicroMinor).toBe(meter({ inputTokens: 2_000, outputTokens: 400, cacheCreationInputTokens: 0, cacheReadInputTokens: 0 }, MODELS.haiku).costMicroMinor);
+  });
+
   it("stops at its budget from its own metered cost, blocked on the budget", async () => {
     const { sessionId, input, launch } = await start(glmActs, 2);
     calls.length = 0;
@@ -2930,6 +2953,23 @@ describe("runAgentSession (live runner): a free business's session (WP-13 T4)", 
       yield { type: "result", subtype: "success", modelUsage: glmUsage(200_000, 10_000) };
     };
     const result = await glmActs.runAgentSession(input, launch);
+    expect(result).toMatchObject({ outcome: "blocked", blockedReason: "budget" });
+    expect(interrupts.length).toBeGreaterThan(0);
+  });
+
+  it("a Haiku 5.5 session stops at its budget from its own metered cost, with no SDK budget", async () => {
+    const haikuActs = createSessionActivities({ ...liveDeps, env: { ...liveDeps.env, FREE_SESSION_MODEL: "haiku" } });
+    const { sessionId, input, launch } = await start(haikuActs, 2);
+    calls.length = 0;
+    script = async function* (call) {
+      await promptsOf(call).next();
+      yield { type: "system", subtype: "init", session_id: `sdk-${sessionId}` };
+      // 200,000 in and 10,000 out is 2.5 cents at Haiku's standard price, over the task's 2-cent budget.
+      yield { type: "assistant", message: { id: "h2", model: MODELS.haiku, content: [{ type: "text", text: "Reading everything." }], usage: { input_tokens: 200_000, output_tokens: 10_000 } } };
+      yield { type: "result", subtype: "success", modelUsage: { [MODELS.haiku]: { inputTokens: 200_000, outputTokens: 10_000, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0 } } };
+    };
+    const result = await haikuActs.runAgentSession(input, launch);
+    expect((calls[0]!.options as { maxBudgetUsd?: number }).maxBudgetUsd).toBeUndefined();
     expect(result).toMatchObject({ outcome: "blocked", blockedReason: "budget" });
     expect(interrupts.length).toBeGreaterThan(0);
   });
