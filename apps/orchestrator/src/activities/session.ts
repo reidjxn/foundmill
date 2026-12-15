@@ -291,11 +291,24 @@ export function freeSessionModel(route: RouteKey, agentModel: RoutedModelKey, en
 
 const MODEL_KEY_OF_ID = new Map<string, RoutedModelKey>((Object.entries(MODELS) as [RoutedModelKey, string][]).map(([key, id]) => [id, key]));
 
-/** Whether the SDK's own `costUSD` is right for this model: an Anthropic model, or one this platform does not price. */
+/**
+ * The models whose `costUSD` the SDK gets right. The bundled CLI (agent SDK 0.3.291) has no Haiku 5.5 in its price table
+ * and reported about 40 times its price (Try's e2e run 49535228111, Dec 15, 2026), so Haiku is metered like GLM.
+ */
+const SDK_PRICED: ReadonlySet<RoutedModelKey> = new Set(["opus", "sonnet"]);
+
+/** Whether the SDK's own `costUSD` is right for this model: Opus or Sonnet, or a model this platform does not price. */
 function pricedBySdk(modelId: string): boolean {
   const key = MODEL_KEY_OF_ID.get(modelId);
-  return !key || MODEL_PROVIDER[key] === "anthropic";
+  return !key || SDK_PRICED.has(key);
 }
+
+/**
+ * A session's cumulative usage at the standard card. shortcut: the long-prompt card (Haiku over 100K prompt tokens) is
+ * per call and these totals span the whole session, so it is not applied; meter per call if sessions grow that long.
+ */
+const meterSession = (u: SdkModelUsage, modelId: ModelId) =>
+  meter({ inputTokens: u.inputTokens, outputTokens: u.outputTokens, cacheCreationInputTokens: u.cacheCreationInputTokens, cacheReadInputTokens: u.cacheReadInputTokens }, modelId, { price: { ...MODEL_PRICING[modelId], longPrompt: undefined } }).costMinor;
 
 export class SessionUsage {
   private settled: UsageTotals = { tokensIn: 0, tokensOut: 0, costMinor: 0 };
@@ -313,7 +326,7 @@ export class SessionUsage {
     for (const [modelId, u] of Object.entries(modelUsage ?? {})) {
       latest.tokensIn += u.inputTokens + u.cacheReadInputTokens + u.cacheCreationInputTokens;
       latest.tokensOut += u.outputTokens;
-      latest.costMinor += pricedBySdk(modelId) ? u.costUSD * 100 : meter({ inputTokens: u.inputTokens, outputTokens: u.outputTokens, cacheCreationInputTokens: u.cacheCreationInputTokens, cacheReadInputTokens: u.cacheReadInputTokens }, modelId as ModelId).costMinor;
+      latest.costMinor += pricedBySdk(modelId) ? u.costUSD * 100 : meterSession(u, modelId as ModelId);
     }
     this.settled = { tokensIn: Math.max(this.settled.tokensIn, latest.tokensIn), tokensOut: Math.max(this.settled.tokensOut, latest.tokensOut), costMinor: Math.max(this.settled.costMinor, latest.costMinor) };
     this.open.clear();
@@ -1768,8 +1781,9 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
   // platform key pays, and what is left of the agent's wage cap and the business's monthly model budget (either key).
   // A task with nothing left does not start.
   const budget = await sessionBudget(deps, { business: live.business, task, agentId: agent.id, sessionId: input.sessionId, spendCapMinor: input.spendCapMinor ?? null });
-  // A session on a provider other than Anthropic is held to its budget by this runner, not by the SDK (WP-13 T4).
-  const ownBudget = MODEL_PROVIDER[launch.modelKey] !== "anthropic";
+  // A session on a model the SDK misprices (GLM-5.3 Flash, WP-13 T4; Haiku 5.5, `SDK_PRICED`) is held to its budget by
+  // this runner, not by the SDK.
+  const ownBudget = !SDK_PRICED.has(launch.modelKey);
   if (budget.remainingMinor <= 0) return { outcome: "blocked", reason: `model budget exhausted: ${LIMIT_WORDS[budget.limit].used}`, blockedReason: "budget", approvalId: null, summary: budgetSummary(budget.limit, budget), providerSessionId: null };
   // A share of a capped cycle under the floor pays for nothing that finishes (WP-05 T15): it does not start.
   if (typeof input.spendCapMinor === "number" && input.spendCapMinor < MIN_SESSION_CAP_MINOR) return { outcome: "blocked", reason: "model budget exhausted: what is left of Autopilot's own spend for today is too little for a session", blockedReason: "budget", approvalId: null, summary: UNDER_FLOOR_SUMMARY, providerSessionId: null };
@@ -2252,7 +2266,7 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
   };
   try {
     send(taskPrompt);
-    const env = sdkEnvFor({ cwd, apiKey: key.apiKey, sessionToken: token.token, sandboxEnv: live.sandboxEnv, ...(ownBudget ? { endpoint: { baseURL: MODEL_ENDPOINTS.zai.baseURL, modelId: launch.modelId } } : {}) });
+    const env = sdkEnvFor({ cwd, apiKey: key.apiKey, sessionToken: token.token, sandboxEnv: live.sandboxEnv, ...(MODEL_PROVIDER[launch.modelKey] === "zai" ? { endpoint: { baseURL: MODEL_ENDPOINTS.zai.baseURL, modelId: launch.modelId } } : {}) });
     q = sdk.query({
       prompt: queue.messages(),
       options: {
@@ -2269,8 +2283,8 @@ async function runLiveSession(deps: OrchestratorDeps, recorder: SessionRecorder,
         // The SDK itself stops past this (its result is `error_max_budget_usd`, see classifyTurnEnd): the task's budget
         // and, on the platform key, what the credits allowed at launch (SEC2 S2), whichever is less; `budget` also holds what is
         // left of the agent's wage cap and the monthly model budget (audit #15).
-        // A session on another provider is held to the same line by this runner instead (`ownBudget`): the SDK prices a
-        // model it does not know at Opus-class rates and would stop it far too early.
+        // A session on a model the SDK does not price is held to the same line by this runner instead (`ownBudget`): the
+        // SDK prices a model it does not know at Opus-class rates and would stop it far too early.
         ...(ownBudget ? {} : { maxBudgetUsd: Math.min(budget.maxUsd, credits?.maxBudgetUsd ?? Number.POSITIVE_INFINITY) }),
         env,
         // No host settings, CLAUDE.md, hooks or permission rules from the orchestrator's file system, and no MCP server

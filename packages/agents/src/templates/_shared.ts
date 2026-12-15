@@ -65,7 +65,7 @@ export const AUTONOMY_UTILITY: Autonomy = { mode: "lower", spendCapMinor: 0, app
 /** The source rule every worker follows; channel templates swap it for `CHANNEL_SOURCE_RULE`. */
 export const WORKER_SOURCE_RULE = "Every deliverable names the source record ids it relies on; a claim without a record id is removed, not softened.";
 /** A channel's source rule (WP-08 T1; audit GTM-23): no marketing session could meet the record-id rule. */
-export const CHANNEL_SOURCE_RULE = "Every claim about the project comes from its positioning notes (read_positioning). If the notes do not say it, do not say it; propose a change to the notes instead.";
+export const CHANNEL_SOURCE_RULE = "Every claim about the project comes from its positioning notes (read_positioning) or from the task itself. If neither says it, do not say it. When the task states a fact the notes lack, use it and propose adding it to the notes.";
 
 /** Live evals of Nov 22 and 23, 2026: workers ran past a task's word limit with separate sources and notes lists. */
 export const LENGTH_RULE = "When the task gives a length, aim for about three quarters of it, so the whole reply fits with room to spare, sources and notes included: no headings, and no separate sources, notes or next-steps sections unless the task asks for them; cite record ids inline next to the claim. Count your words before you answer and cut until you are under; a reply over the length fails the task.";
