@@ -23,7 +23,7 @@ export function BetterModelsPrompt({ open, onOpenChange, planLabel, onSeePlans, 
       <DialogContent size="sm" data-testid="better-models-prompt">
         <DialogHeader>
           <DialogTitle>Better models come with a plan</DialogTitle>
-          <DialogDescription>On the {planLabel} plan your team runs on GLM-5.3 Flash. Claude models come with a paid plan, or you can connect your own Anthropic key and pay Anthropic directly.</DialogDescription>
+          <DialogDescription>On the {planLabel} plan your team runs on Haiku 5.5. Opus and Sonnet come with a paid plan, or you can connect your own Anthropic key and pay Anthropic directly.</DialogDescription>
         </DialogHeader>
        
         <DialogFooter>

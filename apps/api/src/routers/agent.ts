@@ -685,8 +685,8 @@ export const agentRouter = router({
           // Predicted from the agent's metered model cost at list prices: US dollars, never the business's currency.
           basis,
           currency: CREDITS_CURRENCY,
-          // GLM-5.3 Flash runs on Foundmill's Z.ai key, so a business on its own Anthropic key is not offered it.
-          options: [...CHOOSABLE_MODEL_KEYS, ...(gate.funding === "own_key" ? [] : (["glm"] as const))].map((modelKey) => {
+          // GLM-5.3 Flash runs on Foundmill's Z.ai key: offered only while that key is set, and never on an own Anthropic key.
+          options: [...CHOOSABLE_MODEL_KEYS, ...(gate.funding === "own_key" || !ctx.env.ZAI_API_KEY ? [] : (["glm"] as const))].map((modelKey) => {
             const r = resolveModel(route, modelKey);
             return { modelKey, modelId: MODELS[modelKey], allowed: !r.locked || r.modelKey === modelKey, warning: r.warning ?? null, predictedWageMinor: predict(modelKey), predictedSkillDelta: null, label: "Estimate" as const, ...(gate.gated(modelKey) ? { gate: UPGRADE_OR_OWN_KEY } : {}) };
           }),
@@ -715,6 +715,7 @@ export const agentRouter = router({
     set: write.input(z.object({ agentId: Id, modelKey: DialogModel, applyScope: ApplyScope.default("agent"), retest: z.boolean().optional() })).use(modelLimited("training")).mutation(async ({ ctx, input }) => {
       // Free plan: Claude models on Foundmill's key wait for an upgrade or an own key; the stored choice stays (WP-13 T7).
       if ((await ctx.rls((tx) => modelGateFor(tx, ctx.env, ctx.business))).gated(input.modelKey)) throw upgradeOrOwnKeyError();
+      if (input.modelKey === "glm" && !ctx.env.ZAI_API_KEY) throw new ValidationError("GLM-5.3 Flash is not available yet.");
       if (input.modelKey === "glm" && ctx.business.modelBilling === "byok") throw new ValidationError("GLM-5.3 Flash runs on Foundmill's key, so it is not offered on your own Anthropic key.");
       const targets = await scopedAgents(ctx, input.agentId, input.applyScope);
       const retest = (input.retest ?? input.applyScope === "agent") && input.modelKey !== "glm";

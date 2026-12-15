@@ -2961,6 +2961,10 @@ describe("runAgentSession (live runner): a free business's session (WP-13 T4)", 
     // GLM without Foundmill's Z.ai key falls back to the agent's own model, never to Haiku 5.5.
     expect(freeSessionModel("worker", "opus", { FREE_SESSION_MODEL: "glm" }).modelKey).toBe("opus");
     expect(freeSessionModel("worker", "glm", { FREE_SESSION_MODEL: "routed", ZAI_API_KEY: "k" }).modelKey).toBe("glm");
+    // Try launches on Haiku 5.5 (founder, Dec 15, 2026): with no Z.ai key an agent set to GLM never runs on it.
+    expect(freeSessionModel("worker", "glm", { FREE_SESSION_MODEL: "routed" }).modelKey).toBe("haiku");
+    expect(freeSessionModel("worker", "glm", { FREE_SESSION_MODEL: "haiku" }).modelKey).toBe("haiku");
+    expect(freeSessionModel("worker", "sonnet", { FREE_SESSION_MODEL: "haiku" }).modelKey).toBe("haiku");
     expect(freeSessionModel("worker", "haiku", { FREE_SESSION_MODEL: "routed" }).modelKey).toBe("haiku");
     expect(freeSessionModel("worker", "opus", { FREE_SESSION_MODEL: "glm", ZAI_API_KEY: "k" }).modelKey).toBe("glm");
     expect(FREE_PLAN_SWITCH_NOTE).toMatch(/paid plan/);
